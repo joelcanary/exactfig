@@ -482,7 +482,8 @@ fn inflate(data: &[u8], limit: usize, out: &mut Vec<u8>) -> Result<(), PngError>
 
 // ------------------------------------------------------------------------------------------ PNG
 
-fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+/// A PNG chunk: length, type, data and the CRC of type and data.
+pub fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
     out.extend_from_slice(&(data.len() as u32).to_be_bytes());
     let mut kd = Vec::with_capacity(4 + data.len());
     kd.extend_from_slice(kind);
@@ -558,7 +559,8 @@ fn paeth(a: u8, b: u8, c: u8) -> u8 {
     }
 }
 
-fn unfilter(raw: &[u8], w: usize, h: usize, bpp: usize) -> Result<Vec<Vec<u8>>, PngError> {
+/// Undo the five PNG row filters (8-bit samples, `bpp` bytes per pixel); `raw` holds h rows of 1 + w·bpp bytes.
+pub fn unfilter(raw: &[u8], w: usize, h: usize, bpp: usize) -> Result<Vec<Vec<u8>>, PngError> {
     let stride = w * bpp;
     let mut prev = vec![0u8; stride];
     let mut rows = Vec::with_capacity(h);
@@ -587,8 +589,15 @@ fn unfilter(raw: &[u8], w: usize, h: usize, bpp: usize) -> Result<Vec<Vec<u8>>, 
     Ok(rows)
 }
 
-fn kind_name(k: &[u8]) -> String {
-    k.iter().map(|&b| b as char).collect()
+/// A chunk type for a message: its four letters, or its hex when it is not four ASCII letters (damage could put a
+/// newline or any byte there, and the message would carry it), as Python's `png.chunk_name`.
+pub fn chunk_name(k: &[u8]) -> String {
+    if !k.is_empty() && k.iter().all(u8::is_ascii_alphabetic) {
+        k.iter().map(|&b| b as char).collect()
+    } else {
+        let digits: String = k.iter().map(|b| format!("{b:02x}")).collect();
+        format!("0x{digits}")
+    }
 }
 
 /// (w, h, RGBA8 bytes) of a PNG; a truncated, damaged or oversized file is an error saying which.
@@ -606,12 +615,12 @@ pub fn decode(data: &[u8], max_pixels: Option<u64>) -> Result<(u32, u32, Vec<u8>
         let n = u32::from_be_bytes(data[p..p + 4].try_into().unwrap()) as usize;
         let kind = &data[p + 4..p + 8];
         if p + 12 + n > data.len() {
-            return err(format!("truncated PNG (the {} chunk is cut off)", kind_name(kind)));
+            return err(format!("truncated PNG (the {} chunk is cut off)", chunk_name(kind)));
         }
         let body = &data[p + 8..p + 8 + n];
         let want = u32::from_be_bytes(data[p + 8 + n..p + 12 + n].try_into().unwrap());
         if crc32(&data[p + 4..p + 8 + n]) != want {
-            return err(format!("damaged PNG (bad checksum in the {} chunk)", kind_name(kind)));
+            return err(format!("damaged PNG (bad checksum in the {} chunk)", chunk_name(kind)));
         }
         p += 12 + n;
         match kind {

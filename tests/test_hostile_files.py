@@ -93,9 +93,12 @@ class TestHostileFiles(unittest.TestCase):
             anim.decode(bytes(out))
         self.assertLess(time.time() - t, 2.0)
         i = a.index(b"IHDR")
-        big = a[:i + 4] + struct.pack(">II", 60000, 60000) + a[i + 12:]
+        ihdr = struct.pack(">II", 60000, 60000) + a[i + 12:i + 17]
+        big = a[:i - 4] + chunk(b"IHDR", ihdr) + a[i + 21:]        # with its checksum made right again
         with self.assertRaisesRegex(ValueError, "pixel limit"):
             anim.decode(big)
+        with self.assertRaisesRegex(ValueError, "bad checksum in the IHDR chunk"):
+            anim.decode(a[:i + 4] + struct.pack(">II", 60000, 60000) + a[i + 12:])
 
     def test_callers_cap(self):
         with self.assertRaisesRegex(ValueError, "pixel limit"):

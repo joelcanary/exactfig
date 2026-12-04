@@ -25,9 +25,11 @@
 //! - [`forge`]: the pixel-art generators (stone, terrain and cave tiles, critters, gems, L-system trees, skies, Julia)
 //!   the pictures of classical mathematics (domain colouring, logistic map, Ulam spiral, times-table circle, Fourier,
 //!   the sandpile identity) and the data generators (a gridded field, scattered samples).
+//! - [`anim`]: the GIF and APNG writers and readers (LZW included), with the frame hash of the animations.
 //! - [`render`]: recipe → normal form (input files pinned by SHA-256) → canvas → PNG and content hash, as
 //!   `exactfig record` does for these generators.
 
+pub mod anim;
 pub mod bigint;
 pub mod canvas;
 pub mod dataio;

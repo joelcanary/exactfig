@@ -19,6 +19,12 @@ import zlib
 SIG = b"\x89PNG\r\n\x1a\n"
 
 
+def chunk_name(kind: bytes) -> str:
+    """A chunk type for a message: its four letters, or its hex when it is not four ASCII letters (damage could put a
+    newline or any byte there, and the message would carry it)."""
+    return kind.decode("ascii") if kind.isalpha() else "0x" + kind.hex()
+
+
 def _chunk(kind: bytes, data: bytes) -> bytes:
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
 
@@ -90,10 +96,10 @@ def decode(data: bytes, max_pixels: int | None = None) -> tuple[int, int, bytes]
             raise ValueError("truncated PNG (a chunk header is cut off)")
         n, kind = struct.unpack(">I4s", data[p:p + 8])
         if p + 12 + n > len(data):
-            raise ValueError(f"truncated PNG (the {kind.decode('latin-1')} chunk is cut off)")
+            raise ValueError(f"truncated PNG (the {chunk_name(kind)} chunk is cut off)")
         body = data[p + 8:p + 8 + n]
         if zlib.crc32(kind + body) & 0xFFFFFFFF != struct.unpack(">I", data[p + 8 + n:p + 12 + n])[0]:
-            raise ValueError(f"damaged PNG (bad checksum in the {kind.decode('latin-1')} chunk)")
+            raise ValueError(f"damaged PNG (bad checksum in the {chunk_name(kind)} chunk)")
         p += 12 + n
         if kind == b"IHDR":
             if n != 13:

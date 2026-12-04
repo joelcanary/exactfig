@@ -767,7 +767,9 @@ cuenta como portado cuando reproduce el de Python bit a bit: el paquete de Pytho
 patrones de bits IEEE 754, imágenes por el hash de sus píxeles) y los tests de Rust se comparan con ellos, en Linux, macOS y
 Windows en la CI. Portado hasta ahora: `fmath` (7.124 casos, todos idénticos), `sha256` y `rng` (1.102 casos, secuencia a
 secuencia), `png` (con su propio deflate e inflate; cada PNG de la galería da los píxeles que guardó el manifiesto, y 311
-ficheros fabricados o dañados dan los mismos píxeles o el mismo error que en Python), `palette` (OKLab en los dos
+ficheros fabricados o dañados dan los mismos píxeles o el mismo error que en Python), `anim` (los escritores y lectores
+de GIF y APNG, LZW incluido: 300 animaciones aleatorias dan los bytes GIF y los fotogramas de Python, y 1.227 ficheros,
+fabricados o dañados, los mismos fotogramas o el mismo error), `palette` (OKLab en los dos
 sentidos, las tres paletas incluidas reconstruidas hasta el hexadecimal, el color más cercano: 2.320 casos), y `pxmath` y
 `canvas` (ruido, Worley, autómatas, fractales, curvas, tramado, disco de Poisson, todas las primitivas de dibujo, el
 sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Dieciocho

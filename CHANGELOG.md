@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **Rust port: GIF and APNG (`anim`).** The writers and readers of animations, LZW included, with the hash of their
+  frames. 300 random animations (1 to 256 colours, transparency, frames that fill the LZW table, a sixth with a defect)
+  give the GIF bytes of Python and the same frames through APNG, and 1,227 files (written by exactfig or built with what
+  it never writes: frame rectangles, local colour tables, every disposal, partial alpha, every row filter, random LZW
+  streams) give the same frames or the same message, cut, flipped or patched included; so did 4,500 more animations and
+  18,321 more files on three other seeds.
+- **Fixed: animations that hung the reader, were read half, or were written corrupt.** Found by the port:
+  - a GIF's LZW minimum code size of n built a table of 2ⁿ entries: 255 never finished. It is now 2 to 8, as the format
+    says;
+  - a GIF cut inside its colour table was read as an animation of no frames; a GIF or APNG cut short or damaged raised
+    `struct.error` or `zlib.error`, whose words change with the Python version, and the APNG checksums were not read.
+    Each case now says where the file ends or which chunk is wrong;
+  - a chunk type damaged into a newline or any other byte went into the message as it was; it is now written in hex
+    (in the PNG reader too);
+  - the writers wrote a corrupt GIF for a colour index outside the palette or a frame with too few pixels, raised
+    `struct.error` for a delay or a size the format cannot hold, and `bytes must be in range(0, 256)` for an APNG
+    index of 300. Each is now refused with a message.
+  No picture of the gallery changed.
+
 - **Rust port: `draw.annotate` and `compose`.** Annotations (lines, polylines, polygons, rectangles, circles, markers,
   arrows, text in the 3×5 font and scale bars, in pixels or unit coordinates) and figures of up to 16 layers of any
   ported image generator, data included, stacked over, under or as a mask. 320 random recipes (shapes on, across and far

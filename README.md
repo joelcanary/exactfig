@@ -724,7 +724,9 @@ ported when it reproduces the Python one bit for bit: the Python package writes 
 patterns, pictures by the hash of their pixels) and the Rust tests compare against them, on Linux, macOS and Windows in CI.
 Ported so far: `fmath` (7,124 cases, all identical), `sha256` and `rng` (1,102 cases, stream for stream), `png` (its own
 deflate and inflate; every gallery PNG decodes to the pixels the manifest recorded, and 311 crafted or damaged files give
-the same pixels or the same error as in Python), `palette` (OKLab both ways, the three built-in palettes rebuilt to the
+the same pixels or the same error as in Python), `anim` (the GIF and APNG writers and readers, LZW included: 300
+random animations give Python's GIF bytes and frames, and 1,227 files, crafted or damaged, the same frames or the same
+error), `palette` (OKLab both ways, the three built-in palettes rebuilt to the
 hex, the nearest colour: 2,320 cases), and `pxmath` and `canvas` (noise, Worley, automata, fractals, curves, dithering,
 Poisson disc, every drawing primitive, shading and outline: 4,203 cases, among them 120 random drawings compared pixel for
 pixel). Eighteen generators run from recipe to PNG: `render` with the closed schemas of `registry`, the eight of

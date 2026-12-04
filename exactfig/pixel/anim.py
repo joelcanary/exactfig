@@ -15,8 +15,9 @@ As with still images, `verify` compares decoded pixels; the file hash is informa
 
 Reading is defensive: a file from outside may declare any size. `decode` refuses, with a ValueError and before allocating,
 a canvas or a total (canvas × frames) above `MAX_PIXELS` (the renderer's own cap) or above the `max_pixels` the caller
-expects, more than `MAX_FRAMES` frames, a frame rectangle outside the canvas, a missing or short colour table, compressed
-data that inflates past the frame it belongs to, and any truncated structure.
+expects, more than `MAX_FRAMES` frames, a frame rectangle outside the canvas, a missing or short colour table, an LZW
+code size outside 2..8, compressed data that inflates past the frame it belongs to, a PNG chunk whose checksum is wrong,
+and any truncated structure, each with a message of its own (the same on every Python, and in the Rust port).
 """
 from __future__ import annotations
 
@@ -162,26 +163,49 @@ def _blocks(data: bytes) -> bytes:
     return b"".join(bytes([len(data[i:i + 255])]) + data[i:i + 255] for i in range(0, len(data), 255)) + b"\0"
 
 
-def encode_gif(w: int, h: int, frames: list[tuple[int, list[int | None]]], palette_rgb: list[tuple[int, int, int]]) -> bytes:
-    """frames: (delay_ms, w*h indices or None for transparent). Delays must be multiples of 10 ms."""
+def _prepare(kind, w, h, frames, palette_rgb, max_side, max_delay, step):
+    """Check what an encoder is given and return its colour table and transparent index (None when no pixel is
+    transparent). A frame of the wrong length or an index outside the palette used to give a corrupt file without a
+    word, and a size or a delay that its fields cannot hold, struct.error."""
     if not 1 <= len(frames) <= MAX_FRAMES:
         raise ValueError(f"an animation has 1..{MAX_FRAMES} frames")
-    has_alpha = any(c is None for _, f in frames for c in f)
-    pal = list(palette_rgb)
+    if not (1 <= w <= max_side and 1 <= h <= max_side):
+        raise ValueError(f"{kind}: the size must be 1..{max_side} pixels a side, not {w}x{h}")
+    pal = [tuple(c) for c in palette_rgb]
+    if not 1 <= len(pal) <= 256 or any(len(c) != 3 or not all(0 <= v <= 255 for v in c) for c in pal):
+        raise ValueError(f"{kind}: the palette must be 1..256 colours (r, g, b) of 0..255")
+    has_alpha = False
+    for k, (delay, f) in enumerate(frames):
+        if not 0 <= delay <= max_delay:
+            raise ValueError(f"{kind}: frame {k}: the delay must be 0..{max_delay} ms, not {delay}")
+        if delay % step:
+            raise ValueError("GIF delays are in hundredths of a second: use multiples of 10 ms")
+        if len(f) != w * h:
+            raise ValueError(f"{kind}: frame {k} has {len(f)} pixels, not {w}x{h}")
+        for c in f:
+            if c is None:
+                has_alpha = True
+            elif not 0 <= c < len(pal):
+                raise ValueError(f"{kind}: frame {k}: colour index {c} outside the {len(pal)}-colour palette")
     t = None
     if has_alpha:
         if len(pal) >= 256:
             raise ValueError("no room for a transparent index")
         t = len(pal)
         pal.append((0, 0, 0))
+    return pal, t
+
+
+def encode_gif(w: int, h: int, frames: list[tuple[int, list[int | None]]], palette_rgb: list[tuple[int, int, int]]) -> bytes:
+    """frames: (delay_ms, w*h indices or None for transparent). Delays must be multiples of 10 ms."""
+    pal, t = _prepare("GIF", w, h, frames, palette_rgb, 65535, 655350, 10)
+    has_alpha = t is not None
     bits = max(1, (len(pal) - 1).bit_length())
     gct = b"".join(bytes(c) for c in pal) + b"\0\0\0" * ((1 << bits) - len(pal))
     out = bytearray(b"GIF89a" + struct.pack("<HHBBB", w, h, 0x80 | 0x70 | (bits - 1), 0, 0) + gct)
     out += b"\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00"           # loop forever
     min_size = max(2, bits)
     for delay, f in frames:
-        if delay % 10:
-            raise ValueError("GIF delays are in hundredths of a second: use multiples of 10 ms")
         packed = (2 << 2 if has_alpha else 1 << 2) | (1 if has_alpha else 0)   # restore to background / keep
         out += b"\x21\xf9\x04" + struct.pack("<BHB", packed, delay // 10, t or 0) + b"\0"
         out += b"\x2c" + struct.pack("<HHHHB", 0, 0, w, h, 0)
@@ -190,15 +214,35 @@ def encode_gif(w: int, h: int, frames: list[tuple[int, list[int | None]]], palet
     return bytes(out)
 
 
+def _need(data, p, n, what):
+    if p + n > len(data):
+        raise ValueError(f"GIF: the file ends inside {what}")
+
+
+def _sub_blocks(data, p, what):
+    """The data of a chain of sub-blocks (a length byte, then that many bytes, until a zero length) and where it ends."""
+    body = bytearray()
+    while True:
+        _need(data, p, 1, what)
+        n = data[p]
+        if not n:
+            return bytes(body), p + 1
+        _need(data, p + 1, n, what)
+        body += data[p + 1:p + 1 + n]
+        p += 1 + n
+
+
 def _decode_gif(data: bytes, max_pixels=None):
     if data[:6] not in (b"GIF87a", b"GIF89a"):
         raise ValueError("not a GIF file")
+    _need(data, 6, 7, "the screen descriptor")
     w, h, flags, bg, _ = struct.unpack("<HHBBB", data[6:13])
     _check_canvas(w, h, max_pixels)
     p = 13
     gct = None
     if flags & 0x80:
         n = 2 << (flags & 7)
+        _need(data, p, 3 * n, "the global colour table")         # a short one was taken as it was
         gct = data[p:p + 3 * n]
         p += 3 * n
     canvas = bytearray(w * h * 4)
@@ -209,41 +253,37 @@ def _decode_gif(data: bytes, max_pixels=None):
         if b == 0x3B:
             break
         if b == 0x21:
+            _need(data, p, 2, "an extension")
             label = data[p + 1]
-            p += 2
-            body = bytearray()
-            while data[p]:
-                body += data[p + 1:p + 1 + data[p]]
-                p += 1 + data[p]
-            p += 1
+            body, p = _sub_blocks(data, p + 2, "an extension")
             if label == 0xF9 and len(body) >= 4:
                 disposal = (body[0] >> 2) & 7
-                delay = struct.unpack("<H", bytes(body[1:3]))[0] * 10
+                delay = struct.unpack("<H", body[1:3])[0] * 10
                 transp = body[3] if body[0] & 1 else None
             continue
         if b != 0x2C:
             raise ValueError("GIF: unexpected block")
+        _need(data, p, 10, "an image descriptor")
         x0, y0, fw, fh, fl = struct.unpack("<HHHHB", data[p + 1:p + 10])
         p += 10
         _check_frame(len(frames), x0, y0, fw, fh, w, h)
         ct = gct
         if fl & 0x80:
             n = 2 << (fl & 7)
+            _need(data, p, 3 * n, "a local colour table")
             ct = data[p:p + 3 * n]
             p += 3 * n
-        if ct is None or len(ct) % 3 or not ct:
+        if ct is None:
             raise ValueError("GIF: a frame without a colour table")
         if fl & 0x40:
             raise ValueError("GIF: interlaced frames are not supported")
+        _need(data, p, 1, "an image")
         min_size = data[p]
-        p += 1
-        body = bytearray()
-        while data[p]:
-            body += data[p + 1:p + 1 + data[p]]
-            p += 1 + data[p]
-        p += 1
-        idx = _lzw_decode(bytes(body), min_size, fw * fh)
-        if len(idx) < fw * fh or max(idx, default=0) * 3 + 3 > len(ct):
+        if not 2 <= min_size <= 8:       # the decoder built a table of 2**min_size entries: 255 never finished
+            raise ValueError(f"GIF: an LZW minimum code size of {min_size} (it is 2 to 8)")
+        body, p = _sub_blocks(data, p + 1, "an image")
+        idx = _lzw_decode(body, min_size, fw * fh)
+        if max(idx) * 3 + 3 > len(ct):
             raise ValueError("GIF: frame data shorter than the frame, or a colour index beyond its table")
         before = bytes(canvas)
         for j in range(fh):
@@ -262,6 +302,8 @@ def _decode_gif(data: bytes, max_pixels=None):
         elif disposal == 3:
             canvas = bytearray(before)
         delay, transp, disposal = 0, None, 0
+    if not frames:                       # a file cut inside its colour table read as an animation of no frames
+        raise ValueError("GIF: no image in the file")
     return w, h, frames
 
 
@@ -269,16 +311,7 @@ def _decode_gif(data: bytes, max_pixels=None):
 
 def encode_apng(w: int, h: int, frames: list[tuple[int, list[int | None]]], palette_rgb: list[tuple[int, int, int]]) -> bytes:
     """APNG bytes (acTL / fcTL / IDAT / fdAT) for full-size frames of palette indices; None is transparent."""
-    if not 1 <= len(frames) <= MAX_FRAMES:
-        raise ValueError(f"an animation has 1..{MAX_FRAMES} frames")
-    has_alpha = any(c is None for _, f in frames for c in f)
-    pal = list(palette_rgb)
-    t = None
-    if has_alpha:
-        if len(pal) >= 256:
-            raise ValueError("no room for a transparent index")
-        t = len(pal)
-        pal.append((0, 0, 0))
+    pal, t = _prepare("APNG", w, h, frames, palette_rgb, 2 ** 31 - 1, 65535, 1)
     out = png.SIG + png._chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 3, 0, 0, 0))
     out += png._chunk(b"acTL", struct.pack(">II", len(frames), 0))
     out += png._chunk(b"PLTE", b"".join(bytes(c) for c in pal))
@@ -311,10 +344,21 @@ def _decode_apng(data: bytes, max_pixels=None):
     cur = None
     actl = False
     while p < len(data):
+        # cut, short or damaged chunks raised struct.error or zlib.error, whose words change with the Python version,
+        # and the checksums were not read: now each says what is wrong, as png.decode does
+        if p + 12 > len(data):
+            raise ValueError("APNG: truncated (a chunk header is cut off)")
         n, kind = struct.unpack(">I4s", data[p:p + 8])
+        name = png.chunk_name(kind)
+        if p + 12 + n > len(data):
+            raise ValueError(f"APNG: truncated (the {name} chunk is cut off)")
         body = data[p + 8:p + 8 + n]
+        if zlib.crc32(kind + body) & 0xFFFFFFFF != struct.unpack(">I", data[p + 8 + n:p + 12 + n])[0]:
+            raise ValueError(f"APNG: bad checksum in the {name} chunk")
         p += 12 + n
         if kind == b"IHDR":
+            if n != 13:
+                raise ValueError("APNG: bad IHDR")
             w, h, depth, ctype, _, _, inter = struct.unpack(">IIBBBBB", body)
             if depth != 8 or ctype != 3 or inter:
                 raise ValueError("APNG: only 8-bit indexed, non-interlaced frames are read")
@@ -326,11 +370,15 @@ def _decode_apng(data: bytes, max_pixels=None):
         elif kind == b"tRNS":
             trns = body
         elif kind == b"fcTL":
+            if n != 26:
+                raise ValueError("APNG: bad fcTL")
             cur = [struct.unpack(">IIIIIHHBB", body), bytearray()]
             frames_meta.append(cur)
         elif kind == b"IDAT" and cur is not None:
             cur[1] += body
         elif kind == b"fdAT" and cur is not None:
+            if n < 4:
+                raise ValueError("APNG: bad fdAT")
             cur[1] += body[4:]
         elif kind == b"IEND":
             break
@@ -343,7 +391,10 @@ def _decode_apng(data: bytes, max_pixels=None):
     for k, ((seq, fw, fh, x0, y0, dn, dd, dispose, blend), z) in enumerate(frames_meta):
         _check_frame(k, x0, y0, fw, fh, w, h)
         need = fh * (fw + 1)
-        raw = zlib.decompressobj().decompress(bytes(z), need + 1)     # never inflate past the frame
+        try:
+            raw = zlib.decompressobj().decompress(bytes(z), need + 1)     # never inflate past the frame
+        except zlib.error:
+            raise ValueError(f"APNG: the image data of frame {k} does not decompress") from None
         if len(raw) != need:
             raise ValueError(f"APNG: frame {k} has {len(raw)} bytes of image data, {need} expected")
         rows = png._unfilter(raw, fw, fh, 1)
@@ -370,12 +421,12 @@ def _decode_apng(data: bytes, max_pixels=None):
 
 def decode(data: bytes, max_pixels: int | None = None):
     """GIF or APNG bytes → (w, h, [(delay_ms, RGBA8), …]). `max_pixels` caps the canvas (e.g. the size a manifest
-    recorded); a damaged, truncated or oversized file raises ValueError, never another exception."""
+    recorded); a damaged, truncated or oversized file raises ValueError saying what is wrong, never another exception."""
     try:
         if data[:3] == b"GIF":
             return _decode_gif(data, max_pixels)
         return _decode_apng(data, max_pixels)
     except ValueError:
         raise
-    except (IndexError, KeyError, TypeError, struct.error, zlib.error) as ex:
+    except (IndexError, KeyError, TypeError, struct.error, zlib.error) as ex:   # a safety net: no known file reaches it
         raise ValueError(f"damaged animation ({type(ex).__name__}: {ex})") from None

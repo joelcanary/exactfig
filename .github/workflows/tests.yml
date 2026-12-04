@@ -60,6 +60,7 @@ jobs:
           python rust/tests/make_rng_fixture.py
           python rust/tests/make_palette_fixture.py
           python rust/tests/make_png_fixture.py
+          python rust/tests/make_anim_fixture.py
           python rust/tests/make_canvas_fixture.py
           python rust/tests/make_render_fixture.py
           python rust/tests/make_dataio_fixture.py
