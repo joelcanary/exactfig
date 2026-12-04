@@ -460,7 +460,11 @@ pub fn pow(x: f64, y: f64) -> Result<f64, DomainError> {
     if y == 0.5 {
         // the same rules as below: a negative x (−inf included) is not real, and ±0 ** 0.5 = +0 (C99 Annex F)
         if x < 0.0 {
-            return Err(DomainError(format!("fmath: {} ** {} is not real", py_repr(x), py_repr(y))));
+            return Err(DomainError(format!(
+                "fmath: {} ** {} is not real",
+                py_repr(x),
+                py_repr(y)
+            )));
         }
         return Ok(if x != 0.0 { sqrt(x) } else { 0.0 });
     }

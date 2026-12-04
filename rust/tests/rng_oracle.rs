@@ -37,9 +37,7 @@ fn fips_180_4_examples() {
         "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     );
     assert_eq!(
-        hex(&sha256(
-            b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
-        )),
+        hex(&sha256(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")),
         "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
     );
     let mut s = Sha256::new(); // a million 'a', fed in uneven pieces
@@ -108,10 +106,7 @@ fn rust_rng_matches_python_stream_for_stream() {
             "seedint" => vec![seed_int(&text(t[1]), &text(t[2])).to_string()],
             other => panic!("unknown case {other}"),
         };
-        let want: Vec<String> = t[t.len() - got.len()..]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
+        let want: Vec<String> = t[t.len() - got.len()..].iter().map(|s| s.to_string()).collect();
         if got != want {
             bad.push(format!("{line}\n   rust: {}", got.join(" ")));
         }

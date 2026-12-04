@@ -9,7 +9,11 @@
 //! - [`fmath`]: portable floating-point maths (fdlibm with basic arithmetic only), the base of every generator.
 //! - [`sha256`]: SHA-256 without dependencies (seeds now, provenance hashes later).
 //! - [`rng`]: deterministic randomness, xorshift32 seeded by SHA-256, stream for stream.
+//! - [`png`]: the PNG writer and reader, with its own deflate and inflate; checked on the pixels of every gallery PNG.
+//! - [`palette`]: OKLab, the built-in palettes and their builders, and the nearest colour.
 
 pub mod fmath;
+pub mod palette;
+pub mod png;
 pub mod rng;
 pub mod sha256;

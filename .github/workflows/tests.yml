@@ -58,7 +58,15 @@ jobs:
         run: |
           python rust/tests/make_fmath_fixture.py
           python rust/tests/make_rng_fixture.py
+          python rust/tests/make_palette_fixture.py
+          python rust/tests/make_png_fixture.py
           git diff --exit-code -- rust/tests/fixtures
+      - name: Formatting and lints
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: rust
+        run: |
+          cargo fmt --check
+          cargo clippy --release --all-targets -- -D warnings
       - name: Rust reproduces the Python package bit for bit
         working-directory: rust
         run: cargo test --release

@@ -8,6 +8,15 @@
   because `fmath.py` is part of every generator's code hash.
 - **Rust port:** `sha256` (FIPS 180-4, no dependencies) and `rng` (xorshift32 seeded by SHA-256), identical to
   Python's `hashlib` and `exactfig.rng` on 1,102 cases, stream for stream.
+- **Rust port:** `png`, with its own deflate and inflate and no dependencies. Every gallery PNG decodes to the pixels the
+  manifest recorded, and 311 files that exactfig never writes (every colour type, every row filter, files cut short,
+  flipped bits with the chunk checksum made right again, missing or short palettes) give the same pixels or the same error
+  message as `exactfig.pixel.png.decode`. The inflater behaves as Python's `zlib.decompressobj`: a stream cut short gives
+  what it holds, so the error names the wrong length, and a stream that ends checks its Adler-32.
+- **Rust port:** `palette`: OKLab both ways to the bit, the builders of `mf32`, `mono4` and `sci` give the frozen hex,
+  and the nearest colour gives the same index (2,320 cases).
+- CI: the Rust job also runs `cargo fmt --check` and `cargo clippy -D warnings` (on Linux), with a `rustfmt.toml` of
+  width 120, the line length of the Python code.
 
 ## 0.18.0 (2026-12-04)
 

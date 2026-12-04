@@ -721,8 +721,11 @@ enforces it. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the layers, th
 
 exactfig is being ported to Rust in this repository (`rust/`), module by module, until it is Rust only. A module counts as
 ported when it reproduces the Python one bit for bit: the Python package writes fixtures (inputs and outputs as IEEE 754 bit
-patterns, pictures as bytes) and the Rust tests compare against them, on Linux, macOS and Windows in CI. Ported so far:
-`fmath` (7,124 cases, all identical), `sha256` and `rng` (1,102 cases, stream for stream). The Python package stays the reference until the Rust one reproduces the whole
+patterns, pictures by the hash of their pixels) and the Rust tests compare against them, on Linux, macOS and Windows in CI.
+Ported so far: `fmath` (7,124 cases, all identical), `sha256` and `rng` (1,102 cases, stream for stream), `png` (its own
+deflate and inflate; every gallery PNG decodes to the pixels the manifest recorded, and 311 crafted or damaged files give
+the same pixels or the same error as in Python) and `palette` (OKLab both ways, the three built-in palettes rebuilt to the
+hex, the nearest colour: 2,320 cases). The Python package stays the reference until the Rust one reproduces the whole
 gallery.
 
 ```sh
