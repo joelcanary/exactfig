@@ -29,6 +29,9 @@ Two shapes of data, each from several standard formats, all read with the standa
   triangles right triangles with rational sides (e.g. the triangles of congruent numbers)
             triangles (any extension, `format` must say so)  one per line: `n a b c`, each an integer or a fraction p/q
                                  (legs a, b, hypotenuse c, area n); `#` or `!` starts a comment line
+  curves    rational points on the congruent-number curves y² = x³ − n²x (e.g. points that prove a lower bound for the rank)
+            ecpoints (any extension, `format` must say so)  one curve per line: `n x1 y1 x2 y2 …`, each an integer or a
+                                 fraction p/q, at most 8 points; `#` or `!` starts a comment line
   sequence  terms of an integer sequence
             bfile (any extension, `format` must say so)  the OEIS b-file format: one `n a(n)` per line, `#` comments
   primes    a Pratt certificate: a proof that a number is prime that anyone can check (Lucas's converse of Fermat)
@@ -91,9 +94,14 @@ FRAME_FORMATS = ("json",)
 IMAGE_FORMATS = ("png", "ppm")
 PATTERN_FORMATS = ("catalog",)
 BOARD_FORMATS = ("boards",)
+BOX_FORMATS = ("boards3d",)
+MAX_BOX_SIDE = 64
 COLORING_FORMATS = ("coloring",)
 INSTANCE_FORMATS = ("instances",)
 TRIANGLE_FORMATS = ("triangles",)
+CURVE_FORMATS = ("ecpoints",)
+MAX_CURVE_POINTS = 8
+MAX_CURVES = 64
 SEQUENCE_FORMATS = ("bfile",)
 PRIME_FORMATS = ("pratt",)
 PROOF_FORMATS = ("lrat",)
@@ -111,8 +119,8 @@ MAX_TERMS = 100_000
 MAX_PROOF_STEPS = 2_000_000
 MAX_DIGITS = 4000            # below the 4300-digit limit Python 3.11+ (and 3.10.7+) puts on int(str)
 FORMATS = {"grid": GRID_FORMATS, "points": POINT_FORMATS, "frames": FRAME_FORMATS, "image": IMAGE_FORMATS,
-           "patterns": PATTERN_FORMATS, "boards": BOARD_FORMATS, "colorings": COLORING_FORMATS, "instances": INSTANCE_FORMATS,
-           "triangles": TRIANGLE_FORMATS, "sequence": SEQUENCE_FORMATS, "primes": PRIME_FORMATS,
+           "patterns": PATTERN_FORMATS, "boards": BOARD_FORMATS, "boxes": BOX_FORMATS, "colorings": COLORING_FORMATS, "instances": INSTANCE_FORMATS,
+           "triangles": TRIANGLE_FORMATS, "curves": CURVE_FORMATS, "sequence": SEQUENCE_FORMATS, "primes": PRIME_FORMATS,
            "proof": PROOF_FORMATS, "circuit": CIRCUIT_FORMATS,
            "bounds": BOUNDS_FORMATS, "enclosures": ENCLOSURE_FORMATS}
 MAX_INSTANCE_PIXELS = 2048 * 2048
@@ -679,6 +687,60 @@ def read_boards(path: str) -> Boards:
 
 
 @dataclass
+class Boxes:
+    """Boxes in file order, each ((W, H, D), cells): its declared sides and its points (x, y, z), 0 <= x < W, …"""
+    boxes: list
+
+    def __len__(self):
+        return len(self.boxes)
+
+    def describe(self) -> dict:
+        pops = [len(c) for _, c in self.boxes]
+        return {"boxes": len(pops), "population": [min(pops), max(pops)],
+                "sizes": sorted({"x".join(map(str, d)) for d, _ in self.boxes})}
+
+
+_SIZE3 = re.compile(r"^([0-9]+)x([0-9]+)x([0-9]+)$")
+
+
+def read_boards3d(path: str) -> Boxes:
+    """One box per line: `WxHxD: layer | layer | …` with D layers from the bottom (z = 0) up, each layer H rows of W
+    cells separated by spaces, `O`/`*` a point, `.` empty. The sides are required: empty layers belong to the box."""
+    text = read_text(path)
+    out = []
+    for k, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line[0] in "#!":
+            continue
+        where = f"{path}, line {k}"
+        if ":" not in line:
+            raise DataError(f"{where}: a box starts with its sides, WxHxD:")
+        head, line = (t.strip() for t in line.split(":", 1))
+        m = _SIZE3.match(head)
+        if not m:
+            raise DataError(f"{where}: {head!r} before ':' must be WxHxD")
+        w, h, d = (int(g) for g in m.groups())
+        if not all(1 <= v <= MAX_BOX_SIDE for v in (w, h, d)):
+            raise DataError(f"{where}: a box side must be between 1 and {MAX_BOX_SIDE}")
+        layers = [t.split() for t in line.split("|")]
+        if len(layers) != d:
+            raise DataError(f"{where}: {len(layers)} layers for a box of height {d}")
+        cells = []
+        for z, rows in enumerate(layers):
+            if any(set(r) - set("O*.") for r in rows):
+                raise DataError(f"{where}: rows must be made of 'O', '*' and '.' only")
+            if len(rows) != h or any(len(r) != w for r in rows):
+                raise DataError(f"{where}: layer {z} does not form the declared {w}x{h} rows")
+            cells += [(x, y, z) for y, r in enumerate(rows) for x, ch in enumerate(r) if ch != "."]
+        out.append(((w, h, d), tuple(sorted(cells))))
+        if len(out) > MAX_PATTERNS:
+            raise DataError(f"{path}: more than {MAX_PATTERNS} boxes")
+    if not out:
+        raise DataError(f"{path}: no box")
+    return Boxes(out)
+
+
+@dataclass
 class Colorings:
     """Colourings of 1..n in file order, each a tuple of colours (the colour of 1, of 2, …)."""
     colorings: list
@@ -878,6 +940,41 @@ def read_triangles(path: str) -> Triangles:
     if not out:
         raise DataError(f"{path}: no triangle")
     return Triangles(out)
+
+
+@dataclass
+class Curves:
+    """Congruent-number curves in file order: (n, [(x, y), …]) with exact fractions."""
+    curves: list
+
+    def __len__(self):
+        return len(self.curves)
+
+    def describe(self) -> dict:
+        return {"curves": len(self.curves), "n": [str(c[0]) for c in self.curves[:8]],
+                "points": [len(c[1]) for c in self.curves[:8]]}
+
+
+def read_ecpoints(path: str) -> Curves:
+    """One curve per line: `n x1 y1 x2 y2 …` (integers or fractions p/q), 1 to MAX_CURVE_POINTS points."""
+    out = []
+    for k, raw in enumerate(read_text(path).splitlines(), 1):
+        line = raw.strip()
+        if not line or line[0] in "#!":
+            continue
+        toks = line.split()
+        where = f"{path}, line {k}"
+        if len(toks) < 3 or len(toks) % 2 == 0:
+            raise DataError(f"{where}: a curve is 'n x1 y1 x2 y2 …' (n and then pairs), found {len(toks)} numbers")
+        if (len(toks) - 1) // 2 > MAX_CURVE_POINTS:
+            raise DataError(f"{where}: more than {MAX_CURVE_POINTS} points on one curve")
+        v = [_rational(t, where) for t in toks]
+        out.append((v[0], [(v[i], v[i + 1]) for i in range(1, len(v), 2)]))
+        if len(out) > MAX_CURVES:
+            raise DataError(f"{path}: more than {MAX_CURVES} curves")
+    if not out:
+        raise DataError(f"{path}: no curve")
+    return Curves(out)
 
 
 @dataclass
@@ -1189,12 +1286,16 @@ def load(path: str, shape: str, fmt: str | None = None):
         readers = {"catalog": read_catalog}
     elif shape == "boards":
         readers = {"boards": read_boards}
+    elif shape == "boxes":
+        readers = {"boards3d": read_boards3d}
     elif shape == "colorings":
         readers = {"coloring": read_coloring}
     elif shape == "instances":
         readers = {"instances": read_instances}
     elif shape == "triangles":
         readers = {"triangles": read_triangles}
+    elif shape == "curves":
+        readers = {"ecpoints": read_ecpoints}
     elif shape == "sequence":
         readers = {"bfile": read_bfile}
     elif shape == "primes":

@@ -50,10 +50,16 @@ SMALL = {
                      "params": {"rule": "B368/S245", "count": 49, "population": 14, "columns": 7, "padding": 1}},
     "data.dependent": {"palette": "sci", "size": [80, 40], "input": {"path": "data/kings-a101201.boards", "format": "boards"},
                        "params": {"k": 4, "count": 8, "populations": "5,9,15,21,28,37,47,60", "columns": 4}},
+    "data.dependent3d": {"palette": "sci", "size": [48, 44], "input": {"path": "data/kings3d-even.boards3d", "format": "boards3d"},
+                         "params": {"k": 0, "count": 1, "population": 8}},
+    "anim.dependent3d": {"palette": "sci", "size": [48, 44], "input": {"path": "data/kings3d-even.boards3d", "format": "boards3d"},
+                         "params": {"k": 0, "turns": 2, "hold": 2}},
     "data.instances": {"palette": "sci", "size": [40, 30], "input": {"path": "data/instances-demo.json", "format": "instances"},
                        "params": {"tp": 4, "fp": 2, "fn": 2}},
     "data.triangle": {"palette": "sci", "size": [40, 12], "input": {"path": "data/congruent-triangles.txt", "format": "triangles"},
                       "params": {"count": 4, "columns": 4}},
+    "data.rank": {"palette": "sci", "size": [150, 230], "input": {"path": "data/congruent-ranks.ecpoints", "format": "ecpoints"},
+                  "params": {"curves": 3, "text_size": 1}},
     "data.sequence": {"palette": "sci", "size": [36, 16], "input": {"path": "data/b175001.txt", "format": "bfile"},
                       "params": {"new_from": 11}},
     "data.bits": {"palette": "sci", "size": [90, 64], "input": {"path": "data/b402278.txt", "format": "bfile"},
@@ -79,8 +85,8 @@ SMALL = {
 DATA = os.path.join(os.path.abspath(ROOT), "gallery")   # input paths of the data recipes are relative to the gallery folder
 SEEDLESS = ("forge.icon.gem", "forge.fractal.julia", "data.field", "data.scatter", "anim.wave", "anim.lorenz", "anim.diffuse",
             "anim.frames", "compose", "draw.annotate", "math.domain", "math.logistic", "math.ulam", "math.modmult",
-            "data.image", "math.fourier", "anim.epicycles", "data.catalog", "data.dependent", "data.coloring", "data.instances",
-            "data.triangle", "data.sequence", "data.bits", "data.bounds", "data.enclosures", "math.sandpile", "data.pratt", "data.refutation",
+            "data.image", "math.fourier", "anim.epicycles", "data.catalog", "data.dependent", "data.dependent3d", "anim.dependent3d", "data.coloring", "data.instances",
+            "data.triangle", "data.rank", "data.sequence", "data.bits", "data.bounds", "data.enclosures", "math.sandpile", "data.pratt", "data.refutation",
             "data.circuit", "data.circuit_refutation")   # the output does not depend on the seed
 
 

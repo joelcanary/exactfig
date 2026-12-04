@@ -1,0 +1,1 @@
+{"generator": "data.dependent3d", "seed": "kings3d-even", "palette": "sci", "size": [320, 320], "input": {"path": "data/kings3d-even.boards3d", "format": "boards3d"}, "params": {"k": 0, "count": 1, "population": 8, "repeat": 2, "explode": 1}, "output": "kings3d-even.png"}

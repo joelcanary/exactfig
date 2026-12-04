@@ -1,0 +1,1 @@
+{"generator": "data.rank", "seed": "congruent-ranks", "palette": "sci", "size": [420, 420], "input": {"path": "data/congruent-ranks.ecpoints", "format": "ecpoints"}, "params": {"curves": 3, "text_size": 2}, "output": "congruent-ranks.png"}

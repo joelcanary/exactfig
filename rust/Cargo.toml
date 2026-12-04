@@ -1,0 +1,14 @@
+[package]
+name = "exactfig"
+version = "0.0.1"
+edition = "2021"
+rust-version = "1.83"
+description = "The Rust port of exactfig, module by module: each module reproduces the Python package bit for bit"
+license = "Apache-2.0"
+repository = "https://github.com/joelcanary/exactfig"
+publish = false
+
+[dependencies]
+
+[profile.release]
+# no fast-math anywhere: the determinism of exactfig rests on IEEE 754 rounding of each operation

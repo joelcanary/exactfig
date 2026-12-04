@@ -60,6 +60,7 @@ receta nombra la prueba DRAT, comprobada por drat-trim y cake_lpr, de que 1..40 
 - [Reproducibilidad numérica](#reproducibilidad-numérica)
 - [Límites](#límites)
 - [Arquitectura](#arquitectura)
+- [Port a Rust](#port-a-rust)
 - [Referencias](#referencias)
 
 ## Qué se garantiza
@@ -74,7 +75,7 @@ receta nombra la prueba DRAT, comprobada por drat-trim y cake_lpr, de que 1..40 
 | El conjunto entero queda fijado | `manifest_sha256` cubre todas las entradas: basta con firmar o publicar ese valor |
 | Una receta no puede colar una imagen | esquemas de parámetros cerrados (valores con tipo y rango, nada de matrices de píxeles); los datos solo entran como un fichero con nombre y hash |
 | La descripción dice lo que se comprobó | cada fichero apuntado lleva un texto alternativo escrito después de que sus datos pasaran las comprobaciones, con las propias cifras comprobadas (recuentos, tamaños, la función que calcula un circuito, la calidad panóptica exacta); `verify` avisa si un texto ya no coincide |
-| La figura solo enseña lo que prueban los datos | `data.catalog`, `data.dependent`, `data.coloring`, `data.refutation`, `data.instances`, `data.sequence`, `data.bits`, `data.triangle`, `data.pratt`, `data.circuit`, `data.circuit_refutation`, `data.bounds`, `data.enclosures` y `math.sandpile` comprueban los datos contra lo que dice la receta (regla, tamaño, término de la secuencia, progresiones, sumas, solapes, puntuaciones exactas, pies, primalidad, las casillas de una tabla de cotas, que una bola certificada deja fuera el 0) y si no, no dibujan |
+| La figura solo enseña lo que prueban los datos | `data.catalog`, `data.dependent`, `data.coloring`, `data.refutation`, `data.instances`, `data.sequence`, `data.bits`, `data.triangle`, `data.rank`, `data.pratt`, `data.circuit`, `data.circuit_refutation`, `data.bounds`, `data.enclosures` y `math.sandpile` comprueban los datos contra lo que dice la receta (regla, tamaño, término de la secuencia, progresiones, sumas, solapes, puntuaciones exactas, pies, primalidad, las casillas de una tabla de cotas, que una bola certificada deja fuera el 0) y si no, no dibujan |
 | Los errores acaban en un mensaje claro | una línea que dice qué y por qué, nunca un traceback; se prueban más de 90 errores reales, un proceso cada uno |
 
 Lo que no prueba: quién escribió el código o eligió la receta (para eso, firma el resumen del manifiesto), ni que un modelo o
@@ -126,6 +127,7 @@ Cada fichero sale de una receta de [`examples/recipes`](examples/recipes) y est�
 | ![instancias](gallery/instances-truth.png) | `data.instances`, `mode: "instances"`: una escena de segmentación sintética, seis instancias con forma de filamento en COCO RLE comprimido, cada una en su tono. Se rechaza si una máscara está vacía o si dos instancias comparten un píxel. |
 | ![naves](gallery/conway-ships.png) | `data.catalog` con `check: "ship"`: las naves ligera, media y pesada de Conway, cada una comprobada: vuelve desplazada (−2, 0) tras exactamente 4 generaciones, y antes no es ninguna traslación de sí misma. |
 | ![congruentes](gallery/congruent-triangles.png) | `data.triangle`: triángulos rectángulos de lados racionales para los números congruentes 5, 6, 7 y 157; el último tiene lados con numeradores de hasta 48 cifras. a² + b² = c² y a·b/2 = n se comprueban con fracciones exactas antes de dibujar. |
+| ![rangos](gallery/congruent-ranks.png) | `data.rank`: cotas inferiores del rango de las curvas de los números congruentes y² = x³ − n²x, rango ≥ 2 para n = 34 y 41 y rango ≥ 3 para n = 1254. Una fila por cada suma de los puntos y una columna por cada punto de torsión; cada celda dice qué coordenada (x, x − n o x + n) no es un cuadrado y su testigo, un signo o un primo. Cada celda se comprueba con fracciones exactas antes de dibujar, así que la figura es la demostración. |
 | ![Pratt](gallery/pratt-m127.png) | `data.pratt`: el certificado de Pratt de que 2^127 − 1 es primo, como árbol: bajo cada primo, los primos de p − 1, hasta llegar a 2; el disco crece con los bits. Cada una de las 19 líneas se comprueba antes de dibujar (p − 1 factorizado, un testigo de orden p − 1). Un número compuesto no tiene certificado, así que ningún fichero puede hacer que esta figura mienta. |
 | ![circuito MOD3](gallery/mod3-circuit.png) | `data.circuit`: un circuito de 9 puertas de dos entradas que da 1 exactamente cuando x1 + … + x5 deja resto 1 al dividir entre 3, el tamaño mínimo para esta función (Knuth, TAOCP 7.1.2). Las entradas arriba, cada puerta en la fila de su profundidad y con el color de su operación; abajo, la salida en cada una de las 32 entradas. Antes de dibujar, exactfig evalúa el circuito en las 32 y lo rechaza si alguna no coincide, si sobra una puerta o si no tiene 9 puertas. |
 | ![cota inferior MOD3](gallery/mod3-n3-refutation.png) | `data.circuit_refutation`: la prueba (CaDiCaL, LRAT, 677 cláusulas) de que ningún circuito de 3 puertas da 1 exactamente cuando una de x1, x2, x3 vale 1, comprobada contra la fórmula que exactfig escribe desde la afirmación; una fila por puerta, en el orden de la prueba. Con [el circuito de 4 puertas](gallery/mod3-n3-circuit.png), cuya receta nombra esta prueba por su SHA-256, el tamaño es exactamente 4. |
@@ -133,6 +135,7 @@ Cada fichero sale de una receta de [`examples/recipes`](examples/recipes) y est�
 | ![residuos certificados](gallery/hodge-residues.png) | `data.enclosures`: seis encierros certificados de dos preprints sin arbitrar sobre la conjetura de Hodge para variedades de Fermat (los funcionales de residuo de la familia de Peterson en grado 35 y de las cinco de Bhattacharjee en grados 44, 51 y 52), recalculados por separado con aritmética de intervalos. Cada barra va, en escala log10, del radio de la bola a la distancia de su centro al 0; el número del final dice por cuántas cifras decimales se libra del 0 (de 9 a 69). Antes de dibujar, exactfig comprueba de forma exacta que ninguna bola contiene el 0, que las cotas inferiores que dan los artículos valen para todo valor de la bola y que cada bola queda dentro de las cifras impresas de los valores publicados. |
 | ![A175001](gallery/oeis-a175001.png) | `data.sequence`: el b-file de A175001 de la OEIS en escala logarítmica, con los términos desde n = 11 (6, 10, 18, 49, 103, 228, 376, 745) resaltados y comprobados contra el fichero. |
 | ![reyes](gallery/kings-a101201.png) | `data.dependent`: para n = 3 a 10, un conjunto de a(n) casillas del toro n × n en el que cada casilla tiene como mucho 4 de sus 8 vecinas, con a(n) = 5, 9, 15, …, 60 los términos de A101201 de la OEIS. Cada tablero se dibuja entero y con marco: en un toro sus filas vacías forman parte del periodo. Antes de dibujar, exactfig cuenta las vecinas de cada punto con las filas y columnas cerradas, y comprueba los ocho números de puntos contra la receta. |
+| ![reyes 3D](gallery/kings3d-even.png) | `data.dependent3d`: el retículo par del toro de 4×4×4 (todas las coordenadas pares), dibujado dos veces en cada eje y con las capas separadas: ningún cubo toca a otro, ni por una esquina (k = 0, 26 vecinos en el grafo de reyes en 3D), comprobado en el toro antes de dibujar. [`anim.dependent3d`](gallery/kings3d-even-turn.gif) lo gira por cuartos de vuelta, capa a capa. |
 | ![peines binarios](gallery/oeis-a402278-bits.png) | `data.bits`: los cocientes parciales a(2) a a(8) de A402278 de la OEIS en binario, las unidades a la derecha. En decimal parecen ruido (a(7) tiene 121 cifras); en binario cada uno es un peine, con los unos a pasos iguales, por un teorema de Adams y Davison (1977). La receta dice el principio, el paso y el número de unos de cada uno, y exactfig comprueba todos los bits. |
 | ![pila de arena](gallery/sandpile-identity.png) | `math.sandpile`: la identidad del grupo de la pila de arena de una rejilla de 96 × 96, calculada con la fórmula de Creutz y comprobada: estable, y e ⊕ e = e. Con n ≤ 14, un orden del grupo declarado se compara con el número de árboles generadores. |
 | ![comparación](gallery/instances-compare.png) | `mode: "compare"`: la misma verdad contra seis predicciones, emparejadas una a una por IoU > 1/2 y puntuadas de forma exacta: los píxeles en que coinciden, los que solo tiene un lado (gris), los falsos positivos (cálidos) y los falsos negativos (fríos). La receta declara TP 4, FP 2, FN 2 y PQ 0,4670; el PQ exacto es 21153891139/45297262530, y una receta que dijera otra cosa no se dibujaría. |
@@ -379,6 +382,15 @@ que cada punto tiene como mucho `k` de sus 8 vecinas (el grafo de los reyes), co
 secuencia) fijan los números de puntos, `count` el número de tableros, y `distinct` (activo por defecto) rechaza dos
 tableros iguales salvo las simetrías del tablero, con las traslaciones del toro. Cada tablero se dibuja entero y con marco.
 
+**`data.dependent3d`** y **`anim.dependent3d`** hacen lo mismo en tres dimensiones: cajas de cubos
+(`"format": "boards3d"`, una caja por línea, `WxHxD: capa | capa | …`, empezando por la capa de abajo), cada punto con
+como mucho `k` de sus 26 vecinos, en el toro 3D o dentro de la caja. `distinct` rechaza dos cajas iguales salvo las
+simetrías de la caja (las permutaciones de los ejes que conservan sus lados, con las 8 reflexiones: 48 para un cubo) y las
+traslaciones del toro. Cada punto es un cubo unidad en vista isométrica, dibujado solo con desigualdades enteras y pintado
+en orden creciente de x + y + z; `explode` separa las capas, porque en isométrica (x, y, z) y (x + 1, y + 1, z + 1) caen en
+el mismo sitio, y `repeat` dibuja varios periodos. La animación gira una caja por cuartos de vuelta, construyéndola capa a
+capa.
+
 **`data.bits`** dibuja los términos de un b-file en binario, uno por fila, con las unidades a la derecha. `combs`
 (`n:principio,paso,cuántos; …`) dice que los unos de a(n) están exactamente en principio, principio + paso, …, y cuántos son, y
 `ones` (`n:k; …`) que hay k; se comprueban todos los bits con enteros exactos antes de dibujar nada. Un término dibujado sin su
@@ -389,6 +401,18 @@ lleva varios bits, es un uno cuando lo es alguno.
 `"format": "triangles"`), los certificados de los números congruentes, y comprueba a² + b² = c², a·b/2 = n, lados
 positivos, n libre de cuadrados y sin repetidos, con fracciones exactas; el rechazo da la diferencia exacta. Los decimales
 se rechazan: no serían exactos.
+
+**`data.rank`** lee puntos racionales de las curvas y² = x³ − n²x (`"format": "ecpoints"`, una curva por línea,
+`n x1 y1 x2 y2 …`, enteros o fracciones p/q, como mucho 8 puntos) y demuestra que el rango es al menos el número de
+puntos. Comprueba que cada punto está en la curva con y ≠ 0 (luego tiene orden infinito: la torsión es O, (0, 0) y
+(±n, 0)), y que ninguna de las (2^k − 1) · 4 sumas de una elección no vacía de los puntos y un punto de torsión es el doble
+de un punto racional: para un doble, x, x − n y x + n serían cuadrados, así que basta con uno que no lo sea, lo que
+muestra su signo o un primo impar p para el que no es un cuadrado módulo p (criterio de Euler), el primero hasta
+`max_prime`. Entonces los puntos son independientes módulo 2E(Q) y la torsión, y el rango es al menos k. Una combinación
+que cae en la torsión o en 2E, un punto fuera de la curva o un testigo que falta se rechazan con su nombre. Solo se
+demuestra una cota inferior. La torsión y el criterio de duplicación están demostrados en Lean 4 en
+[congruent-number-curves-lean](https://github.com/joelcanary/congruent-number-curves-lean). `rank`, `curves` y
+`squarefree` atan la receta al fichero.
 
 **`data.pratt`** lee un certificado de primalidad de Pratt (`"format": "pratt"`): un primo por línea, `p g q1^e1 q2^e2 …`,
 un testigo g y la factorización de p − 1; la primera línea es el primo que se prueba y cada factor mayor que 2 tiene su
@@ -735,6 +759,18 @@ gallery/         las salidas apuntadas, sus datos y manifest.json
 
 El núcleo (todo lo que calcula una figura) es puro y la capa exterior (ficheros, línea de órdenes, manifiesto) es fina; una
 prueba lo impone. Ver [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): capas, invariantes y cómo añadir un generador.
+
+## Port a Rust
+
+exactfig se está portando a Rust en este mismo repositorio (`rust/`), módulo a módulo, hasta que sea solo Rust. Un módulo
+cuenta como portado cuando reproduce el de Python bit a bit: el paquete de Python escribe los casos (entradas y salidas como
+patrones de bits IEEE 754, imágenes como bytes) y los tests de Rust se comparan con ellos, en Linux, macOS y Windows en la
+CI. Portado hasta ahora: `fmath` (7.124 casos, todos idénticos). El paquete de Python sigue siendo la referencia hasta que el
+de Rust reproduzca la galería entera.
+
+```sh
+cd rust && cargo test --release
+```
 
 ## Referencias
 

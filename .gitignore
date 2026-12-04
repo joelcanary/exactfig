@@ -6,3 +6,6 @@ build/
 dist/
 out/
 .venv/
+
+# Rust build output
+rust/target/

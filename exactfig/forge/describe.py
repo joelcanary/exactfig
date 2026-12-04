@@ -13,6 +13,8 @@ those checks as facts. `text` is called after the generator has drawn; it never 
   data.coloring            the colourings, n, the colours, the rule each colour obeys
   data.catalog             the patterns, their cells, the rule, what each was checked to be, distinct or not
   data.dependent           the boards, their sizes and points, k and the topology checked, distinct or not
+  data.dependent3d         the boxes, their sides and points, k and the topology checked, distinct or not
+  anim.dependent3d         the box that turns, its sides and points, what was checked, the quarter turns
   data.instances           the masks; in compare mode TP, FP, FN and the exact panoptic quality
   data.sequence            the indices, the scale, the largest term, the new terms checked
   data.bits                the indices, the lengths in bits, the combs and numbers of ones checked
@@ -145,6 +147,30 @@ def _dependent(p, data, w, h):
             f"Each board is drawn whole and framed, its points as squares.")
 
 
+def _dependent3d(p, data, w, h):
+    boxes = data.boxes
+    pops = sorted({len(c) for _, c in boxes})
+    pop = f"{pops[0]} points" if len(pops) == 1 else f"{pops[0]} to {pops[-1]} points"
+    sizes = sorted({d for d, _ in boxes})
+    size = ("x".join(map(str, sizes[0])) if len(sizes) == 1
+            else f"sides from {'x'.join(map(str, sizes[0]))} to {'x'.join(map(str, sizes[-1]))}")
+    where = "on the 3D torus (all three coordinates wrap around)" if p["topology"] == "torus" else "in the box"
+    distinct = ", no two the same up to the symmetries of the box" if p["distinct"] else ""
+    rep = f", {p['repeat']} periods along each axis" if p["repeat"] > 1 else ""
+    return (f"{len(boxes)} {'box' if len(boxes) == 1 else 'boxes'} of {size} cells with {pop}, each checked: every "
+            f"point has at most {p['k']} of its 26 neighbours {where}{distinct}. Drawn in isometric view as unit "
+            f"cubes{rep}, coloured by {'height' if p['color_by'] == 'height' else 'one tone'}.")
+
+
+def _spin3d(p, data, w, h):
+    dims, cells = data.boxes[p["box"] - 1]
+    build = ", built layer by layer from the bottom" if p["build"] else ""
+    return (f"Box {p['box']} of {len(data.boxes)} ({'x'.join(map(str, dims))}, {len(cells)} points; every box checked: "
+            f"every point has at most {p['k']} of its 26 neighbours "
+            f"{'on the 3D torus' if p['topology'] == 'torus' else 'in the box'}) turning by {p['turns']} quarter "
+            f"turns about the vertical axis{build}, in isometric view.")
+
+
 def _instances(p, data, w, h):
     from .instances import match, panoptic_quality
     if p["mode"] == "instances":
@@ -178,6 +204,15 @@ def _triangles(p, data, w, h):
     return (f"{len(ns)} right triangles with rational sides, of areas {areas}"
             f"{' (each squarefree, a congruent number)' if p['squarefree'] else ''}; for each, a² + b² = c² and "
             f"a·b/2 = n were checked in exact fractions.")
+
+
+def _rank(p, data, w, h):
+    parts = [f"n = {c[0]} (rank at least {len(c[1])})" for c in data.curves]
+    combos = sum(((1 << len(c[1])) - 1) * 4 for c in data.curves)
+    return (f"Lower bounds for the rank of the curves y² = x³ − n²x: {'; '.join(parts)}. For each curve, a table of the "
+            f"sums of its points plus each of the four torsion points ({combos} in all), each cell naming which of x, "
+            f"x − n or x + n is not a square and the witness, its sign or a prime; all checked in exact fractions "
+            f"before drawing.")
 
 
 def _sandpile(p, data, w, h):
@@ -252,8 +287,8 @@ def _bits(p, data, w, h):
             + (f" Checked exactly before drawing: {'; '.join(done)}." if done else ""))
 
 
-DESCRIBE = {"data.bits": _bits, "data.bounds": _bounds, "data.enclosures": _enclosures, "data.catalog": _catalog, "data.dependent": _dependent, "data.instances": _instances, "data.sequence": _sequence,
-            "data.triangle": _triangles, "math.sandpile": _sandpile, "data.pratt": _pratt, "data.circuit": _circuit, "data.circuit_refutation": _circuit_refutation,
+DESCRIBE = {"data.bits": _bits, "data.bounds": _bounds, "data.enclosures": _enclosures, "data.catalog": _catalog, "data.dependent": _dependent, "data.dependent3d": _dependent3d, "anim.dependent3d": _spin3d, "data.instances": _instances, "data.sequence": _sequence,
+            "data.triangle": _triangles, "data.rank": _rank, "math.sandpile": _sandpile, "data.pratt": _pratt, "data.circuit": _circuit, "data.circuit_refutation": _circuit_refutation,
             "data.refutation": _refutation, "data.coloring": _coloring}
 
 

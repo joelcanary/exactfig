@@ -40,3 +40,24 @@ jobs:
           python-version: "3.12"
       - name: Re-render every gallery entry and compare with the manifest
         run: python -m exactfig verify --manifest gallery/manifest.json --strict
+
+  rust:
+    name: Rust port / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: The fixtures are what the Python oracle writes today
+        run: |
+          python rust/tests/make_fmath_fixture.py
+          git diff --exit-code -- rust/tests/fixtures
+      - name: Rust reproduces the Python package bit for bit
+        working-directory: rust
+        run: cargo test --release

@@ -58,6 +58,7 @@ checked by drat-trim and cake_lpr, that 1..40 has none: w(4; 2,3,3,3) = 40.
 - [Numerical reproducibility](#numerical-reproducibility)
 - [Limits](#limits)
 - [Architecture](#architecture)
+- [Rust port](#rust-port)
 - [References](#references)
 
 ## What is guaranteed
@@ -71,7 +72,7 @@ checked by drat-trim and cake_lpr, that 1..40 has none: w(4; 2,3,3,3) = 40.
 | The same bits on every platform | transcendental functions come from `exactfig.fmath` (basic IEEE 754 arithmetic only); checked on x86-64 and ARM64 |
 | The whole set is pinned | `manifest_sha256` covers every entry; sign or publish that one value |
 | Recipes cannot smuggle a picture | closed parameter schemas: typed, ranged values, no pixel arrays; data enters only as a named, hashed file |
-| The figure shows only what the data proves | `data.catalog`, `data.dependent`, `data.coloring`, `data.refutation`, `data.instances`, `data.sequence`, `data.bits`, `data.triangle`, `data.pratt`, `data.circuit`, `data.circuit_refutation`, `data.bounds`, `data.enclosures` and `math.sandpile` check the data against what the recipe states (rule, size, sequence term, progressions, sums, overlaps, exact scores, captions, primality, the cells of a table of bounds, that a certified ball excludes 0) and refuse to draw otherwise |
+| The figure shows only what the data proves | `data.catalog`, `data.dependent`, `data.coloring`, `data.refutation`, `data.instances`, `data.sequence`, `data.bits`, `data.triangle`, `data.rank`, `data.pratt`, `data.circuit`, `data.circuit_refutation`, `data.bounds`, `data.enclosures` and `math.sandpile` check the data against what the recipe states (rule, size, sequence term, progressions, sums, overlaps, exact scores, captions, primality, the cells of a table of bounds, that a certified ball excludes 0) and refuse to draw otherwise |
 | The description says what was checked | every recorded file carries an alternative text written after its data passed their checks, from the checked numbers themselves (counts, sizes, the function a circuit computes, the exact panoptic quality); `verify` notices a text that no longer matches |
 | Mistakes end in a clear message | one line saying what and why, never a traceback; more than 110 real mistakes are tested, one process each |
 
@@ -124,6 +125,7 @@ Every file below comes from a recipe in [`examples/recipes`](examples/recipes) a
 | ![instances](gallery/instances-truth.png) | `data.instances`, `mode: "instances"`: a synthetic segmentation scene, six filament-like instances in compressed COCO RLE, each in its own hue. Refused if a mask is empty or two instances share a pixel. |
 | ![ships](gallery/conway-ships.png) | `data.catalog` with `check: "ship"`: Conway's light, middle and heavy spaceships, each checked to come back moved by (−2, 0) after exactly 4 generations, and to no translate of itself before. |
 | ![congruent](gallery/congruent-triangles.png) | `data.triangle`: right triangles with rational sides for the congruent numbers 5, 6, 7 and 157; the last one has sides with numerators of up to 48 digits. a² + b² = c² and a·b/2 = n are checked in exact fractions before drawing. |
+| ![ranks](gallery/congruent-ranks.png) | `data.rank`: lower bounds for the rank of the congruent-number curves y² = x³ − n²x, rank ≥ 2 for n = 34 and 41 and rank ≥ 3 for n = 1254. One row per sum of the points, one column per torsion point; each cell names the coordinate (x, x − n or x + n) that is not a square and its witness, a sign or a prime. Every cell is checked in exact fractions before drawing, so the figure is the proof. |
 | ![Pratt](gallery/pratt-m127.png) | `data.pratt`: the Pratt certificate that 2^127 − 1 is prime, as a tree: below each prime, the primes of p − 1, down to 2; the disc grows with the bits. Each of the 19 lines is checked before drawing (p − 1 factored, a witness of order p − 1). A composite number has no certificate, so no file can make this figure lie. |
 | ![MOD3 circuit](gallery/mod3-circuit.png) | `data.circuit`: a circuit of 9 two-input gates that outputs 1 exactly when x1 + … + x5 leaves remainder 1 on division by 3, the smallest size for this function (Knuth, TAOCP 7.1.2). Inputs on top, each gate on the row of its depth, coloured by its operation; along the bottom, the output on each of the 32 inputs. Before drawing, exactfig evaluates the circuit on all 32 and refuses it if one differs, if a gate is unused or if it does not have 9 gates. |
 | ![MOD3 lower bound](gallery/mod3-n3-refutation.png) | `data.circuit_refutation`: the proof (CaDiCaL, LRAT, 677 clauses) that no circuit of 3 gates outputs 1 exactly when one of x1, x2, x3 is 1, checked against the formula exactfig writes from the claim; one row per gate, in proof order. With [the 4-gate circuit](gallery/mod3-n3-circuit.png), whose recipe names this proof by its SHA-256, the size is exactly 4. |
@@ -131,6 +133,7 @@ Every file below comes from a recipe in [`examples/recipes`](examples/recipes) a
 | ![certified residues](gallery/hodge-residues.png) | `data.enclosures`: six certified enclosures from two unrefereed preprints on the Hodge conjecture for Fermat varieties (the residue functionals of Peterson's family in degree 35 and of Bhattacharjee's five families in degrees 44, 51 and 52), recomputed independently with interval arithmetic. Each bar runs, on a log10 axis, from the radius of the ball to the distance of its centre from 0; the number at the end is how many decimal digits the ball misses 0 by (9 to 69). Before drawing, exactfig checks exactly that every ball excludes 0, that the lower bounds the papers quote hold for every value in the ball, and that each ball lies within the papers' printed digits of their published values. |
 | ![A175001](gallery/oeis-a175001.png) | `data.sequence`: the OEIS b-file of A175001 on a logarithmic scale, the terms from n = 11 on (6, 10, 18, 49, 103, 228, 376, 745) highlighted and checked against the file. |
 | ![kings](gallery/kings-a101201.png) | `data.dependent`: for n = 3 to 10, a set of a(n) cells of the n × n torus in which every cell has at most 4 of its 8 neighbours, a(n) = 5, 9, 15, …, 60 being the terms of OEIS A101201. Each board is drawn whole and framed: on a torus its empty rows belong to the period. Before drawing, exactfig counts the neighbours of every point with the rows and columns wrapped around, and checks the eight numbers of points against the recipe. |
+| ![kings 3D](gallery/kings3d-even.png) | `data.dependent3d`: the even lattice of the 4×4×4 torus (every coordinate even), drawn twice along each axis with the layers apart: no cube touches another, even by a corner (k = 0, 26 neighbours on the 3D kings graph), checked on the torus before drawing. [`anim.dependent3d`](gallery/kings3d-even-turn.gif) turns it by quarter turns, layer by layer. |
 | ![binary combs](gallery/oeis-a402278-bits.png) | `data.bits`: the partial quotients a(2) to a(8) of OEIS A402278 in binary, the units on the right. In decimal they look like noise (a(7) has 121 digits); in binary each is a comb, with its ones at equal steps, by a theorem of Adams and Davison (1977). The recipe states the start, the step and the number of ones of each, and exactfig checks every bit. |
 | ![sandpile](gallery/sandpile-identity.png) | `math.sandpile`: the identity of the sandpile group of a 96 × 96 grid, computed with Creutz's formula and checked: stable, and e ⊕ e = e. For n ≤ 14 a stated group order is checked against the number of spanning trees. |
 | ![compare](gallery/instances-compare.png) | `mode: "compare"`: the same ground truth against six predictions, matched one to one by IoU > 1/2 and scored exactly: the agreed pixels, the pixels only one side has (grey), false positives (warm) and false negatives (cool). The recipe states TP 4, FP 2, FN 2 and PQ 0.4670; the exact PQ is 21153891139/45297262530, and a recipe that said anything else would not render. |
@@ -356,6 +359,14 @@ that every point has at most `k` of its 8 neighbours (the kings graph), with the
 the numbers of points, `count` the number of boards, and `distinct` (on by default) refuses two boards that are the same
 up to the symmetries of the board, with the translations of the torus. Each board is drawn whole, with a frame.
 
+**`data.dependent3d`** and **`anim.dependent3d`** do the same in three dimensions: boxes of cubes
+(`"format": "boards3d"`, one box per line, `WxHxD: layer | layer | …`, the bottom layer first), each point with at most `k`
+of its 26 neighbours, on the 3D torus or in the box. `distinct` refuses two boxes equal up to the symmetries of the box (the
+permutations of the axes that keep its sides, with the 8 reflections: 48 for a cube) and the translations of the torus.
+Each point is a unit cube in isometric view, drawn with integer inequalities only and painted in increasing x + y + z;
+`explode` lifts the layers apart, since in isometric view (x, y, z) and (x + 1, y + 1, z + 1) fall on the same place, and
+`repeat` draws several periods. The animation turns one box by quarter turns, building it layer by layer.
+
 **`data.bits`** draws the terms of a b-file in binary, one per row, the units on the right. `combs`
 (`n:start,step,count; …`) states that the ones of a(n) are exactly at start, start + step, …, count of them, and `ones`
 (`n:k; …`) that there are k; every bit is checked on exact integers before anything is drawn. A drawn term without a comb is
@@ -366,6 +377,17 @@ several bits it is a one if any of them is.
 `"format": "triangles"`), the certificates of congruent numbers, and checks a² + b² = c², a·b/2 = n, positive sides,
 squarefree n and no repeats in exact fractions; a refusal gives the exact difference. Decimals are refused: they would
 not be exact.
+
+**`data.rank`** reads rational points on the curves y² = x³ − n²x (`"format": "ecpoints"`, one curve per line,
+`n x1 y1 x2 y2 …`, integers or fractions p/q, at most 8 points) and proves that the rank is at least the number of points.
+It checks that each point is on the curve with y ≠ 0 (so of infinite order: the torsion is O, (0, 0) and (±n, 0)), then
+that each of the (2^k − 1) · 4 sums of a non-empty choice of the points and a torsion point is not twice a rational point:
+for such a point, x, x − n and x + n would all be squares, so one that is not is enough, shown by its sign or by an odd
+prime p for which it is not a square modulo p (Euler's criterion), the first one up to `max_prime`. Then the points are
+independent modulo 2E(Q) and the torsion, and the rank is at least k. A combination that lands on the torsion or in 2E,
+a point off the curve or a missing witness is refused by name. Only a lower bound is proved. The torsion and the doubling
+criterion are proved in Lean 4 in [congruent-number-curves-lean](https://github.com/joelcanary/congruent-number-curves-lean).
+`rank`, `curves` and `squarefree` pin the recipe to the file.
 
 **`data.pratt`** reads a Pratt certificate of primality (`"format": "pratt"`): one prime per line, `p g q1^e1 q2^e2 …`, a
 witness g and the factorisation of p − 1, the first line being the prime it proves and every factor above 2 having a
@@ -694,6 +716,18 @@ gallery/         the recorded outputs, their data and manifest.json
 
 The core (everything that computes a figure) is pure and the shell (files, command line, manifest) is thin; a test
 enforces it. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the layers, the invariants and how to add a generator.
+
+## Rust port
+
+exactfig is being ported to Rust in this repository (`rust/`), module by module, until it is Rust only. A module counts as
+ported when it reproduces the Python one bit for bit: the Python package writes fixtures (inputs and outputs as IEEE 754 bit
+patterns, pictures as bytes) and the Rust tests compare against them, on Linux, macOS and Windows in CI. Ported so far:
+`fmath` (7,124 cases, all identical). The Python package stays the reference until the Rust one reproduces the whole
+gallery.
+
+```sh
+cd rust && cargo test --release
+```
 
 ## References
 

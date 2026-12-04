@@ -1,0 +1,6 @@
+# Rational points on the congruent-number curves y^2 = x^3 - n^2 x: one curve per line, 'n x1 y1 x2 y2 ...'.
+# Made by examples/data/make_data.py (a search over x = a/d^2, points kept while they stay independent).
+# k points whose sums with the torsion are all outside 2E prove rank >= k; exactfig checks it before drawing.
+34 -16 120 -2 48
+41 -9 120 -64/25 8184/125
+1254 -1058 21896 -912 25992 -528 26136

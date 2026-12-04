@@ -166,8 +166,8 @@ def _data_params() -> dict:
 
 
 def _gens() -> dict[str, Generator]:
-    from .forge import (annotate, bits, bounds, catalog, dependent, enclosures, circuit, circuit_refutation, coloring, datavis, flora, icons, instances, mathviz, motion, pratt,
-                        refutation, sandpile, sequence, skies, sprites, tiles, triangle)
+    from .forge import (annotate, bits, bounds, catalog, dependent, dependent3d, enclosures, circuit, circuit_refutation, coloring, datavis, flora, icons, instances, mathviz, motion, pratt,
+                        refutation, sandpile, sequence, skies, sprites, tiles, triangle, rank)
     from .music import composer, generator as music_gen
     from .music.sources import SOURCES
     from .music.theory import MODES
@@ -359,6 +359,58 @@ def _gens() -> dict[str, Generator]:
         }, pix + ("data", "forge/dependent.py"),
             "boards of cells in which every point has at most k neighbours (kings graph, on the torus or the plane), "
             "checked first: k, the populations, distinct up to symmetry", (256, 256), 2048, data="boards"),
+        Generator("data.dependent3d", "1", "image", dependent3d.dependent3d, {
+            "k": P("int", 4, 0, 26, doc="every point has at most k of its 26 neighbours (3D kings graph) in the set"),
+            "topology": P("str", "torus", choices=("torus", "plane"),
+                          doc="torus: the three coordinates wrap around; plane: cells outside the box are empty"),
+            "population": P("int", 0, 0, 10 ** 6, doc="every box has exactly this many points; 0 = any"),
+            "count": P("int", 0, 0, 100000, doc="the file has exactly this many boxes; 0 = any"),
+            "distinct": P("bool", True, doc="refuse two boxes equal up to the symmetries of the box (on the torus "
+                                            "with its translations)"),
+            "repeat": P("int", 1, 1, 4, doc="periods drawn along each axis"),
+            "explode": P("int", 0, 0, 4, doc="empty cube heights between layers (0 = solid; isometric view puts "
+                                             "(x, y, z) and (x+1, y+1, z+1) in the same place)"),
+            "padding": P("int", 2, 0, 64, doc="pixels around each picture"),
+            "max_unit": P("int", 0, 0, 64, doc="largest cube unit in pixels (a cube is 4 units wide); 0 = as large as fits"),
+            "color_by": P("str", "height", choices=("height", "one"), doc="colour the cubes by their height, or all alike"),
+            "ramp": P("str", "seq", choices=DATA_RAMPS),
+            "tone": P("float", 0.6, 0.0, 1.0, doc="position on the ramp when color_by is one"),
+            "edge_ramp": P("str", "ink", choices=DATA_RAMPS, doc="outlines: the darkest tone of this ramp"),
+            "floor": P("bool", True, doc="draw the outline of the floor of the box"),
+            "frame_ramp": P("str", "grey", choices=DATA_RAMPS, doc="the floor outline"),
+            "background": P("str", "ink", choices=("",) + DATA_RAMPS),
+            "columns": P("int", 0, 0, 1000, doc="0 = chosen from the number of boxes and the aspect ratio"),
+        }, pix + ("data", "forge/dependent3d.py", "forge/motion.py"),
+            "boxes of cubes in which every cube has at most k of its 26 neighbours (on the 3D torus or in the box), "
+            "checked first, drawn in isometric view", (256, 256), 2048, data="boxes"),
+        Generator("anim.dependent3d", "1", "animation", dependent3d.spin3d, {
+            "k": P("int", 4, 0, 26, doc="every point has at most k of its 26 neighbours (3D kings graph) in the set"),
+            "topology": P("str", "torus", choices=("torus", "plane"),
+                          doc="torus: the three coordinates wrap around; plane: cells outside the box are empty"),
+            "population": P("int", 0, 0, 10 ** 6, doc="every box has exactly this many points; 0 = any"),
+            "count": P("int", 0, 0, 100000, doc="the file has exactly this many boxes; 0 = any"),
+            "distinct": P("bool", True, doc="refuse two boxes equal up to the symmetries of the box (on the torus "
+                                            "with its translations)"),
+            "repeat": P("int", 1, 1, 4, doc="periods drawn along each axis"),
+            "explode": P("int", 0, 0, 4, doc="empty cube heights between layers (0 = solid; isometric view puts "
+                                             "(x, y, z) and (x+1, y+1, z+1) in the same place)"),
+            "padding": P("int", 2, 0, 64, doc="pixels around each picture"),
+            "max_unit": P("int", 0, 0, 64, doc="largest cube unit in pixels (a cube is 4 units wide); 0 = as large as fits"),
+            "color_by": P("str", "height", choices=("height", "one"), doc="colour the cubes by their height, or all alike"),
+            "ramp": P("str", "seq", choices=DATA_RAMPS),
+            "tone": P("float", 0.6, 0.0, 1.0, doc="position on the ramp when color_by is one"),
+            "edge_ramp": P("str", "ink", choices=DATA_RAMPS, doc="outlines: the darkest tone of this ramp"),
+            "floor": P("bool", True, doc="draw the outline of the floor of the box"),
+            "frame_ramp": P("str", "grey", choices=DATA_RAMPS, doc="the floor outline"),
+            "background": P("str", "ink", choices=("",) + DATA_RAMPS),
+            "box": P("int", 1, 1, 100000, doc="which box of the file turns (all are checked)"),
+            "turns": P("int", 4, 1, 4, doc="quarter turns about the vertical axis"),
+            "build": P("bool", True, doc="in each quarter, add the layers one by one from the bottom"),
+            "hold": P("int", 8, 1, 100, doc="the finished box stays this many frames"),
+            "delay": P("int", 120, 20, 5000),
+        }, pix + ("data", "forge/dependent3d.py", "forge/motion.py"),
+            "one box of a 3D k-dependent set (checked first) turning by quarter turns, built layer by layer",
+            (256, 256), 1024, data="boxes"),
         Generator("data.coloring", "1", "image", coloring.coloring, {
             "check": P("str", "ap", choices=("ap", "schur", "none"),
                        doc="refuse to draw unless no colour holds an arithmetic progression of its length (van der "
@@ -404,6 +456,23 @@ def _gens() -> dict[str, Generator]:
         }, pix + ("data", "forge/triangle.py"),
             "right triangles with rational sides (congruent numbers), checked exactly: a² + b² = c², a·b/2 = n",
             (256, 256), 2048, data="triangles"),
+        Generator("data.rank", "1", "image", rank.rank, {
+            "rank": P("int", 0, 0, 8, doc="the lower bound each curve states: its number of points; 0 = any"),
+            "curves": P("int", 0, 0, 64, doc="number of curves in the file; 0 = any"),
+            "squarefree": P("bool", True, doc="every n is squarefree (the convention for congruent numbers)"),
+            "max_prime": P("int", 1000, 3, 100000, doc="the largest odd prime tried as a witness that a number is not "
+                                                       "a square"),
+            "text_size": P("int", 2, 1, 4, doc="pixel scale of the 3×5 font"),
+            "legend": P("bool", True, doc="a legend of the three coordinates, under the tables"),
+            "ramp": P("str", "cat", choices=DATA_RAMPS, doc="cell colour by the coordinate that is not a square: x, "
+                                                           "x − n, x + n (cat: safe for colour-blind readers)"),
+            "text_ramp": P("str", "ink", choices=DATA_RAMPS),
+            "label_ramp": P("str", "paper", choices=DATA_RAMPS),
+            "background": P("str", "ink", choices=("",) + DATA_RAMPS),
+        }, pix + ("data", "forge/rank.py", "forge/annotate.py"),
+            "rank lower bounds for y² = x³ − n²x, checked first: points on the curve, every combination with the "
+            "torsion outside 2E (a sign or a prime as witness)",
+            (320, 320), 2048, data="curves"),
         Generator("data.pratt", "1", "image", pratt.pratt, {
             "prime": P("text", "", maxlen=4000, doc="the prime the certificate proves (its first line); empty = any"),
             "primes": P("int", 0, 0, 100000, doc="number of lines in the certificate; 0 = any"),

@@ -6,11 +6,11 @@
    "generator": {
     "name": "forge.tile.cave",
     "version": "1",
-    "code_sha256": "49729ff4c06eb2bacd808f55ecc9af71d3b52f5e8a3bbe5551233bbed1b44b84"
+    "code_sha256": "8a4f36eedcdf205538eaed4fad1249d83492de00daa776c5849e72d2a17c62f8"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "forge.tile.cave",
@@ -87,16 +87,143 @@
     }
    ]
   },
+  "congruent-ranks.png": {
+   "kind": "image",
+   "generator": {
+    "name": "data.rank",
+    "version": "1",
+    "code_sha256": "da3e3e140ae85cf3f69ee402ac3be9a1023acc8ea8c4a71ea062ea0794556b91"
+   },
+   "tool": {
+    "name": "exactfig",
+    "version": "0.18.0"
+   },
+   "recipe": {
+    "generator": "data.rank",
+    "seed": "congruent-ranks",
+    "params": {
+     "rank": 0,
+     "curves": 3,
+     "squarefree": true,
+     "max_prime": 1000,
+     "text_size": 2,
+     "legend": true,
+     "ramp": "cat",
+     "text_ramp": "ink",
+     "label_ramp": "paper",
+     "background": "ink"
+    },
+    "input": {
+     "path": "data/congruent-ranks.ecpoints",
+     "format": "ecpoints",
+     "sha256": "587a9f2ae78f6961707362ffa47030c2bcdb6a826d407831bc6690e4da2642db"
+    },
+    "palette": "sci",
+    "size": [
+     420,
+     420
+    ],
+    "scale": 1
+   },
+   "recipe_sha256": "a1651b6ead3a0113be751c6a64ca4058668d92cc671eb5eee429b844df69761b",
+   "output": {
+    "file_sha256": "4233f78952aea165a05fdf133e9698802333c2868929a0cf4de085e586cf6684",
+    "content_sha256": "61ff3de20ab2ce81b6d564395a694c9e9745066be32ca7e6a4df237a28ab8adf",
+    "bytes": 2372,
+    "width": 420,
+    "height": 420
+   },
+   "budget": {
+    "recipe_bytes": 403,
+    "pixels": 176400,
+    "input_bytes": 406
+   },
+   "palette": [
+    "#1a084a",
+    "#14225f",
+    "#0a3b69",
+    "#13526f",
+    "#1a677a",
+    "#217e83",
+    "#279589",
+    "#44ab88",
+    "#74bd85",
+    "#a1ce84",
+    "#cedc87",
+    "#f9ea92",
+    "#124c8e",
+    "#3d6ba4",
+    "#678ab6",
+    "#91a9c7",
+    "#bcc8d8",
+    "#e8e8e8",
+    "#d7c1bd",
+    "#c59b93",
+    "#b2756b",
+    "#9c5045",
+    "#832b20",
+    "#0b0b0b",
+    "#262626",
+    "#434343",
+    "#636363",
+    "#868686",
+    "#a9a9a9",
+    "#cecece",
+    "#f5f5f5",
+    "#060606",
+    "#fdfdfd",
+    "#d84497",
+    "#d88aa2",
+    "#dc8c7f",
+    "#d39562",
+    "#bda257",
+    "#9cae65",
+    "#75b683",
+    "#52b9a7",
+    "#4ab6c7",
+    "#67addd",
+    "#8ca2e4",
+    "#ae96da",
+    "#c88ec3",
+    "#e69f00",
+    "#56b4e9",
+    "#009e73",
+    "#f0e442",
+    "#0072b2",
+    "#d55e00",
+    "#cc79a7"
+   ],
+   "inputs": [
+    {
+     "path": "data/congruent-ranks.ecpoints",
+     "format": "ecpoints",
+     "sha256": "587a9f2ae78f6961707362ffa47030c2bcdb6a826d407831bc6690e4da2642db",
+     "bytes": 406,
+     "curves": 3,
+     "n": [
+      "34",
+      "41",
+      "1254"
+     ],
+     "points": [
+      2,
+      2,
+      3
+     ]
+    }
+   ],
+   "alt": "Lower bounds for the rank of the curves y² = x³ − n²x: n = 34 (rank at least 2); n = 41 (rank at least 2); n = 1254 (rank at least 3). For each curve, a table of the sums of its points plus each of the four torsion points (52 in all), each cell naming which of x, x − n or x + n is not a square and the witness, its sign or a prime; all checked in exact fractions before drawing."
+  },
   "congruent-triangles.png": {
    "kind": "image",
    "generator": {
     "name": "data.triangle",
     "version": "1",
-    "code_sha256": "8bf1759f03ad7547bfe6eccab21f532c08a6d2e8f0d5861731afea1d506b0dc7"
+    "code_sha256": "4c32e48086a88c0129fa7ce3088afa52d5cebe96aef534d8bbdb9699b4129d13"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.triangle",
@@ -212,11 +339,11 @@
    "generator": {
     "name": "data.image",
     "version": "1",
-    "code_sha256": "4c6d80654c3f87c07271c1161db931e852614560e45f5a8c5d49cbf0a363c8d5"
+    "code_sha256": "dabe89c83e221da0961ac35c0de7a4c8bc27c481bcc3a8275a366ed1ee6b0257"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.image",
@@ -349,11 +476,11 @@
    "generator": {
     "name": "data.image",
     "version": "1",
-    "code_sha256": "4c6d80654c3f87c07271c1161db931e852614560e45f5a8c5d49cbf0a363c8d5"
+    "code_sha256": "dabe89c83e221da0961ac35c0de7a4c8bc27c481bcc3a8275a366ed1ee6b0257"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.image",
@@ -428,11 +555,11 @@
    "generator": {
     "name": "data.image",
     "version": "1",
-    "code_sha256": "4c6d80654c3f87c07271c1161db931e852614560e45f5a8c5d49cbf0a363c8d5"
+    "code_sha256": "dabe89c83e221da0961ac35c0de7a4c8bc27c481bcc3a8275a366ed1ee6b0257"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.image",
@@ -572,11 +699,11 @@
    "generator": {
     "name": "data.catalog",
     "version": "1",
-    "code_sha256": "00a12834dea4288af6ee7b6ff116c8f080cd0ab1aa475fac6d0c5e348904d714"
+    "code_sha256": "cd6c5357040ec3f2ef23e2a9d417a8c0a9ecb6aad07428861dcaf14ba0fdf169"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.catalog",
@@ -698,11 +825,11 @@
    "generator": {
     "name": "forge.sprite.critters",
     "version": "1",
-    "code_sha256": "8e0122fe8a309587f3162970c1b8e0995140be0557d4df02eb037cb5336ae97c"
+    "code_sha256": "0a8e79946d56746994de55f44d4cbdaeb0e6b7eb028d36578ccd4af3d3c216a7"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "forge.sprite.critters",
@@ -790,11 +917,11 @@
    "generator": {
     "name": "anim.diffuse",
     "version": "1",
-    "code_sha256": "397f14119964b532932bdcc3a6f44299bbc58b74dc6edc3a136c3cb7a855a2f0"
+    "code_sha256": "50dfde781b8a23ba2e75754ca45b1fcb57c5b843ce75fc3ce69337dae0e15cfa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "anim.diffuse",
@@ -921,11 +1048,11 @@
    "generator": {
     "name": "data.field",
     "version": "1",
-    "code_sha256": "4c6d80654c3f87c07271c1161db931e852614560e45f5a8c5d49cbf0a363c8d5"
+    "code_sha256": "dabe89c83e221da0961ac35c0de7a4c8bc27c481bcc3a8275a366ed1ee6b0257"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.field",
@@ -1058,11 +1185,11 @@
    "generator": {
     "name": "data.field",
     "version": "1",
-    "code_sha256": "4c6d80654c3f87c07271c1161db931e852614560e45f5a8c5d49cbf0a363c8d5"
+    "code_sha256": "dabe89c83e221da0961ac35c0de7a4c8bc27c481bcc3a8275a366ed1ee6b0257"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.field",
@@ -1195,11 +1322,11 @@
    "generator": {
     "name": "math.domain",
     "version": "1",
-    "code_sha256": "e47e707b7469eaef3fa06409078924730f27fe8bf60b343912c462b7449cb8a5"
+    "code_sha256": "c66b692604b00274472b3a80ee941310872a07b7973eb84f307a46950e8fa90d"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "math.domain",
@@ -1306,11 +1433,11 @@
    "generator": {
     "name": "math.domain",
     "version": "1",
-    "code_sha256": "e47e707b7469eaef3fa06409078924730f27fe8bf60b343912c462b7449cb8a5"
+    "code_sha256": "c66b692604b00274472b3a80ee941310872a07b7973eb84f307a46950e8fa90d"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "math.domain",
@@ -1417,11 +1544,11 @@
    "generator": {
     "name": "anim.epicycles",
     "version": "1",
-    "code_sha256": "a1679021572b1eeb674bf3d34278356a099a4954236572b6d21057c4c4cc5336"
+    "code_sha256": "b91d543d1ebbda0bb4e686195ff50581b92c99df8fb58656a10b6fec7e1d5b74"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "anim.epicycles",
@@ -1530,11 +1657,11 @@
    "generator": {
     "name": "anim.epicycles",
     "version": "1",
-    "code_sha256": "a1679021572b1eeb674bf3d34278356a099a4954236572b6d21057c4c4cc5336"
+    "code_sha256": "b91d543d1ebbda0bb4e686195ff50581b92c99df8fb58656a10b6fec7e1d5b74"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "anim.epicycles",
@@ -1643,11 +1770,11 @@
    "generator": {
     "name": "compose",
     "version": "1+data.scatter@1+draw.annotate@1",
-    "code_sha256": "12259125357f9c65fb9604c974257eb9f077afb2722e13ca097c35e5663af08e"
+    "code_sha256": "10427e080764f4e7b0d8776c8cbaf5e7c8aed2a0e58dd7233c9044673e0ad9c2"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "compose",
@@ -1851,11 +1978,11 @@
    "generator": {
     "name": "compose",
     "version": "1+data.field@1+draw.annotate@1",
-    "code_sha256": "12259125357f9c65fb9604c974257eb9f077afb2722e13ca097c35e5663af08e"
+    "code_sha256": "10427e080764f4e7b0d8776c8cbaf5e7c8aed2a0e58dd7233c9044673e0ad9c2"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "compose",
@@ -2070,11 +2197,11 @@
    "generator": {
     "name": "math.fourier",
     "version": "1",
-    "code_sha256": "9bdc071bf7c31472bec0e32315055a6838d2a132e8838825994996915c9cf80c"
+    "code_sha256": "f3debe23387b88804c2dca7f43593b3e526c540426e54bb47ecbd071de7907ae"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "math.fourier",
@@ -2177,11 +2304,11 @@
    "generator": {
     "name": "math.fourier",
     "version": "1",
-    "code_sha256": "9bdc071bf7c31472bec0e32315055a6838d2a132e8838825994996915c9cf80c"
+    "code_sha256": "f3debe23387b88804c2dca7f43593b3e526c540426e54bb47ecbd071de7907ae"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "math.fourier",
@@ -2284,11 +2411,11 @@
    "generator": {
     "name": "data.scatter",
     "version": "1",
-    "code_sha256": "4c6d80654c3f87c07271c1161db931e852614560e45f5a8c5d49cbf0a363c8d5"
+    "code_sha256": "dabe89c83e221da0961ac35c0de7a4c8bc27c481bcc3a8275a366ed1ee6b0257"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.scatter",
@@ -2427,11 +2554,11 @@
    "generator": {
     "name": "data.scatter",
     "version": "1",
-    "code_sha256": "4c6d80654c3f87c07271c1161db931e852614560e45f5a8c5d49cbf0a363c8d5"
+    "code_sha256": "dabe89c83e221da0961ac35c0de7a4c8bc27c481bcc3a8275a366ed1ee6b0257"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.scatter",
@@ -2570,11 +2697,11 @@
    "generator": {
     "name": "forge.icon.gem",
     "version": "1",
-    "code_sha256": "5334daa275a842ca372414f7c472d69aa6d0fd7957325ed5bf6bd2e2cdb9d8f1"
+    "code_sha256": "f1560f05acb7af06dfec3058b2918bf898857b28a38521b08b08481aa6f68f04"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "forge.icon.gem",
@@ -2656,11 +2783,11 @@
    "generator": {
     "name": "forge.icon.gem",
     "version": "1",
-    "code_sha256": "5334daa275a842ca372414f7c472d69aa6d0fd7957325ed5bf6bd2e2cdb9d8f1"
+    "code_sha256": "f1560f05acb7af06dfec3058b2918bf898857b28a38521b08b08481aa6f68f04"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "forge.icon.gem",
@@ -2742,11 +2869,11 @@
    "generator": {
     "name": "forge.icon.gem",
     "version": "1",
-    "code_sha256": "5334daa275a842ca372414f7c472d69aa6d0fd7957325ed5bf6bd2e2cdb9d8f1"
+    "code_sha256": "f1560f05acb7af06dfec3058b2918bf898857b28a38521b08b08481aa6f68f04"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "forge.icon.gem",
@@ -2828,11 +2955,11 @@
    "generator": {
     "name": "data.enclosures",
     "version": "1",
-    "code_sha256": "425dd2aa63a23deb70b5b92a5f970fc57ef16ceb2dc1c6ae520e6deffe9d5831"
+    "code_sha256": "f8670caf22f48819a0898fad02c724a8052d4acef17c81f72f8759471969099a"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.enclosures",
@@ -2945,11 +3072,11 @@
    "generator": {
     "name": "data.instances",
     "version": "1",
-    "code_sha256": "2d4c23df71630f06c12613b8880590da7a616cda2a34adb242eee81c9491fc12"
+    "code_sha256": "05d4ef49d5712f545eb1b525f120c19e105beecdb01a3ad7e1dcd0fa34b5c719"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.instances",
@@ -3067,11 +3194,11 @@
    "generator": {
     "name": "data.instances",
     "version": "1",
-    "code_sha256": "2d4c23df71630f06c12613b8880590da7a616cda2a34adb242eee81c9491fc12"
+    "code_sha256": "05d4ef49d5712f545eb1b525f120c19e105beecdb01a3ad7e1dcd0fa34b5c719"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.instances",
@@ -3199,11 +3326,11 @@
    "generator": {
     "name": "forge.fractal.julia",
     "version": "1",
-    "code_sha256": "d7b79b1ade68441aa062303c4a798b3dd5c18110bd6d0976557b2ac65d74bda4"
+    "code_sha256": "7cc2f3a066531ca860ef5d87161588346c3774458684e3846864959d101e7cb1"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "forge.fractal.julia",
@@ -3285,11 +3412,11 @@
    "generator": {
     "name": "data.dependent",
     "version": "1",
-    "code_sha256": "c01650b205c07956fde6365e7d0238a39222d43603b04133beba7698f0aaab63"
+    "code_sha256": "5e0cc0da2b63012e50cd764d96fa81be190f7d0338d022c243caacf566d3f3bf"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.dependent",
@@ -3415,16 +3542,284 @@
    ],
    "alt": "8 boards of sizes from 3 by 3 to 10 by 10 cells with 5 to 60 points, each checked: every point has at most 4 of its 8 neighbours on the torus (rows and columns wrap around), with the stated numbers of points, no two the same up to the symmetries of the board. Each board is drawn whole and framed, its points as squares."
   },
+  "kings3d-even-turn.gif": {
+   "kind": "animation",
+   "generator": {
+    "name": "anim.dependent3d",
+    "version": "1",
+    "code_sha256": "c658c31ef1ca8c45567535e0449d4e7e73d20251b558461de5850834cc421b51"
+   },
+   "tool": {
+    "name": "exactfig",
+    "version": "0.18.0"
+   },
+   "recipe": {
+    "generator": "anim.dependent3d",
+    "seed": "kings3d-even-turn",
+    "params": {
+     "k": 0,
+     "topology": "torus",
+     "population": 8,
+     "count": 1,
+     "distinct": true,
+     "repeat": 2,
+     "explode": 1,
+     "padding": 2,
+     "max_unit": 0,
+     "color_by": "height",
+     "ramp": "seq",
+     "tone": 0.6,
+     "edge_ramp": "ink",
+     "floor": true,
+     "frame_ramp": "grey",
+     "background": "ink",
+     "box": 1,
+     "turns": 4,
+     "build": true,
+     "hold": 6,
+     "delay": 120
+    },
+    "input": {
+     "path": "data/kings3d-even.boards3d",
+     "format": "boards3d",
+     "sha256": "c4fc3b6449ca7f8b1c3f73358f00438f8f236dc7c303d103e32b70ef4f6b5580"
+    },
+    "palette": "sci",
+    "size": [
+     200,
+     200
+    ],
+    "scale": 1
+   },
+   "recipe_sha256": "0b4246a3e42768196694e2e6e28afad3656342e90bde56754ae696ffc31b1c32",
+   "output": {
+    "file_sha256": "b5f8fdbbd0f5e231f7969a6ef615f48c83b402b45fabd24900c00668a34dba2c",
+    "content_sha256": "ea54c0642707d682f35c1ed15532aad1de831692e8addfc36bbc4a7d17987a99",
+    "bytes": 52617,
+    "width": 200,
+    "height": 200,
+    "frames": 32,
+    "duration_ms": 6240
+   },
+   "budget": {
+    "recipe_bytes": 535,
+    "pixels": 1280000,
+    "input_bytes": 201
+   },
+   "palette": [
+    "#1a084a",
+    "#14225f",
+    "#0a3b69",
+    "#13526f",
+    "#1a677a",
+    "#217e83",
+    "#279589",
+    "#44ab88",
+    "#74bd85",
+    "#a1ce84",
+    "#cedc87",
+    "#f9ea92",
+    "#124c8e",
+    "#3d6ba4",
+    "#678ab6",
+    "#91a9c7",
+    "#bcc8d8",
+    "#e8e8e8",
+    "#d7c1bd",
+    "#c59b93",
+    "#b2756b",
+    "#9c5045",
+    "#832b20",
+    "#0b0b0b",
+    "#262626",
+    "#434343",
+    "#636363",
+    "#868686",
+    "#a9a9a9",
+    "#cecece",
+    "#f5f5f5",
+    "#060606",
+    "#fdfdfd",
+    "#d84497",
+    "#d88aa2",
+    "#dc8c7f",
+    "#d39562",
+    "#bda257",
+    "#9cae65",
+    "#75b683",
+    "#52b9a7",
+    "#4ab6c7",
+    "#67addd",
+    "#8ca2e4",
+    "#ae96da",
+    "#c88ec3",
+    "#e69f00",
+    "#56b4e9",
+    "#009e73",
+    "#f0e442",
+    "#0072b2",
+    "#d55e00",
+    "#cc79a7"
+   ],
+   "inputs": [
+    {
+     "path": "data/kings3d-even.boards3d",
+     "format": "boards3d",
+     "sha256": "c4fc3b6449ca7f8b1c3f73358f00438f8f236dc7c303d103e32b70ef4f6b5580",
+     "bytes": 201,
+     "boxes": 1,
+     "population": [
+      8,
+      8
+     ],
+     "sizes": [
+      "4x4x4"
+     ]
+    }
+   ],
+   "alt": "Box 1 of 1 (4x4x4, 8 points; every box checked: every point has at most 0 of its 26 neighbours on the 3D torus) turning by 4 quarter turns about the vertical axis, built layer by layer from the bottom, in isometric view."
+  },
+  "kings3d-even.png": {
+   "kind": "image",
+   "generator": {
+    "name": "data.dependent3d",
+    "version": "1",
+    "code_sha256": "c658c31ef1ca8c45567535e0449d4e7e73d20251b558461de5850834cc421b51"
+   },
+   "tool": {
+    "name": "exactfig",
+    "version": "0.18.0"
+   },
+   "recipe": {
+    "generator": "data.dependent3d",
+    "seed": "kings3d-even",
+    "params": {
+     "k": 0,
+     "topology": "torus",
+     "population": 8,
+     "count": 1,
+     "distinct": true,
+     "repeat": 2,
+     "explode": 1,
+     "padding": 2,
+     "max_unit": 0,
+     "color_by": "height",
+     "ramp": "seq",
+     "tone": 0.6,
+     "edge_ramp": "ink",
+     "floor": true,
+     "frame_ramp": "grey",
+     "background": "ink",
+     "columns": 0
+    },
+    "input": {
+     "path": "data/kings3d-even.boards3d",
+     "format": "boards3d",
+     "sha256": "c4fc3b6449ca7f8b1c3f73358f00438f8f236dc7c303d103e32b70ef4f6b5580"
+    },
+    "palette": "sci",
+    "size": [
+     320,
+     320
+    ],
+    "scale": 1
+   },
+   "recipe_sha256": "a62b5d45c9c0a597aa207d3db64e56e2d0f60eb8fad842540eaca5cad4854b7c",
+   "output": {
+    "file_sha256": "bd271d9d572ebaa3f0f6b56ab9e38c828528c182c2da863e14fa89f8bac401b1",
+    "content_sha256": "bea0122b54b2203ef40c8f1bc675399ea9548a53be7e1fcecc4cb6f00d4dee6f",
+    "bytes": 2351,
+    "width": 320,
+    "height": 320
+   },
+   "budget": {
+    "recipe_bytes": 490,
+    "pixels": 102400,
+    "input_bytes": 201
+   },
+   "palette": [
+    "#1a084a",
+    "#14225f",
+    "#0a3b69",
+    "#13526f",
+    "#1a677a",
+    "#217e83",
+    "#279589",
+    "#44ab88",
+    "#74bd85",
+    "#a1ce84",
+    "#cedc87",
+    "#f9ea92",
+    "#124c8e",
+    "#3d6ba4",
+    "#678ab6",
+    "#91a9c7",
+    "#bcc8d8",
+    "#e8e8e8",
+    "#d7c1bd",
+    "#c59b93",
+    "#b2756b",
+    "#9c5045",
+    "#832b20",
+    "#0b0b0b",
+    "#262626",
+    "#434343",
+    "#636363",
+    "#868686",
+    "#a9a9a9",
+    "#cecece",
+    "#f5f5f5",
+    "#060606",
+    "#fdfdfd",
+    "#d84497",
+    "#d88aa2",
+    "#dc8c7f",
+    "#d39562",
+    "#bda257",
+    "#9cae65",
+    "#75b683",
+    "#52b9a7",
+    "#4ab6c7",
+    "#67addd",
+    "#8ca2e4",
+    "#ae96da",
+    "#c88ec3",
+    "#e69f00",
+    "#56b4e9",
+    "#009e73",
+    "#f0e442",
+    "#0072b2",
+    "#d55e00",
+    "#cc79a7"
+   ],
+   "inputs": [
+    {
+     "path": "data/kings3d-even.boards3d",
+     "format": "boards3d",
+     "sha256": "c4fc3b6449ca7f8b1c3f73358f00438f8f236dc7c303d103e32b70ef4f6b5580",
+     "bytes": 201,
+     "boxes": 1,
+     "population": [
+      8,
+      8
+     ],
+     "sizes": [
+      "4x4x4"
+     ]
+    }
+   ],
+   "alt": "1 box of 4x4x4 cells with 8 points, each checked: every point has at most 0 of its 26 neighbours on the 3D torus (all three coordinates wrap around), no two the same up to the symmetries of the box. Drawn in isometric view as unit cubes, 2 periods along each axis, coloured by height."
+  },
   "lean-glider.gif": {
    "kind": "animation",
    "generator": {
     "name": "anim.frames",
     "version": "1",
-    "code_sha256": "397f14119964b532932bdcc3a6f44299bbc58b74dc6edc3a136c3cb7a855a2f0"
+    "code_sha256": "50dfde781b8a23ba2e75754ca45b1fcb57c5b843ce75fc3ce69337dae0e15cfa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "anim.frames",
@@ -3548,11 +3943,11 @@
    "generator": {
     "name": "anim.life",
     "version": "1",
-    "code_sha256": "397f14119964b532932bdcc3a6f44299bbc58b74dc6edc3a136c3cb7a855a2f0"
+    "code_sha256": "50dfde781b8a23ba2e75754ca45b1fcb57c5b843ce75fc3ce69337dae0e15cfa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "anim.life",
@@ -3663,11 +4058,11 @@
    "generator": {
     "name": "anim.life",
     "version": "1",
-    "code_sha256": "397f14119964b532932bdcc3a6f44299bbc58b74dc6edc3a136c3cb7a855a2f0"
+    "code_sha256": "50dfde781b8a23ba2e75754ca45b1fcb57c5b843ce75fc3ce69337dae0e15cfa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "anim.life",
@@ -3778,11 +4173,11 @@
    "generator": {
     "name": "math.logistic",
     "version": "1",
-    "code_sha256": "e47e707b7469eaef3fa06409078924730f27fe8bf60b343912c462b7449cb8a5"
+    "code_sha256": "c66b692604b00274472b3a80ee941310872a07b7973eb84f307a46950e8fa90d"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "math.logistic",
@@ -3893,11 +4288,11 @@
    "generator": {
     "name": "anim.lorenz",
     "version": "1",
-    "code_sha256": "397f14119964b532932bdcc3a6f44299bbc58b74dc6edc3a136c3cb7a855a2f0"
+    "code_sha256": "50dfde781b8a23ba2e75754ca45b1fcb57c5b843ce75fc3ce69337dae0e15cfa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "anim.lorenz",
@@ -4015,11 +4410,11 @@
    "generator": {
     "name": "data.circuit",
     "version": "2",
-    "code_sha256": "34d80c7969a57fe5a84bf6898b90dc201c34b1a18ffd736f849cdbb6408f3e1a"
+    "code_sha256": "2fe87a1b266b77dedca45e9b91f79cc51365f6e51696f8d239a352c9dd905396"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.circuit",
@@ -4144,11 +4539,11 @@
    "generator": {
     "name": "data.circuit",
     "version": "2",
-    "code_sha256": "34d80c7969a57fe5a84bf6898b90dc201c34b1a18ffd736f849cdbb6408f3e1a"
+    "code_sha256": "2fe87a1b266b77dedca45e9b91f79cc51365f6e51696f8d239a352c9dd905396"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.circuit",
@@ -4179,7 +4574,7 @@
    },
    "recipe_sha256": "239aab690866ae100eeca9f282e678d3a5b2953bb7aab9240492341fdb9ce8ff",
    "output": {
-    "file_sha256": "5a548f59bb5bcd66f6df557793b65dc704e316d6aad5e2431727572fb18bcfa3",
+    "file_sha256": "2ca3cb5a7f0fcce5a9b6e991ca301fc289093d7184069fe8cd5b1f8358380cc8",
     "content_sha256": "c316723c5604b77683a3536969b6150b41e16867f70c6487f066dd4cab3f2f04",
     "bytes": 34562,
     "width": 560,
@@ -4263,11 +4658,11 @@
    "generator": {
     "name": "data.circuit",
     "version": "2",
-    "code_sha256": "34d80c7969a57fe5a84bf6898b90dc201c34b1a18ffd736f849cdbb6408f3e1a"
+    "code_sha256": "2fe87a1b266b77dedca45e9b91f79cc51365f6e51696f8d239a352c9dd905396"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.circuit",
@@ -4392,11 +4787,11 @@
    "generator": {
     "name": "data.circuit_refutation",
     "version": "1",
-    "code_sha256": "ec051319a881484514e8e0276a22a8f0202a70c3b4819597335c8fbff69a91cc"
+    "code_sha256": "e9c13e58b8c3b6cb36c2a213e90ed6f63b84f3bc6af94c7cdc748840e84a739a"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.circuit_refutation",
@@ -4508,11 +4903,11 @@
    "generator": {
     "name": "math.modmult",
     "version": "1",
-    "code_sha256": "9bdc071bf7c31472bec0e32315055a6838d2a132e8838825994996915c9cf80c"
+    "code_sha256": "f3debe23387b88804c2dca7f43593b3e526c540426e54bb47ecbd071de7907ae"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "math.modmult",
@@ -4615,11 +5010,11 @@
    "generator": {
     "name": "math.modmult",
     "version": "1",
-    "code_sha256": "9bdc071bf7c31472bec0e32315055a6838d2a132e8838825994996915c9cf80c"
+    "code_sha256": "f3debe23387b88804c2dca7f43593b3e526c540426e54bb47ecbd071de7907ae"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "math.modmult",
@@ -4722,11 +5117,11 @@
    "generator": {
     "name": "music.piece",
     "version": "1",
-    "code_sha256": "3fae3fabbd98ba093b288970b53a8f8113ddf7a080dd887f74b9d13aa3b06960"
+    "code_sha256": "92f6976d2f3eb868b9f11ee020ba199385566df3a553f38eda0d0a77acc08b25"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "music.piece",
@@ -4765,11 +5160,11 @@
    "generator": {
     "name": "music.piece",
     "version": "1",
-    "code_sha256": "3fae3fabbd98ba093b288970b53a8f8113ddf7a080dd887f74b9d13aa3b06960"
+    "code_sha256": "92f6976d2f3eb868b9f11ee020ba199385566df3a553f38eda0d0a77acc08b25"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "music.piece",
@@ -4808,11 +5203,11 @@
    "generator": {
     "name": "music.piece",
     "version": "1",
-    "code_sha256": "3fae3fabbd98ba093b288970b53a8f8113ddf7a080dd887f74b9d13aa3b06960"
+    "code_sha256": "92f6976d2f3eb868b9f11ee020ba199385566df3a553f38eda0d0a77acc08b25"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "music.piece",
@@ -4851,11 +5246,11 @@
    "generator": {
     "name": "music.piece",
     "version": "1",
-    "code_sha256": "3fae3fabbd98ba093b288970b53a8f8113ddf7a080dd887f74b9d13aa3b06960"
+    "code_sha256": "92f6976d2f3eb868b9f11ee020ba199385566df3a553f38eda0d0a77acc08b25"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "music.piece",
@@ -4894,11 +5289,11 @@
    "generator": {
     "name": "data.sequence",
     "version": "1",
-    "code_sha256": "cbfb1bfdd5fd68c3e05862654fc17167975b5682e81b4dc9449f77b13552e0b8"
+    "code_sha256": "97d89e5ed905040b81beeea110e441a0db46fc763b9d05544c29078756c2d7f2"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.sequence",
@@ -5016,11 +5411,11 @@
    "generator": {
     "name": "data.bits",
     "version": "1",
-    "code_sha256": "bb10d5fdbf411a9013c3bae1e12af0dfd7013bccb107755a65575de2fef0dfdd"
+    "code_sha256": "494468745125304d55531cd6d3edf801be5c8707a41eab0890192c9abc669604"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.bits",
@@ -5139,11 +5534,11 @@
    "generator": {
     "name": "data.field",
     "version": "1",
-    "code_sha256": "4c6d80654c3f87c07271c1161db931e852614560e45f5a8c5d49cbf0a363c8d5"
+    "code_sha256": "dabe89c83e221da0961ac35c0de7a4c8bc27c481bcc3a8275a366ed1ee6b0257"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.field",
@@ -5276,11 +5671,11 @@
    "generator": {
     "name": "data.pratt",
     "version": "1",
-    "code_sha256": "ae3b4218335f6dd3f2cfeab7e5bec2ec8bbce8196972430edbbea4e494bdf4b8"
+    "code_sha256": "a4f2a909e724cc03fddaef6fd144af559d596b2d1697250f20413ec9a01bff9d"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.pratt",
@@ -5390,11 +5785,11 @@
    "generator": {
     "name": "math.sandpile",
     "version": "1",
-    "code_sha256": "206f1370fe6b927baae12a6e811e887a6185a47a3bafc59b1ad91e6adaec5757"
+    "code_sha256": "e6a0acf8052974511f727e0795aa677360df3f541f609cab9d045e9ce25ed889"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "math.sandpile",
@@ -5486,11 +5881,11 @@
    "generator": {
     "name": "data.refutation",
     "version": "1",
-    "code_sha256": "72cec2cd3a7ac02d964227eec7d61870fd90225c7baf5dca9681f61ef1b46340"
+    "code_sha256": "b027c386ac8b8bdcf38f2a5055933ecd7b9a5296e4a342f838f5b9502da8f06f"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.refutation",
@@ -5604,11 +5999,11 @@
    "generator": {
     "name": "data.coloring",
     "version": "1",
-    "code_sha256": "d99904c20c09edcf84c707300c8aae3f7c3e65ea392edae0b656e9b90f8341f8"
+    "code_sha256": "e5c2db61ae49f0c7fe79790df2230c6acc67e7217dc27a8dd285d4fe53abcf4b"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.coloring",
@@ -5737,11 +6132,11 @@
    "generator": {
     "name": "forge.sky.gradient",
     "version": "1",
-    "code_sha256": "d7b79b1ade68441aa062303c4a798b3dd5c18110bd6d0976557b2ac65d74bda4"
+    "code_sha256": "7cc2f3a066531ca860ef5d87161588346c3774458684e3846864959d101e7cb1"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "forge.sky.gradient",
@@ -5827,11 +6222,11 @@
    "generator": {
     "name": "forge.sky.gradient",
     "version": "1",
-    "code_sha256": "d7b79b1ade68441aa062303c4a798b3dd5c18110bd6d0976557b2ac65d74bda4"
+    "code_sha256": "7cc2f3a066531ca860ef5d87161588346c3774458684e3846864959d101e7cb1"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "forge.sky.gradient",
@@ -5888,11 +6283,11 @@
    "generator": {
     "name": "data.catalog",
     "version": "1",
-    "code_sha256": "00a12834dea4288af6ee7b6ff116c8f080cd0ab1aa475fac6d0c5e348904d714"
+    "code_sha256": "cd6c5357040ec3f2ef23e2a9d417a8c0a9ecb6aad07428861dcaf14ba0fdf169"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.catalog",
@@ -6024,11 +6419,11 @@
    "generator": {
     "name": "forge.tile.stone",
     "version": "1",
-    "code_sha256": "49729ff4c06eb2bacd808f55ecc9af71d3b52f5e8a3bbe5551233bbed1b44b84"
+    "code_sha256": "8a4f36eedcdf205538eaed4fad1249d83492de00daa776c5849e72d2a17c62f8"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "forge.tile.stone",
@@ -6111,11 +6506,11 @@
    "generator": {
     "name": "forge.tile.stone",
     "version": "1",
-    "code_sha256": "49729ff4c06eb2bacd808f55ecc9af71d3b52f5e8a3bbe5551233bbed1b44b84"
+    "code_sha256": "8a4f36eedcdf205538eaed4fad1249d83492de00daa776c5849e72d2a17c62f8"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "forge.tile.stone",
@@ -6198,11 +6593,11 @@
    "generator": {
     "name": "forge.tile.terrain",
     "version": "1",
-    "code_sha256": "49729ff4c06eb2bacd808f55ecc9af71d3b52f5e8a3bbe5551233bbed1b44b84"
+    "code_sha256": "8a4f36eedcdf205538eaed4fad1249d83492de00daa776c5849e72d2a17c62f8"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "forge.tile.terrain",
@@ -6286,11 +6681,11 @@
    "generator": {
     "name": "forge.tile.terrain",
     "version": "1",
-    "code_sha256": "49729ff4c06eb2bacd808f55ecc9af71d3b52f5e8a3bbe5551233bbed1b44b84"
+    "code_sha256": "8a4f36eedcdf205538eaed4fad1249d83492de00daa776c5849e72d2a17c62f8"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "forge.tile.terrain",
@@ -6374,11 +6769,11 @@
    "generator": {
     "name": "forge.flora.tree",
     "version": "1",
-    "code_sha256": "9f393e2bca74c1451e7011e3aa431dd116c4a588e8361e6d7dec543495ca66ed"
+    "code_sha256": "1d9fc53f99db179f4e32e0b0defc846ed605119494f25ad012a7f1b16f7807e9"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "forge.flora.tree",
@@ -6463,11 +6858,11 @@
    "generator": {
     "name": "forge.flora.tree",
     "version": "1",
-    "code_sha256": "9f393e2bca74c1451e7011e3aa431dd116c4a588e8361e6d7dec543495ca66ed"
+    "code_sha256": "1d9fc53f99db179f4e32e0b0defc846ed605119494f25ad012a7f1b16f7807e9"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "forge.flora.tree",
@@ -6552,11 +6947,11 @@
    "generator": {
     "name": "forge.flora.tree",
     "version": "1",
-    "code_sha256": "9f393e2bca74c1451e7011e3aa431dd116c4a588e8361e6d7dec543495ca66ed"
+    "code_sha256": "1d9fc53f99db179f4e32e0b0defc846ed605119494f25ad012a7f1b16f7807e9"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "forge.flora.tree",
@@ -6641,11 +7036,11 @@
    "generator": {
     "name": "math.ulam",
     "version": "1",
-    "code_sha256": "9bdc071bf7c31472bec0e32315055a6838d2a132e8838825994996915c9cf80c"
+    "code_sha256": "f3debe23387b88804c2dca7f43593b3e526c540426e54bb47ecbd071de7907ae"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "math.ulam",
@@ -6747,11 +7142,11 @@
    "generator": {
     "name": "data.coloring",
     "version": "1",
-    "code_sha256": "d99904c20c09edcf84c707300c8aae3f7c3e65ea392edae0b656e9b90f8341f8"
+    "code_sha256": "e5c2db61ae49f0c7fe79790df2230c6acc67e7217dc27a8dd285d4fe53abcf4b"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.coloring",
@@ -6880,11 +7275,11 @@
    "generator": {
     "name": "data.bounds",
     "version": "1",
-    "code_sha256": "f221dd59f37c1a169f210ca57636f45586f9efd87ab6dfd8cc27847672806b0b"
+    "code_sha256": "393d9eca9df6503d5beab2550111539ee45e7c1c8eb37fc72038ca1c06397aca"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "data.bounds",
@@ -7003,11 +7398,11 @@
    "generator": {
     "name": "anim.wave",
     "version": "1",
-    "code_sha256": "397f14119964b532932bdcc3a6f44299bbc58b74dc6edc3a136c3cb7a855a2f0"
+    "code_sha256": "50dfde781b8a23ba2e75754ca45b1fcb57c5b843ce75fc3ce69337dae0e15cfa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "anim.wave",
@@ -7119,11 +7514,11 @@
    "generator": {
     "name": "anim.wave",
     "version": "1",
-    "code_sha256": "397f14119964b532932bdcc3a6f44299bbc58b74dc6edc3a136c3cb7a855a2f0"
+    "code_sha256": "50dfde781b8a23ba2e75754ca45b1fcb57c5b843ce75fc3ce69337dae0e15cfa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.17.0"
+    "version": "0.18.0"
    },
    "recipe": {
     "generator": "anim.wave",
@@ -7231,5 +7626,5 @@
    ]
   }
  },
- "manifest_sha256": "813a63ae7ca352568801f71298d15c90311676aec35b825c4c562b2e59ee872b"
+ "manifest_sha256": "f21604be15fb2e9456deddd6ddab95bb4e9681c1da85f4de918268d954e197a9"
 }

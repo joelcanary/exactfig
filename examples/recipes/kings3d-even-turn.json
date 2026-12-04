@@ -1,0 +1,1 @@
+{"generator": "anim.dependent3d", "seed": "kings3d-even-turn", "palette": "sci", "size": [200, 200], "input": {"path": "data/kings3d-even.boards3d", "format": "boards3d"}, "params": {"k": 0, "count": 1, "population": 8, "repeat": 2, "explode": 1, "turns": 4, "hold": 6}, "output": "kings3d-even-turn.gif"}

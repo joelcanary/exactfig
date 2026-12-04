@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.18.0 (2026-12-04)
+
+- **New generator `data.rank`: lower bounds for the rank of the congruent-number curves, checked first.** The new format
+  `ecpoints` gives one curve y² = x³ − n²x per line, `n x1 y1 x2 y2 …` in exact fractions. Before drawing, exactfig checks
+  that every point is on the curve with y ≠ 0, and that every sum of a non-empty choice of the points and one of the four
+  torsion points has a coordinate among x, x − n, x + n that is not a square, with its witness (a sign, or a prime by
+  Euler's criterion): no such sum is twice a point, so the k points are independent modulo 2E(Q) and the torsion, and
+  the rank is at least k. Each curve is drawn as a table of the sums and their witnesses. Tests: rank ≥ 1 for 5 and 6, the
+  points of the Lean theorems for 1254 and 2774, four ways of being dependent refused (a double, a translate by (0, 0),
+  an opposite, and a third point P1 + P2 on n = 34), and the refusals of the reader.
+- **New generators `data.dependent3d` and `anim.dependent3d`: the same check in three dimensions, drawn in isometric
+  view.** The format `boards3d` gives one box per line, `WxHxD: layer | layer | …`, from the bottom layer up. Before
+  drawing, exactfig refuses a point with more than `k` of its 26 neighbours (3D kings graph) on the torus or in the box,
+  a wrong `population` or `count`, and two boxes equal up to the symmetries of the box (the axis permutations that keep
+  its sides with the 8 reflections, 48 for a cube, and the translations of the torus). Each point is a unit cube drawn
+  with integer inequalities only and painted in increasing x + y + z; `explode` lifts the layers apart, because in
+  isometric view (x, y, z) and (x + 1, y + 1, z + 1) fall on the same place; `repeat` draws several periods.
+  `anim.dependent3d` turns one box by quarter turns, building it layer by layer. Tests: the 26 neighbours on a full
+  torus, 7 at a block's corner, 3n + 2 for the product of a plane set with a line (n counted by `data.dependent`), the
+  48 images of a chiral set, the even lattice as a maximal 0-dependent set of the 4×4×4 torus, a hidden cube changing no
+  pixel, and every pixel compared with an exact ray cast in fractions.
+- **Gallery:** rank ≥ 2 for n = 34 and 41 and rank ≥ 3 for n = 1254, with points found by `examples/data/make_data.py`;
+  the even lattice of the 4×4×4 torus in three dimensions, as a picture and turning.
+- **The Rust port begins** (`rust/`, in this repository, until exactfig is Rust only). First module: `fmath`, which
+  reproduces the Python one on 7,124 cases written by the Python package as bit patterns, checked in CI on the three
+  systems. The port already found where `fmath.pow` departs from its own documentation for the exponent 0.5: a
+  negative base raises the generic `math domain error`, and `pow(-0.0, 0.5)` is −0.0 where C99 says +0; to be fixed
+  in both languages together.
+- The gallery was recorded again: the generators that read data hash the data readers, which changed; no picture changed.
+
 ## 0.17.0 (2026-11-27)
 
 - **New generator `data.dependent`: sets of cells in which every point has at most k neighbours, checked first.** A search

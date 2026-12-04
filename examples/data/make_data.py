@@ -12,6 +12,10 @@ Make the example datasets in gallery/data, deterministically, from published for
                           ground truth and six predicted instances (four close matches, one too short to reach
                           IoU > 1/2, one with nothing under it, one curve missed), every mask in compressed COCO RLE;
                           integer geometry only, so every platform writes the same bytes
+  congruent-ranks.ecpoints  rational points on y² = x³ − n²x for n = 34, 41 (rank ≥ 2) and 1254 (rank ≥ 3), found by a
+                          search over x = a/d² (d ≤ 5) and chosen one by one while every sum with the torsion keeps a
+                          witness that it is not twice a point (the check of data.rank); the bounds are those of the
+                          Lean repository joelcanary/congruent-number-curves-lean (Palomar PALOMAR-2026-12-04-000045)
   testcard-480x320.png    a true-colour test card for image conversion: an OKLCh colour wheel (hue = angle, lightness
                           = radius), grey, red, green and blue ramps, and two shapes with anti-aliased edges (RGBA, 8 bits)
 
@@ -31,6 +35,7 @@ from exactfig import fmath as fm  # noqa: E402
 from exactfig.data.io import rle_string_from_counts, write_npy, write_pgm  # noqa: E402
 from exactfig.pixel import palette as PAL, png  # noqa: E402
 from exactfig.pixel import pxmath as M  # noqa: E402
+from exactfig.forge import rank as RK  # noqa: E402
 
 
 def halton(i: int, base: int) -> float:
@@ -143,6 +148,49 @@ def instances_demo() -> str:
     return json.dumps(obj, separators=(",", ":")) + "\n"
 
 
+def curve_points(n: int, dmax: int, span: int):
+    """Rational points (x, y), y > 0, on y² = x³ − n²x with x = a/d² in lowest terms, d ≤ dmax and −n < x < 0 or
+    n < x ≤ n + span, in order of d, then of a."""
+    from fractions import Fraction
+    from math import gcd, isqrt
+    out = []
+    for d in range(1, dmax + 1):
+        d2, d4 = d * d, d * d * d * d
+        for a in list(range(-n * d2 + 1, 0)) + list(range(n * d2 + 1, (n + span) * d2 + 1)):
+            if gcd(a, d) != 1:
+                continue
+            v = a * a * a - n * n * a * d4                  # y² · d⁶
+            r = isqrt(v) if v > 0 else -1
+            if r > 0 and r * r == v:
+                out.append((Fraction(a, d2), Fraction(r, d2 * d)))
+    return out
+
+
+def rank_points(n: int, k: int, dmax: int = 5, span: int = 200):
+    """k points of curve_points(n, …) chosen greedily: a point is kept when the points kept so far and it still pass
+    the check of data.rank (every combination with the torsion has a witness that it is not twice a point)."""
+    params = {"curves": 0, "rank": 0, "squarefree": True, "max_prime": 1000}
+    kept = []
+    for P in curve_points(n, dmax, span):
+        try:
+            RK.check([(n, kept + [P])], params)
+        except ValueError:
+            continue
+        kept.append(P)
+        if len(kept) == k:
+            return kept
+    raise ValueError(f"n = {n}: only {len(kept)} independent points found")
+
+
+def congruent_ranks() -> str:
+    lines = ["# Rational points on the congruent-number curves y^2 = x^3 - n^2 x: one curve per line, 'n x1 y1 x2 y2 ...'.",
+             "# Made by examples/data/make_data.py (a search over x = a/d^2, points kept while they stay independent).",
+             "# k points whose sums with the torsion are all outside 2E prove rank >= k; exactfig checks it before drawing."]
+    for n, k in ((34, 2), (41, 2), (1254, 3)):
+        lines.append(" ".join([str(n)] + [f"{c}" for P in rank_points(n, k) for c in P]))
+    return "\n".join(lines) + "\n"
+
+
 def make(out_dir: str) -> list[str]:
     os.makedirs(out_dir, exist_ok=True)
     paths = []
@@ -171,6 +219,10 @@ def make(out_dir: str) -> list[str]:
     p = os.path.join(out_dir, "instances-demo.json")
     with open(p, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(instances_demo())
+    paths.append(p)
+    p = os.path.join(out_dir, "congruent-ranks.ecpoints")
+    with open(p, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(congruent_ranks())
     paths.append(p)
     p = os.path.join(out_dir, "testcard-480x320.png")
     with open(p, "wb") as fh:
