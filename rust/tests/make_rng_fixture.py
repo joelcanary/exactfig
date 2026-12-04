@@ -51,7 +51,8 @@ def main():
         for a, b in ((0.0, 1.0), (-3.5, 2.25), (1e-3, 1e3)):
             r = Rng(s)
             out.append(f"uniform {hx(s)} {fb(a)} {fb(b)} " + " ".join(fb(r.uniform(a, b)) for _ in range(6)))
-        for opts in ({"small": 60, "big": 25, "none": 15}, {"a": 0.1, "b": 0.2, "c": 0.7}, {"x": 1}):
+        for opts in ({"small": 60, "big": 25, "none": 15}, {"a": 0.1, "b": 0.2, "c": 0.7}, {"x": 1},
+                     {c: 0.1 for c in "abcdefghij"}, {"p": 1e16, "q": 1.0, "r": 0.3}):
             r = Rng(s)
             spec = ",".join(f"{k}:{w!r}" for k, w in opts.items())
             out.append(f"weighted {hx(s)} {spec} " + " ".join(r.weighted(opts) for _ in range(10)))

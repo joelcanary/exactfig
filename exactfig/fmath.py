@@ -58,6 +58,24 @@ def dist2(a, b) -> float:
 _DEG = pi / 180.0
 
 
+def total(xs) -> float:
+    """The sum of numbers, the same on every Python version: Neumaier's compensated sum, as the built-in sum() of floats
+    does it from Python 3.12 on (3.10 and 3.11 add plainly, and can differ in the last bit). Ints count as floats.
+    La suma, igual en todas las versiones de Python (sum() de floats cambió en la 3.12)."""
+    s = c = 0.0
+    for x in xs:
+        x = float(x)
+        t = s + x
+        if abs(s) >= abs(x):
+            c += (s - t) + x
+        else:
+            c += (x - t) + s
+        s = t
+    if c and c - c == 0:   # c is finite: adding it cannot turn an infinite or overflowed sum into a NaN
+        s += c
+    return s
+
+
 def radians(deg: float) -> float:
     """Degrees to radians by one multiplication with the double nearest π/180."""
     return deg * _DEG

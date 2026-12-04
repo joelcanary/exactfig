@@ -3,6 +3,7 @@ generator code off the platform's transcendental functions."""
 import ast
 import math
 import os
+import sys
 import unittest
 from fractions import Fraction
 
@@ -158,6 +159,37 @@ class ExactFacts(unittest.TestCase):
 
 FORBIDDEN = {"sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "exp", "expm1", "log",
              "log2", "log10", "log1p", "pow", "hypot", "dist", "cbrt", "erf", "erfc", "gamma", "lgamma"}
+
+
+EXPECTED_WEIGHTED = "gjbcbjggfedcdghfhejhdejegebjahhfajcgiibc"
+
+
+class Total(unittest.TestCase):
+    """F.total is the sum() of Python 3.12 on every version (3.10 and 3.11 add plainly)."""
+
+    def test_compensated(self):
+        self.assertEqual(F.total([0.1] * 10), 1.0)            # plain addition gives 0.9999999999999999
+        self.assertEqual(F.total([1e16, 1.0, -1e16]), 1.0)    # plain addition gives 0.0
+        self.assertEqual(F.total([]), 0.0)
+        self.assertEqual(F.total(iter([1, 2, 3])), 6.0)
+        self.assertEqual(str(F.total([-0.0])), "0.0")         # as sum(): the start is 0
+        self.assertEqual(F.total([1e308, 1e308]), math.inf)
+        self.assertEqual(F.total([math.inf, 1.0]), math.inf)
+        self.assertTrue(math.isnan(F.total([math.inf, -math.inf])))
+
+    def test_same_as_sum_of_floats_from_312(self):
+        if sys.version_info < (3, 12):
+            self.skipTest("sum() of floats is compensated from Python 3.12 on")
+        import random
+        r = random.Random(7)
+        for _ in range(2000):
+            xs = [r.uniform(-1, 1) * 10.0 ** r.randint(-8, 18) for _ in range(r.randint(0, 9))]
+            self.assertEqual(F.total(xs).hex(), float(sum(xs)).hex())
+
+    def test_weighted_does_not_depend_on_the_python_version(self):
+        r = Rng("total")
+        got = "".join(r.weighted({c: 0.1 for c in "abcdefghij"}) for _ in range(40))
+        self.assertEqual(got, EXPECTED_WEIGHTED)
 
 
 class Guard(unittest.TestCase):

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import hashlib
 
+from . import fmath as fm
+
 
 class Rng:
     """xorshift32 (Marsaglia 2003) seeded with the first 4 bytes of the SHA-256 of the seed's text: equal seeds give
@@ -49,7 +51,7 @@ class Rng:
 
     def weighted(self, options: dict):
         """{"small": 60, "big": 25, "none": 15} → una clave según su peso."""
-        total = sum(options.values())
+        total = fm.total(options.values())   # not sum(): its result on floats depends on the Python version
         r = self.random() * total
         for k, w in options.items():
             r -= w

@@ -656,10 +656,10 @@ def replicator(slots, bars):
     x = [0.6, 0.25, 0.15]
     sk, dt = [], 0.05
     for i in range(slots * 6):
-        f = [sum(A[k][j] * x[j] for j in range(3)) for k in range(3)]
-        avg = sum(x[k] * f[k] for k in range(3))
+        f = [fm.total(A[k][j] * x[j] for j in range(3)) for k in range(3)]
+        avg = fm.total(x[k] * f[k] for k in range(3))
         x = [x[k] + dt * x[k] * (f[k] - avg) for k in range(3)]
-        s = sum(x); x = [v / s for v in x]
+        s = fm.total(x); x = [v / s for v in x]
         if i % 6 == 0:
             sk.append([0, 2, 4][max(range(3), key=lambda k: x[k])])
     return {"skeleton": sk}
@@ -835,8 +835,8 @@ def figure_eight(steps=1200):
         return a
 
     def energy(p, v):
-        ke = sum(0.5 * (vx * vx + vy * vy) for vx, vy in v)
-        pe = -sum(1 / fm.dist(p[i], p[j]) for i in range(3) for j in range(i + 1, 3))
+        ke = fm.total(0.5 * (vx * vx + vy * vy) for vx, vy in v)
+        pe = -fm.total(1 / fm.dist(p[i], p[j]) for i in range(3) for j in range(i + 1, 3))
         return ke, ke + pe
 
     def add(x, k, h):

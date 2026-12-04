@@ -222,5 +222,6 @@ def distance(a: tuple, b: tuple) -> float:
     """0 = iguales; 1 = nada que ver. Mitad silueta (Hamming), mitad colores (variación total)."""
     (sa, ha), (sb, hb) = a, b
     shape = sum(x != y for x, y in zip(sa, sb)) / max(1, len(sa))
-    color = 0.5 * sum(abs(ha.get(k, 0) - hb.get(k, 0)) for k in set(ha) | set(hb))
+    # in index order and with fm.total: a set's order and sum() of floats are not the same everywhere
+    color = 0.5 * fm.total(abs(ha.get(k, 0) - hb.get(k, 0)) for k in sorted(set(ha) | set(hb)))
     return 0.5 * shape + 0.5 * color

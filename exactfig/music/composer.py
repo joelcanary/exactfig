@@ -18,6 +18,7 @@ English: a mathematical sequence gives the structural melody notes; the melody i
 cadences in place, decorated with passing notes from a rhythm-cell vocabulary, and accompanied with optimal voice leading.
 `kind` = "day" (full), "night" (slower, structural notes only) or "combat" (a layer that plays over "day").
 """
+from .. import fmath as fm
 from .theory import MODES, CADENCE, FUNCTIONS, pitch, chord_pcs, harmonize, best_voicing
 from .sources import SOURCES
 
@@ -109,7 +110,7 @@ class Rng:
         return s
 
     def pick(self, items, weights):
-        tot = sum(weights)
+        tot = fm.total(weights)
         x = (self.next() / 0xFFFFFFFF) * tot
         for it, w in zip(items, weights):
             x -= w

@@ -67,7 +67,7 @@ impl Rng {
     /// One key by its weight, the options in their given order (as a Python dict keeps insertion order); the weights
     /// are summed left to right, as Python's `sum`.
     pub fn weighted<'a, K>(&mut self, options: &'a [(K, f64)]) -> &'a K {
-        let total: f64 = options.iter().map(|(_, w)| *w).fold(0.0, |a, w| a + w);
+        let total = crate::fmath::total(options.iter().map(|(_, w)| *w));
         let mut r = self.random() * total;
         for (k, w) in options {
             r -= w;

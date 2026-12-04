@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Fixed: sums of floats no longer depend on the Python version.** From Python 3.12 the built-in `sum()` of floats is
+  compensated (Neumaier), so `sum([0.1] * 10)` is 1.0 there and 0.9999999999999999 on 3.10 and 3.11, both of which
+  exactfig supports. The sums that reach an output now go through the new `fmath.total`, the 3.12 algorithm written
+  out: the weights of `Rng.weighted`, the colour half of `canvas.distance` (the variety gate of the critters, which also
+  summed in the order of a Python set and now goes in index order), and the float sums of the music sources and of
+  `composer.pick`. `fmath.total` equals `sum()` on 3.12 and 3.14 on 400,000 random lists (infinities, −0.0 and overflow
+  included). No asset of the gallery changed, and the gallery also reproduced on a Python without the compensated
+  `sum()` before the change: the risk was latent. Found by the Rust port, which needs one definition to copy.
 - **Fixed: `fmath.pow` with the exponent 0.5** now follows the rules it states for every other exponent: a negative base,
   −inf included, raises "is not real" (it raised the generic `math domain error` of `math.sqrt`), and `pow(-0.0, 0.5)`
   is +0 as C99 Annex F says (it was −0.0). Found by the Rust port. No picture changed; the gallery was recorded again
@@ -15,6 +23,11 @@
   what it holds, so the error names the wrong length, and a stream that ends checks its Adler-32.
 - **Rust port:** `palette`: OKLab both ways to the bit, the builders of `mf32`, `mono4` and `sci` give the frozen hex,
   and the nearest colour gives the same index (2,320 cases).
+- **Rust port:** `pxmath` and `canvas`, identical to Python on 4,203 cases: every noise, Worley, the automata, the
+  fractals, the Bézier curves, Vogel, Bresenham, the midpoint circle, the signed distances, Poisson disc, Floyd–Steinberg
+  and Atkinson, and 120 random drawings (every primitive, shading by light, outline, paste, scaling) compared by the hash
+  of their pixels and of the point sets they return, with the signature and the distance of the critters' variety gate.
+  Point sets are ordered sets, so what Python paints "in sorted order" is painted in the same order.
 - CI: the Rust job also runs `cargo fmt --check` and `cargo clippy -D warnings` (on Linux), with a `rustfmt.toml` of
   width 120, the line length of the Python code.
 

@@ -78,6 +78,25 @@ pub fn dist(a: &[f64], b: &[f64]) -> f64 {
     sqrt(dist2(a, b))
 }
 
+/// The sum of numbers, the same on every Python version: Neumaier's compensated sum, as Python's built-in `sum()` of
+/// floats does it from 3.12 on (`exactfig.fmath.total`).
+pub fn total<I: IntoIterator<Item = f64>>(xs: I) -> f64 {
+    let (mut s, mut c) = (0.0f64, 0.0f64);
+    for x in xs {
+        let t = s + x;
+        if s.abs() >= x.abs() {
+            c += (s - t) + x;
+        } else {
+            c += (x - t) + s;
+        }
+        s = t;
+    }
+    if c != 0.0 && c.is_finite() {
+        s += c;
+    }
+    s
+}
+
 /// Squared Euclidean distance, summed in order (as `zip` does in Python: the shorter length wins).
 pub fn dist2(a: &[f64], b: &[f64]) -> f64 {
     let mut s = 0.0;

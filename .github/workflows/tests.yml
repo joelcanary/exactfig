@@ -60,6 +60,7 @@ jobs:
           python rust/tests/make_rng_fixture.py
           python rust/tests/make_palette_fixture.py
           python rust/tests/make_png_fixture.py
+          python rust/tests/make_canvas_fixture.py
           git diff --exit-code -- rust/tests/fixtures
       - name: Formatting and lints
         if: matrix.os == 'ubuntu-latest'
