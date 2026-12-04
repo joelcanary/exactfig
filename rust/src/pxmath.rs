@@ -89,9 +89,11 @@ fn quantise(e: f64, top: i64) -> (f64, i64) {
 }
 
 /// Floyd–Steinberg error diffusion of a [0, 1] field to `levels` levels (7/16, 3/16, 5/16, 1/16), serpentine if asked.
-/// `levels` must be at least 2 (Python divides by `levels − 1`).
-pub fn floyd_steinberg(field: &[f64], w: usize, h: usize, levels: i64, serpentine: bool) -> Vec<i64> {
-    assert!(levels >= 2, "floyd_steinberg: levels must be at least 2");
+/// `levels` must be at least 2 (it divides by `levels − 1`).
+pub fn floyd_steinberg(field: &[f64], w: usize, h: usize, levels: i64, serpentine: bool) -> Result<Vec<i64>, String> {
+    if levels < 2 {
+        return Err(format!("error diffusion needs at least 2 levels, not {levels}"));
+    }
     let mut err = field.to_vec();
     let mut out = vec![0i64; w * h];
     let top = levels - 1;
@@ -119,12 +121,14 @@ pub fn floyd_steinberg(field: &[f64], w: usize, h: usize, levels: i64, serpentin
             }
         }
     }
-    out
+    Ok(out)
 }
 
 /// Atkinson error diffusion (6/8 of the error to six neighbours). `levels` must be at least 2.
-pub fn atkinson(field: &[f64], w: usize, h: usize, levels: i64) -> Vec<i64> {
-    assert!(levels >= 2, "atkinson: levels must be at least 2");
+pub fn atkinson(field: &[f64], w: usize, h: usize, levels: i64) -> Result<Vec<i64>, String> {
+    if levels < 2 {
+        return Err(format!("error diffusion needs at least 2 levels, not {levels}"));
+    }
     let mut err = field.to_vec();
     let mut out = vec![0i64; w * h];
     let top = levels - 1;
@@ -142,7 +146,7 @@ pub fn atkinson(field: &[f64], w: usize, h: usize, levels: i64) -> Vec<i64> {
             }
         }
     }
-    out
+    Ok(out)
 }
 
 // ------------------------------------------------------------------------------------------------ noise
@@ -498,7 +502,17 @@ pub fn sd_segment(px: f64, py: f64, ax: f64, ay: f64, bx: f64, by: f64) -> f64 {
 // ------------------------------------------------------------------------------------------------ Poisson disc
 
 /// Poisson-disc sampling (Bridson, 2007): random points never closer than r, drawn from `rng` as Python does.
-pub fn poisson_disc(w: f64, h: f64, r: f64, rng: &mut Rng, k: i64) -> Vec<P2> {
+/// An empty area (w or h ≤ 0) has no points; r must be positive.
+pub fn poisson_disc(w: f64, h: f64, r: f64, rng: &mut Rng, k: i64) -> Result<Vec<P2>, String> {
+    if r.is_nan() || r <= 0.0 {
+        return Err(format!(
+            "poisson_disc: the distance r must be positive, not {}",
+            fm::py_repr(r)
+        ));
+    }
+    if !(w > 0.0 && h > 0.0) {
+        return Ok(Vec::new());
+    }
     let cell = r / 2f64.sqrt();
     let (gw, gh) = ((w / cell).ceil() as i64, (h / cell).ceil() as i64);
     let mut grid: Vec<Option<usize>> = vec![None; (gw * gh).max(0) as usize];
@@ -544,5 +558,5 @@ pub fn poisson_disc(w: f64, h: f64, r: f64, rng: &mut Rng, k: i64) -> Vec<P2> {
             active.remove(i);
         }
     }
-    pts
+    Ok(pts)
 }

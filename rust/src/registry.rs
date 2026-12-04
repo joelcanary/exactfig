@@ -1,0 +1,484 @@
+//! The generator registry: the Rust port of `exactfig/registry.py`, for the generators ported so far.
+//!
+//! Each generator declares a closed parameter schema: unknown parameters are refused and every value has a type and a
+//! range, with the same messages as Python. A generator that exists in Python but is not ported yet is refused by name.
+
+use crate::canvas::Canvas;
+use crate::forge;
+use crate::json::{py_str_repr, Json};
+use crate::palette::Palette;
+use std::sync::Arc;
+
+/// A bound of a parameter, printed as Python prints the literal in registry.py (`1`, `0.0`, `512.0`).
+#[derive(Debug, Clone, Copy)]
+pub enum Num {
+    I(i64),
+    F(f64),
+}
+
+impl Num {
+    fn f(self) -> f64 {
+        match self {
+            Num::I(i) => i as f64,
+            Num::F(x) => x,
+        }
+    }
+
+    fn text(self) -> String {
+        match self {
+            Num::I(i) => i.to_string(),
+            Num::F(x) => crate::fmath::py_repr(x),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Kind {
+    Int,
+    Float,
+    Str,
+    Text,
+    Bool,
+    StrList,
+    Pair,
+}
+
+impl Kind {
+    fn name(self) -> &'static str {
+        match self {
+            Kind::Int => "int",
+            Kind::Float => "float",
+            Kind::Str => "str",
+            Kind::Text => "text",
+            Kind::Bool => "bool",
+            Kind::StrList => "strlist",
+            Kind::Pair => "pair",
+        }
+    }
+}
+
+/// One parameter of a closed schema.
+#[derive(Debug, Clone)]
+pub struct P {
+    pub kind: Kind,
+    pub default: Json,
+    pub lo: Option<Num>,
+    pub hi: Option<Num>,
+    pub choices: Vec<&'static str>,
+    pub maxlen: usize,
+}
+
+fn jstr(s: &str) -> Json {
+    Json::Str(s.into())
+}
+
+impl P {
+    pub fn int(default: i64, lo: i64, hi: i64) -> P {
+        P {
+            kind: Kind::Int,
+            default: Json::Int(default.to_string()),
+            lo: Some(Num::I(lo)),
+            hi: Some(Num::I(hi)),
+            choices: vec![],
+            maxlen: 8,
+        }
+    }
+    pub fn float(default: f64, lo: f64, hi: f64) -> P {
+        P {
+            kind: Kind::Float,
+            default: Json::Float(default),
+            lo: Some(Num::F(lo)),
+            hi: Some(Num::F(hi)),
+            choices: vec![],
+            maxlen: 8,
+        }
+    }
+    pub fn str(default: &str, choices: &[&'static str]) -> P {
+        P {
+            kind: Kind::Str,
+            default: jstr(default),
+            lo: None,
+            hi: None,
+            choices: choices.to_vec(),
+            maxlen: 8,
+        }
+    }
+    pub fn boolean(default: bool) -> P {
+        P {
+            kind: Kind::Bool,
+            default: Json::Bool(default),
+            lo: None,
+            hi: None,
+            choices: vec![],
+            maxlen: 8,
+        }
+    }
+    pub fn strlist(default: &[&str], choices: &[&'static str], maxlen: usize) -> P {
+        P {
+            kind: Kind::StrList,
+            default: Json::Arr(default.iter().map(|s| jstr(s)).collect()),
+            lo: None,
+            hi: None,
+            choices: choices.to_vec(),
+            maxlen,
+        }
+    }
+    /// A pair [a, b] within [lo, hi], or None (the default when `default` is None).
+    pub fn pair(default: Option<(f64, f64)>, lo: f64, hi: f64) -> P {
+        let d = match default {
+            None => Json::Null,
+            Some((a, b)) => Json::Arr(vec![Json::Float(a), Json::Float(b)]),
+        };
+        P {
+            kind: Kind::Pair,
+            default: d,
+            lo: Some(Num::F(lo)),
+            hi: Some(Num::F(hi)),
+            choices: vec![],
+            maxlen: 8,
+        }
+    }
+
+    fn in_range(&self, x: f64) -> bool {
+        self.lo.unwrap().f() <= x && x <= self.hi.unwrap().f()
+    }
+
+    fn number_in_range(&self, v: &Json) -> bool {
+        match v {
+            Json::Int(t) => t.parse::<i64>().map(|i| self.in_range(i as f64)).unwrap_or(false),
+            Json::Float(x) => self.in_range(*x),
+            _ => false,
+        }
+    }
+
+    /// `v` converted to this parameter's kind (ints accepted for floats), or the message of Python's ValueError.
+    pub fn check(&self, name: &str, v: &Json) -> Result<Json, String> {
+        let mut bad = format!(
+            "param {}: {} is not a valid {}",
+            py_str_repr(name),
+            v.py_repr(),
+            self.kind.name()
+        );
+        if let (Some(lo), Some(hi)) = (self.lo, self.hi) {
+            bad += &format!(" in [{}, {}]", lo.text(), hi.text());
+        }
+        if !self.choices.is_empty() {
+            bad += &format!(
+                " from [{}]",
+                self.choices
+                    .iter()
+                    .map(|c| py_str_repr(c))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+        }
+        let ok = match self.kind {
+            Kind::Int => matches!(v, Json::Int(_)) && self.number_in_range(v),
+            Kind::Float => self.number_in_range(v),
+            Kind::Str => matches!(v, Json::Str(s) if self.choices.is_empty() || self.choices.contains(&s.as_str())),
+            Kind::Text => matches!(v, Json::Str(s) if s.chars().count() <= self.maxlen && s.is_ascii()),
+            Kind::Bool => matches!(v, Json::Bool(_)),
+            Kind::StrList => match v {
+                Json::Arr(xs) => {
+                    (1..=self.maxlen).contains(&xs.len())
+                        && xs.iter().all(|x| match x {
+                            Json::Str(s) => self.choices.is_empty() || self.choices.contains(&s.as_str()),
+                            _ => false,
+                        })
+                }
+                _ => false,
+            },
+            Kind::Pair => match v {
+                Json::Null => true,
+                Json::Arr(xs) => xs.len() == 2 && xs.iter().all(|x| self.number_in_range(x)),
+                _ => false,
+            },
+        };
+        if !ok {
+            return Err(bad);
+        }
+        Ok(match (self.kind, v) {
+            (Kind::Float, Json::Int(t)) => Json::Float(t.parse::<i64>().unwrap() as f64),
+            _ => v.clone(),
+        })
+    }
+}
+
+/// Resolved parameters: every parameter of the schema, in schema order, defaults filled in.
+#[derive(Debug, Clone)]
+pub struct Params(pub Vec<(String, Json)>);
+
+impl Params {
+    pub fn get(&self, k: &str) -> &Json {
+        &self
+            .0
+            .iter()
+            .find(|(n, _)| n == k)
+            .unwrap_or_else(|| panic!("no parameter {k}"))
+            .1
+    }
+    pub fn int(&self, k: &str) -> i64 {
+        self.get(k).as_i64().expect("int parameter")
+    }
+    pub fn float(&self, k: &str) -> f64 {
+        self.get(k).as_f64().expect("float parameter")
+    }
+    pub fn str(&self, k: &str) -> &str {
+        self.get(k).as_str().expect("str parameter")
+    }
+    pub fn bool(&self, k: &str) -> bool {
+        matches!(self.get(k), Json::Bool(true))
+    }
+    pub fn strlist(&self, k: &str) -> Vec<&str> {
+        match self.get(k) {
+            Json::Arr(v) => v.iter().map(|x| x.as_str().expect("str")).collect(),
+            _ => panic!("strlist parameter"),
+        }
+    }
+    pub fn pair(&self, k: &str) -> Option<(f64, f64)> {
+        match self.get(k) {
+            Json::Arr(v) => Some((v[0].as_f64().unwrap(), v[1].as_f64().unwrap())),
+            _ => None,
+        }
+    }
+}
+
+pub type DrawFn = fn(&str, &Arc<Palette>, usize, usize, &Params) -> Result<Canvas, String>;
+
+pub struct Generator {
+    pub name: &'static str,
+    pub version: &'static str,
+    pub kind: &'static str,
+    pub params: Vec<(&'static str, P)>,
+    pub size: (usize, usize),
+    pub max_size: usize,
+    pub draw: DrawFn,
+}
+
+impl Generator {
+    /// Check the given parameters against the schema and return all of them, defaults filled in.
+    pub fn resolve(&self, given: &Json) -> Result<Params, String> {
+        let kv: &[(String, Json)] = match given {
+            Json::Obj(kv) => kv,
+            _ => return Err(format!("{}: params must be an object", self.name)),
+        };
+        let mut unknown: Vec<&str> = kv
+            .iter()
+            .map(|(k, _)| k.as_str())
+            .filter(|k| !self.params.iter().any(|(n, _)| n == k))
+            .collect();
+        if !unknown.is_empty() {
+            unknown.sort();
+            let mut known: Vec<&str> = self.params.iter().map(|(n, _)| *n).collect();
+            known.sort();
+            let list = |v: &[&str]| format!("[{}]", v.iter().map(|s| py_str_repr(s)).collect::<Vec<_>>().join(", "));
+            return Err(format!(
+                "{}: unknown params {} (known: {})",
+                self.name,
+                list(&unknown),
+                list(&known)
+            ));
+        }
+        let mut out = Vec::with_capacity(self.params.len());
+        for (name, spec) in &self.params {
+            let v = match kv.iter().find(|(k, _)| k == name) {
+                Some((_, v)) => spec.check(name, v)?,
+                None => spec.default.clone(),
+            };
+            out.push((name.to_string(), v));
+        }
+        Ok(Params(out))
+    }
+}
+
+pub const RAMPS: [&str; 10] = [
+    "stone", "moss", "sea", "ember", "sun", "dusk", "ink", "bone", "grey", "all",
+];
+
+/// The generators of the Python package that the Rust port does not have yet (so the message can say so).
+pub const NOT_PORTED: [&str; 34] = [
+    "data.field",
+    "data.scatter",
+    "anim.life",
+    "anim.wave",
+    "anim.lorenz",
+    "anim.diffuse",
+    "compose",
+    "draw.annotate",
+    "math.domain",
+    "math.logistic",
+    "math.ulam",
+    "math.modmult",
+    "data.image",
+    "data.catalog",
+    "data.dependent",
+    "data.dependent3d",
+    "anim.dependent3d",
+    "data.coloring",
+    "data.instances",
+    "data.triangle",
+    "data.rank",
+    "data.pratt",
+    "data.circuit",
+    "data.circuit_refutation",
+    "data.refutation",
+    "data.sequence",
+    "data.bits",
+    "data.bounds",
+    "data.enclosures",
+    "math.sandpile",
+    "math.fourier",
+    "anim.epicycles",
+    "anim.frames",
+    "music.piece",
+];
+
+/// Every generator ported so far.
+pub fn all() -> Vec<Generator> {
+    let r = &RAMPS;
+    vec![
+        Generator {
+            name: "forge.tile.stone",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("cells", P::int(4, 1, 32)),
+                ("jitter", P::float(0.9, 0.0, 1.0)),
+                ("mortar", P::float(0.10, 0.0, 0.6)),
+                ("cracks", P::float(0.4, 0.0, 1.0)),
+                ("ramp", P::str("stone", r)),
+                ("joint_ramp", P::str("ink", r)),
+            ],
+            size: (32, 32),
+            max_size: 512,
+            draw: forge::tiles::stone,
+        },
+        Generator {
+            name: "forge.tile.terrain",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("world_x", P::int(0, -100000, 100000)),
+                ("world_y", P::int(0, -100000, 100000)),
+                ("scale", P::float(24.0, 2.0, 512.0)),
+                ("water", P::float(0.40, 0.0, 1.0)),
+                ("sand", P::float(0.04, 0.0, 0.3)),
+                ("forest", P::float(0.62, 0.0, 1.0)),
+                ("rock", P::float(0.78, 0.0, 1.0)),
+            ],
+            size: (32, 32),
+            max_size: 512,
+            draw: forge::tiles::terrain,
+        },
+        Generator {
+            name: "forge.tile.cave",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("fill", P::float(0.53, 0.0, 1.0)),
+                ("steps", P::int(4, 0, 12)),
+                ("moss", P::float(0.35, 0.0, 1.0)),
+                ("ramp", P::str("stone", r)),
+                ("floor_ramp", P::str("stone", r)),
+            ],
+            size: (32, 32),
+            max_size: 512,
+            draw: forge::tiles::cave,
+        },
+        Generator {
+            name: "forge.sprite.critters",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("cell", P::int(16, 8, 64)),
+                ("cols", P::int(4, 1, 32)),
+                ("count", P::int(8, 1, 256)),
+                ("ramps", P::strlist(&["moss", "sea", "ember", "sun", "dusk"], r, 10)),
+                ("variety", P::float(0.12, 0.0, 0.5)),
+            ],
+            size: (64, 32),
+            max_size: 512,
+            draw: forge::sprites::critters,
+        },
+        Generator {
+            name: "forge.icon.gem",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("shape", P::str("round", &["round", "square", "diamond", "hex", "drop"])),
+                ("facets", P::int(8, 3, 24)),
+                ("table", P::float(0.45, 0.1, 0.9)),
+                ("light_deg", P::float(225.0, 0.0, 360.0)),
+                ("ramp", P::str("sea", r)),
+            ],
+            size: (16, 16),
+            max_size: 512,
+            draw: forge::icons::gem,
+        },
+        Generator {
+            name: "forge.flora.tree",
+            version: "2",
+            kind: "image",
+            params: vec![
+                ("preset", P::str("bush", &forge::flora::PRESET_NAMES)),
+                ("iterations", P::int(4, 1, 7)),
+                ("angle", P::float(24.0, 1.0, 90.0)),
+                ("sway", P::float(8.0, 0.0, 45.0)),
+                ("leaf_size", P::float(3.0, 0.0, 12.0)),
+                ("foliage", P::float(0.8, 0.0, 1.0)),
+                ("wood_ramp", P::str("stone", r)),
+                ("leaf_ramp", P::str("moss", r)),
+            ],
+            size: (48, 48),
+            max_size: 512,
+            draw: forge::flora::tree,
+        },
+        Generator {
+            name: "forge.sky.gradient",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("ramps", P::strlist(&["dusk", "ember"], r, 4)),
+                ("reverse", P::boolean(false)),
+                ("gamma", P::float(1.0, 0.2, 5.0)),
+                ("dither", P::str("floyd", &["floyd", "atkinson", "bayer"])),
+                ("star_gap", P::float(6.0, 0.0, 64.0)),
+                ("star_band", P::float(0.45, 0.0, 1.0)),
+            ],
+            size: (64, 32),
+            max_size: 512,
+            draw: forge::skies::sky,
+        },
+        Generator {
+            name: "forge.fractal.julia",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("preset", P::int(0, 0, 63)),
+                ("c", P::pair(None, -2.0, 2.0)),
+                ("zoom", P::float(1.0, 0.1, 1000.0)),
+                ("max_iter", P::int(32, 4, 512)),
+                ("ramp", P::str("dusk", r)),
+            ],
+            size: (48, 48),
+            max_size: 512,
+            draw: forge::skies::julia,
+        },
+    ]
+}
+
+/// The generator called `name`.
+pub fn get(name: &str) -> Result<Generator, String> {
+    if let Some(g) = all().into_iter().find(|g| g.name == name) {
+        return Ok(g);
+    }
+    if NOT_PORTED.contains(&name) {
+        return Err(format!("generator {} is not ported to Rust yet", py_str_repr(name)));
+    }
+    let names: Vec<&str> = all().iter().map(|g| g.name).collect();
+    Err(format!(
+        "unknown generator {} (known in Rust so far: {})",
+        py_str_repr(name),
+        names.join(", ")
+    ))
+}

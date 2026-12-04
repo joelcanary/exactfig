@@ -204,7 +204,7 @@ def _gens() -> dict[str, Generator]:
             "light_deg": P("float", 225.0, 0.0, 360.0, doc="direction of the light (225 = top-left)"),
             "ramp": P("str", "sea", choices=RAMPS),
         }, pix + ("forge/icons.py",), "SDF gem icon with angular facets", (16, 16)),
-        Generator("forge.flora.tree", "1", "image", flora.tree, {
+        Generator("forge.flora.tree", "2", "image", flora.tree, {
             "preset": P("str", "bush", choices=tuple(flora.PRESETS)), "iterations": P("int", 4, 1, 7),
             "angle": P("float", 24.0, 1.0, 90.0), "sway": P("float", 8.0, 0.0, 45.0),
             "leaf_size": P("float", 3.0, 0.0, 12.0), "foliage": P("float", 0.8, 0.0, 1.0),
@@ -213,7 +213,7 @@ def _gens() -> dict[str, Generator]:
         Generator("forge.sky.gradient", "1", "image", skies.sky, {
             "ramps": P("strlist", ["dusk", "ember"], choices=RAMPS, maxlen=4), "reverse": P("bool", False),
             "gamma": P("float", 1.0, 0.2, 5.0), "dither": P("str", "floyd", choices=("floyd", "atkinson", "bayer")),
-            "star_gap": P("float", 6.0, 0.0, 64.0, doc="Poisson-disc radius between stars, 0 = none"),
+            "star_gap": P("float", 6.0, 0.0, 64.0, doc="Poisson-disc radius between stars in px: 0 = none, otherwise at least 1"),
             "star_band": P("float", 0.45, 0.0, 1.0, doc="top fraction of the sky that gets stars"),
         }, pix + ("forge/skies.py",), "palette-locked gradient sky (error diffusion or Bayer) with Poisson-disc stars", (64, 32)),
         Generator("forge.fractal.julia", "1", "image", skies.julia, {

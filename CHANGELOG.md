@@ -28,6 +28,36 @@
   and Atkinson, and 120 random drawings (every primitive, shading by light, outline, paste, scaling) compared by the hash
   of their pixels and of the point sets they return, with the signature and the distance of the critters' variety gate.
   Point sets are ordered sets, so what Python paints "in sorted order" is painted in the same order.
+- **Fixed: a tiny `forge.flora.tree` recipe could exhaust the memory.** On a canvas narrower than the padding of the
+  crown (`w < 2 * (leaf_size + 2)`, e.g. 7×17 with the default leaves) the scale of the tree was negative, so the tree was
+  drawn mirrored; with a straight trunk (`sway` 0, a horizontal span of 0 divided by 1e-9) it was about −3·10⁹, and one
+  branch became a Bresenham line of billions of points until the process was killed. The scale is now never below 0:
+  such a canvas gets a point of trunk with its leaves. Found by random recipes for the Rust port.
+- **Fixed: `forge.sky.gradient` with a `star_gap` below one pixel** asked for more stars than pixels, and the work grows
+  as area / gap²: 0.1 on 64×32 ran for more than 20 s, 0.01 on 512×512 would not end. `star_gap` is now 0 (no stars) or
+  at least 1, and a smaller value is refused with a message saying so. No recipe of the gallery is affected.
+- **Fixed: values the schemas accept raised IndexError or ZeroDivisionError.** `forge.tile.cave` with a one-tone ramp
+  (`ink`, `bone`) for the walls or the floor, and `forge.tile.terrain` with a palette of the recipe whose ramps are shorter
+  than the tones it uses, now take the last tone of the ramp; `forge.sky.gradient` with `star_band` 0 drew nothing and
+  raised; `forge.flora.tree` with `leaf_size` 0 divided by zero; error diffusion (`floyd`, `atkinson`) onto a one-colour
+  ramp divided by zero, in `forge.sky.gradient` and in `data.field`. `poisson_disc` now refuses a distance that is not
+  positive and returns no points on an empty area. Found while porting to Rust; none of these inputs rendered before, so
+  no picture that did render changes.
+- **Fixed: `forge.flora.tree` painted in the order of a Python set.** Thick branches paint the pixel to the right of each
+  point of the line, and that pixel may be on the line too, so the order decided which tone stayed: it was the iteration
+  order of a set of tuples, which is CPython's and not a rule. The points now go in sorted order. 14 of 300 random trees
+  change; the trees of the gallery do not. The generator's version is now 2.
+- **Rust port: the first generators, from recipe to PNG.** `json` (the values `json.loads` gives, NaN and ±Infinity
+  included, key order kept), `dither`, `registry` (closed schemas with Python's messages, word for word), `render`
+  (normal form, palette of the recipe, size and scale checks, draw, scale, content hash, PNG) and eight generators:
+  `forge.tile.stone`, `forge.tile.terrain`, `forge.tile.cave`, `forge.sprite.critters`, `forge.icon.gem`,
+  `forge.flora.tree`, `forge.sky.gradient` and `forge.fractal.julia`. The 15 gallery assets they draw give the pixels of
+  the manifest, and 320 random recipes (80 of them invalid on purpose: values out of range, wrong types, unknown keys, bad
+  sizes, scales, seeds and palettes, palettes without the ramp) give the same pixels or the same error message as Python.
+  The PNG bytes are not Python's (Python compresses with the system's zlib, Rust with its own deflate), which is why
+  `verify` compares pixels; they decode back to the same pixels.
+- The gallery was recorded again: every generator's code hash changed and the trees are version 2. No pixel changed, and
+  `verify --strict` reproduces all 68 assets.
 - CI: the Rust job also runs `cargo fmt --check` and `cargo clippy -D warnings` (on Linux), with a `rustfmt.toml` of
   width 120, the line length of the Python code.
 

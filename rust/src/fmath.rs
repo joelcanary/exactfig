@@ -43,7 +43,7 @@ pub const PI: f64 = std::f64::consts::PI;
 pub const TAU: f64 = 2.0 * std::f64::consts::PI;
 
 /// Python's `repr` of a float, enough for the error messages (`1e+300`, `-0.0`, `inf`, `nan`).
-fn py_repr(x: f64) -> String {
+pub fn py_repr(x: f64) -> String {
     if x.is_nan() {
         return "nan".into();
     }

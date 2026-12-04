@@ -1,0 +1,420 @@
+//! JSON as Python's `json.loads` reads it, without dependencies: integers stay integers (kept as their decimal text, so
+//! any size survives), numbers with a fraction or an exponent are floats (correctly rounded, as `float()`), `NaN`,
+//! `Infinity` and `-Infinity` are accepted, and a repeated key keeps its first place with its last value.
+
+use std::fmt;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Json {
+    Null,
+    Bool(bool),
+    /// An integer, as its canonical decimal text (Python's `str(int)`: no "+", no leading zeros, "-0" is "0").
+    Int(String),
+    Float(f64),
+    Str(String),
+    Arr(Vec<Json>),
+    /// Key order is the order of first appearance, as a Python dict keeps it.
+    Obj(Vec<(String, Json)>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct JsonError(pub String);
+
+impl fmt::Display for JsonError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for JsonError {}
+
+impl Json {
+    pub fn get(&self, key: &str) -> Option<&Json> {
+        match self {
+            Json::Obj(kv) => kv.iter().find(|(k, _)| k == key).map(|(_, v)| v),
+            _ => None,
+        }
+    }
+
+    /// The value as an i64, when it is an integer that fits.
+    pub fn as_i64(&self) -> Option<i64> {
+        match self {
+            Json::Int(t) => t.parse().ok(),
+            _ => None,
+        }
+    }
+
+    /// The value as a float when it is a number (an int converted as Python's `float()` does; None if it overflows).
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            Json::Float(x) => Some(*x),
+            Json::Int(t) => t.parse::<f64>().ok().filter(|x| x.is_finite()),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Json::Str(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    /// Python's `repr()` of the value json.loads would give (for error messages).
+    pub fn py_repr(&self) -> String {
+        match self {
+            Json::Null => "None".into(),
+            Json::Bool(b) => (if *b { "True" } else { "False" }).into(),
+            Json::Int(t) => t.clone(),
+            Json::Float(x) => crate::fmath::py_repr(*x),
+            Json::Str(s) => py_str_repr(s),
+            Json::Arr(v) => format!("[{}]", v.iter().map(|x| x.py_repr()).collect::<Vec<_>>().join(", ")),
+            Json::Obj(kv) => format!(
+                "{{{}}}",
+                kv.iter()
+                    .map(|(k, v)| format!("{}: {}", py_str_repr(k), v.py_repr()))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        }
+    }
+}
+
+/// Python's `repr()` of a str: single quotes unless the text holds a single quote and no double quote.
+pub fn py_str_repr(s: &str) -> String {
+    let q = if s.contains('\'') && !s.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push(q);
+    for ch in s.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c == q => {
+                out.push('\\');
+                out.push(c);
+            }
+            c if (c as u32) < 0x20 || c as u32 == 0x7f => out.push_str(&format!("\\x{:02x}", c as u32)),
+            c if (0x80..0xa0).contains(&(c as u32)) => out.push_str(&format!("\\x{:02x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push(q);
+    out
+}
+
+/// Parse a JSON text.
+pub fn parse(text: &str) -> Result<Json, JsonError> {
+    let mut p = Parser {
+        s: text.as_bytes(),
+        i: 0,
+    };
+    p.ws();
+    let v = p.value(0)?;
+    p.ws();
+    if p.i != p.s.len() {
+        return p.fail("Extra data");
+    }
+    Ok(v)
+}
+
+/// The text of a file's bytes: UTF-8 with or without a BOM, or UTF-16 with its BOM (`exactfig.data.io.decode_text`).
+pub fn decode_text(raw: &[u8], path: &str) -> Result<String, JsonError> {
+    if raw.starts_with(&[0xff, 0xfe]) || raw.starts_with(&[0xfe, 0xff]) {
+        let le = raw[0] == 0xff;
+        let body = &raw[2..];
+        if body.len() % 2 != 0 {
+            return Err(JsonError(format!("{path}: damaged UTF-16 text; save it as UTF-8")));
+        }
+        let units: Vec<u16> = body
+            .chunks_exact(2)
+            .map(|c| {
+                if le {
+                    u16::from_le_bytes([c[0], c[1]])
+                } else {
+                    u16::from_be_bytes([c[0], c[1]])
+                }
+            })
+            .collect();
+        return String::from_utf16(&units)
+            .map_err(|_| JsonError(format!("{path}: damaged UTF-16 text; save it as UTF-8")));
+    }
+    let body = raw.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(raw);
+    std::str::from_utf8(body).map(|s| s.to_string()).map_err(|e| {
+        let at = e.valid_up_to() + (raw.len() - body.len());
+        JsonError(format!(
+            "{path}: not UTF-8 text (byte {at} is 0x{:02x}); save it as UTF-8",
+            raw[at]
+        ))
+    })
+}
+
+struct Parser<'a> {
+    s: &'a [u8],
+    i: usize,
+}
+
+const MAX_DEPTH: usize = 512;
+
+impl Parser<'_> {
+    fn fail<T>(&self, msg: &str) -> Result<T, JsonError> {
+        let before = &self.s[..self.i.min(self.s.len())];
+        let line = before.iter().filter(|&&b| b == b'\n').count() + 1;
+        let col = match before.iter().rposition(|&b| b == b'\n') {
+            Some(nl) => {
+                std::str::from_utf8(&before[nl + 1..])
+                    .map(|t| t.chars().count())
+                    .unwrap_or(0)
+                    + 1
+            }
+            None => std::str::from_utf8(before).map(|t| t.chars().count()).unwrap_or(0) + 1,
+        };
+        Err(JsonError(format!("{msg}: line {line} column {col} (char {})", self.i)))
+    }
+
+    fn ws(&mut self) {
+        while self.i < self.s.len() && matches!(self.s[self.i], b' ' | b'\t' | b'\n' | b'\r') {
+            self.i += 1;
+        }
+    }
+
+    fn eat(&mut self, lit: &str) -> bool {
+        if self.s[self.i..].starts_with(lit.as_bytes()) {
+            self.i += lit.len();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn value(&mut self, depth: usize) -> Result<Json, JsonError> {
+        if depth > MAX_DEPTH {
+            return self.fail("Too deeply nested");
+        }
+        match self.s.get(self.i) {
+            None => self.fail("Expecting value"),
+            Some(b'{') => self.object(depth),
+            Some(b'[') => self.array(depth),
+            Some(b'"') => Ok(Json::Str(self.string()?)),
+            Some(_) => {
+                if self.eat("null") {
+                    Ok(Json::Null)
+                } else if self.eat("true") {
+                    Ok(Json::Bool(true))
+                } else if self.eat("false") {
+                    Ok(Json::Bool(false))
+                } else if self.eat("NaN") {
+                    Ok(Json::Float(f64::NAN))
+                } else if self.eat("Infinity") {
+                    Ok(Json::Float(f64::INFINITY))
+                } else if self.eat("-Infinity") {
+                    Ok(Json::Float(f64::NEG_INFINITY))
+                } else {
+                    self.number()
+                }
+            }
+        }
+    }
+
+    fn object(&mut self, depth: usize) -> Result<Json, JsonError> {
+        self.i += 1;
+        let mut kv: Vec<(String, Json)> = Vec::new();
+        self.ws();
+        if self.s.get(self.i) == Some(&b'}') {
+            self.i += 1;
+            return Ok(Json::Obj(kv));
+        }
+        loop {
+            self.ws();
+            if self.s.get(self.i) != Some(&b'"') {
+                return self.fail("Expecting property name enclosed in double quotes");
+            }
+            let k = self.string()?;
+            self.ws();
+            if self.s.get(self.i) != Some(&b':') {
+                return self.fail("Expecting ':' delimiter");
+            }
+            self.i += 1;
+            self.ws();
+            let v = self.value(depth + 1)?;
+            match kv.iter_mut().find(|(kk, _)| *kk == k) {
+                Some(slot) => slot.1 = v,
+                None => kv.push((k, v)),
+            }
+            self.ws();
+            match self.s.get(self.i) {
+                Some(b',') => self.i += 1,
+                Some(b'}') => {
+                    self.i += 1;
+                    return Ok(Json::Obj(kv));
+                }
+                _ => return self.fail("Expecting ',' delimiter"),
+            }
+        }
+    }
+
+    fn array(&mut self, depth: usize) -> Result<Json, JsonError> {
+        self.i += 1;
+        let mut v = Vec::new();
+        self.ws();
+        if self.s.get(self.i) == Some(&b']') {
+            self.i += 1;
+            return Ok(Json::Arr(v));
+        }
+        loop {
+            self.ws();
+            v.push(self.value(depth + 1)?);
+            self.ws();
+            match self.s.get(self.i) {
+                Some(b',') => self.i += 1,
+                Some(b']') => {
+                    self.i += 1;
+                    return Ok(Json::Arr(v));
+                }
+                _ => return self.fail("Expecting ',' delimiter"),
+            }
+        }
+    }
+
+    fn hex4(&mut self) -> Result<u32, JsonError> {
+        let h = self.s.get(self.i..self.i + 4).and_then(|b| std::str::from_utf8(b).ok());
+        match h.and_then(|t| {
+            if t.bytes().all(|c| c.is_ascii_hexdigit()) {
+                u32::from_str_radix(t, 16).ok()
+            } else {
+                None
+            }
+        }) {
+            Some(v) => {
+                self.i += 4;
+                Ok(v)
+            }
+            None => self.fail("Invalid \\uXXXX escape"),
+        }
+    }
+
+    fn string(&mut self) -> Result<String, JsonError> {
+        let start = self.i;
+        self.i += 1;
+        let mut out = String::new();
+        loop {
+            let Some(&c) = self.s.get(self.i) else {
+                self.i = start;
+                return self.fail("Unterminated string starting at");
+            };
+            match c {
+                b'"' => {
+                    self.i += 1;
+                    return Ok(out);
+                }
+                b'\\' => {
+                    self.i += 1;
+                    let e = self.s.get(self.i).copied();
+                    self.i += 1;
+                    match e {
+                        Some(b'"') => out.push('"'),
+                        Some(b'\\') => out.push('\\'),
+                        Some(b'/') => out.push('/'),
+                        Some(b'b') => out.push('\u{8}'),
+                        Some(b'f') => out.push('\u{c}'),
+                        Some(b'n') => out.push('\n'),
+                        Some(b'r') => out.push('\r'),
+                        Some(b't') => out.push('\t'),
+                        Some(b'u') => {
+                            let mut u = self.hex4()?;
+                            if (0xD800..0xDC00).contains(&u) && self.s[self.i..].starts_with(b"\\u") {
+                                let save = self.i;
+                                self.i += 2;
+                                let lo = self.hex4()?;
+                                if (0xDC00..0xE000).contains(&lo) {
+                                    u = 0x10000 + ((u - 0xD800) << 10) + (lo - 0xDC00);
+                                } else {
+                                    self.i = save;
+                                }
+                            }
+                            match char::from_u32(u) {
+                                Some(ch) => out.push(ch),
+                                // Python keeps a lone surrogate; a Rust string cannot hold one
+                                None => return self.fail("Lone surrogate in \\u escape (not supported)"),
+                            }
+                        }
+                        _ => {
+                            self.i -= 1;
+                            return self.fail("Invalid \\escape");
+                        }
+                    }
+                }
+                c if c < 0x20 => return self.fail("Invalid control character at"),
+                _ => {
+                    // copy one UTF-8 character (the input is a &str, so it is valid UTF-8)
+                    let len = match c {
+                        0x00..=0x7f => 1,
+                        0xc0..=0xdf => 2,
+                        0xe0..=0xef => 3,
+                        _ => 4,
+                    };
+                    out.push_str(std::str::from_utf8(&self.s[self.i..self.i + len]).unwrap());
+                    self.i += len;
+                }
+            }
+        }
+    }
+
+    fn number(&mut self) -> Result<Json, JsonError> {
+        let start = self.i;
+        let s = self.s;
+        let mut j = self.i;
+        if s.get(j) == Some(&b'-') {
+            j += 1;
+        }
+        match s.get(j) {
+            Some(b'0') => j += 1,
+            Some(b'1'..=b'9') => {
+                while matches!(s.get(j), Some(b'0'..=b'9')) {
+                    j += 1;
+                }
+            }
+            _ => return self.fail("Expecting value"),
+        }
+        let int_end = j;
+        let mut is_float = false;
+        if s.get(j) == Some(&b'.') && matches!(s.get(j + 1), Some(b'0'..=b'9')) {
+            is_float = true;
+            j += 1;
+            while matches!(s.get(j), Some(b'0'..=b'9')) {
+                j += 1;
+            }
+        }
+        if matches!(s.get(j), Some(b'e' | b'E')) {
+            let mut k = j + 1;
+            if matches!(s.get(k), Some(b'+' | b'-')) {
+                k += 1;
+            }
+            if matches!(s.get(k), Some(b'0'..=b'9')) {
+                is_float = true;
+                while matches!(s.get(k), Some(b'0'..=b'9')) {
+                    k += 1;
+                }
+                j = k;
+            }
+        }
+        self.i = j;
+        let text = std::str::from_utf8(&s[start..j]).unwrap();
+        if is_float {
+            return Ok(Json::Float(text.parse::<f64>().unwrap()));
+        }
+        let t = &s[start..int_end];
+        let (neg, digits) = if t[0] == b'-' { (true, &t[1..]) } else { (false, t) };
+        let digits = std::str::from_utf8(digits).unwrap();
+        Ok(Json::Int(if neg && digits != "0" {
+            format!("-{digits}")
+        } else {
+            digits.to_string()
+        }))
+    }
+}

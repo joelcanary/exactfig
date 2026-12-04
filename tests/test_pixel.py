@@ -150,5 +150,59 @@ class Png(unittest.TestCase):
         self.assertNotEqual(Rng("abc").u32(), Rng("abd").u32())
 
 
+
+class EdgesOfTheSchema(unittest.TestCase):
+    """Values the schemas accept must render (found while porting to Rust: both raised before)."""
+
+    def test_sky_without_a_star_band(self):
+        from exactfig import render
+        r = render.render({"generator": "forge.sky.gradient", "seed": "a", "params": {"star_band": 0.0}})
+        pal = P.builtin("mf32")
+        star = bytes(pal.rgb[pal.ramp("bone")[0]]) + b"\xff"
+        w, h, rgba = png.decode(r.data)
+        self.assertEqual((w, h), (64, 32))
+        self.assertNotIn(star, {rgba[i:i + 4] for i in range(0, len(rgba), 4)})   # no stars, and no error
+
+    def test_tree_without_leaves(self):
+        from exactfig import render
+        r = render.render({"generator": "forge.flora.tree", "seed": "a", "params": {"leaf_size": 0.0}})
+        self.assertEqual((r.width, r.height), (48, 48))
+
+    def test_one_colour_ramp_with_error_diffusion(self):
+        from exactfig import render
+        for d in ("floyd", "atkinson", "bayer"):
+            r = render.render({"generator": "forge.sky.gradient", "seed": "a",
+                               "params": {"ramps": ["ink"], "dither": d, "star_gap": 0.0}})
+            w, h, rgba = png.decode(r.data)
+            self.assertEqual(len({rgba[i:i + 4] for i in range(0, len(rgba), 4)}), 1)
+        for fn in (M.floyd_steinberg, M.atkinson):
+            with self.assertRaises(ValueError):
+                fn([0.5], 1, 1, 1)
+
+    def test_cave_and_terrain_with_short_ramps(self):
+        from exactfig import render
+        for ramp in ("ink", "bone"):          # one tone each: the walls and the floor index tones 1 to 3
+            render.render({"generator": "forge.tile.cave", "seed": "a", "params": {"ramp": ramp, "floor_ramp": ramp}})
+        short = {"colors": ["#101820", "#f0e8d8"], "ramps": {k: [0, 1] for k in ("sea", "sun", "moss", "stone")}}
+        r = render.render({"generator": "forge.tile.terrain", "seed": "a", "palette": short})
+        self.assertEqual((r.width, r.height), (32, 32))
+
+    def test_tree_on_a_canvas_narrower_than_its_crown(self):
+        from exactfig import render
+        r = render.render({"generator": "forge.flora.tree", "seed": "s-208776", "size": [7, 17],
+                           "params": {"preset": "bush", "iterations": 1, "sway": 0.0}})
+        self.assertEqual((r.width, r.height), (7, 17))
+
+    def test_star_gap_below_one_pixel_is_refused(self):
+        from exactfig import render
+        with self.assertRaisesRegex(ValueError, "star_gap"):
+            render.render({"generator": "forge.sky.gradient", "seed": "a", "params": {"star_gap": 0.5}})
+
+    def test_poisson_disc_edges(self):
+        self.assertEqual(M.poisson_disc(10.0, 0.0, 2.0, Rng("p")), [])
+        self.assertEqual(M.poisson_disc(-1.0, 5.0, 2.0, Rng("p")), [])
+        with self.assertRaises(ValueError):
+            M.poisson_disc(10.0, 10.0, 0.0, Rng("p"))
+
 if __name__ == "__main__":
     unittest.main()

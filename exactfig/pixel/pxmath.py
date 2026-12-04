@@ -59,6 +59,8 @@ def dither(x: int, y: int, t: float) -> bool:
 def floyd_steinberg(field: list[float], w: int, h: int, levels: int = 2, serpentine: bool = True) -> list[int]:
     """Cuantiza un campo [0,1] a `levels` niveles repartiendo el error (7/16, 3/16, 5/16, 1/16), en serpentina. Para degradados QUIETOS
     (cielos horneados, agua honda): el patrón no tiene la trama de Bayer pero cambia entero si cambia el campo."""
+    if levels < 2:
+        raise ValueError(f"error diffusion needs at least 2 levels, not {levels}")
     err = list(field)
     out = [0] * (w * h)
     top = levels - 1
@@ -85,6 +87,8 @@ def floyd_steinberg(field: list[float], w: int, h: int, levels: int = 2, serpent
 
 def atkinson(field: list[float], w: int, h: int, levels: int = 2) -> list[int]:
     """Difusión de Atkinson (reparte 6/8 del error a seis vecinos): más contraste y blancos limpios que Floyd–Steinberg."""
+    if levels < 2:
+        raise ValueError(f"error diffusion needs at least 2 levels, not {levels}")
     err = list(field)
     out = [0] * (w * h)
     top = levels - 1
@@ -336,7 +340,12 @@ def sd_segment(px: float, py: float, ax: float, ay: float, bx: float, by: float)
 
 def poisson_disc(w: float, h: float, r: float, rng, k: int = 30) -> list[tuple[float, float]]:
     """Muestreo de disco de Poisson (Bridson, 2007): puntos al azar pero nunca a menos de r entre sí. Árboles, rocas,
-    estrellas o criaturas repartidas sin grumos ni rejilla. Determinista con exactfig.rng.Rng."""
+    estrellas o criaturas repartidas sin grumos ni rejilla. Determinista con exactfig.rng.Rng.
+    An empty area (w or h ≤ 0) has no points; r must be positive."""
+    if not r > 0:
+        raise ValueError(f"poisson_disc: the distance r must be positive, not {r}")
+    if not (w > 0 and h > 0):
+        return []
     cell = r / math.sqrt(2)
     gw, gh = int(math.ceil(w / cell)), int(math.ceil(h / cell))
     grid: list = [None] * (gw * gh)

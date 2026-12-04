@@ -727,8 +727,13 @@ deflate and inflate; every gallery PNG decodes to the pixels the manifest record
 the same pixels or the same error as in Python), `palette` (OKLab both ways, the three built-in palettes rebuilt to the
 hex, the nearest colour: 2,320 cases), and `pxmath` and `canvas` (noise, Worley, automata, fractals, curves, dithering,
 Poisson disc, every drawing primitive, shading and outline: 4,203 cases, among them 120 random drawings compared pixel for
-pixel). The Python package stays the reference until the Rust one reproduces the whole
-gallery.
+pixel). The first generators run from recipe to PNG: `render` with the closed schemas of `registry` and eight
+generators (`forge.tile.stone`, `.terrain`, `.cave`, `forge.sprite.critters`, `forge.icon.gem`, `forge.flora.tree`,
+`forge.sky.gradient`, `forge.fractal.julia`): their 15 gallery assets give the pixels of the manifest, and 320 random
+recipes, 80 of them invalid on purpose, give the same pixels or the same error message as Python. The PNG bytes differ
+from Python's (its zlib against our deflate), which is why `verify` compares pixels. Porting and the random recipes also found
+several bugs in the Python package, fixed in both (see the CHANGELOG). The Python package stays the reference until the Rust one
+reproduces the whole gallery.
 
 ```sh
 cd rust && cargo test --release

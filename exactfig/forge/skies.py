@@ -29,6 +29,8 @@ def sky(seed, pal, w, h, p) -> Canvas:
     for i, c in enumerate(q):
         cv.px[i // w][i % w] = c
     if p["star_gap"] > 0:
+        if p["star_gap"] < 1:      # the work grows as area / gap²: below one pixel it asks for more stars than pixels
+            raise ValueError(f"param 'star_gap': {p['star_gap']!r} is below 1 px (use 0 for no stars, or at least 1)")
         star = pal.ramp("bone")[0]
         for (x, y) in M.poisson_disc(w, h * p["star_band"], p["star_gap"], Rng(f"sky:{seed}")):
             cv.set(int(x), int(y), star)

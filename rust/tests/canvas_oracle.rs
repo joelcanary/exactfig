@@ -235,7 +235,7 @@ fn rust_pxmath_and_canvas_match_python_case_for_case() {
                 )
             }
             "poisson" => {
-                let pts = m::poisson_disc(bits(t[1]), bits(t[2]), bits(t[3]), &mut Rng::new(t[4]), i(t[5]));
+                let pts = m::poisson_disc(bits(t[1]), bits(t[2]), bits(t[3]), &mut Rng::new(t[4]), i(t[5])).unwrap();
                 let text = pts
                     .iter()
                     .map(|p| format!("{} {}", fb(p.0), fb(p.1)))
@@ -250,8 +250,8 @@ fn rust_pxmath_and_canvas_match_python_case_for_case() {
                 (
                     format!(
                         "{} {}",
-                        digits(m::floyd_steinberg(&field, w, h, lv, t[4] == "1")),
-                        digits(m::atkinson(&field, w, h, lv))
+                        digits(m::floyd_steinberg(&field, w, h, lv, t[4] == "1").unwrap()),
+                        digits(m::atkinson(&field, w, h, lv).unwrap())
                     ),
                     t[6..8].join(" "),
                 )

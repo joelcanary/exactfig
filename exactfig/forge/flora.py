@@ -73,7 +73,9 @@ def tree(seed, pal, w, h, p) -> Canvas:
     ys = [v for sg in segs for v in (sg[1], sg[3])] or [0]
     leaf_r = p["leaf_size"]
     pad = leaf_r + 2
-    k = min((w - 2 * pad) / max(1e-9, max(xs) - min(xs)), (h - pad - 1) / max(1e-9, max(ys) - min(ys)))
+    # never below 0: on a canvas narrower than the crown's padding k was negative (a mirrored tree) and, with a straight
+    # trunk (a span of 0 over 1e-9), about -1e9: lines of billions of points, until the process ran out of memory
+    k = max(0.0, min((w - 2 * pad) / max(1e-9, max(xs) - min(xs)), (h - pad - 1) / max(1e-9, max(ys) - min(ys))))
     bx, by = (w - 1) / 2 - k * (max(xs) + min(xs)) / 2, h - 1 - k * max(ys)
 
     def tr(px, py):
@@ -87,14 +89,14 @@ def tree(seed, pal, w, h, p) -> Canvas:
         thick = 0 if d > maxd * 0.4 else 1
         tone = wood[min(len(wood) - 1, 1 + (1 if d > maxd * 0.5 else 0))]
         pts = cv.line(*a, *b)
-        for (x, y) in pts:
+        for (x, y) in sorted(pts):   # sorted: a set's own order is CPython's, and (x + 1, y) may be on the line
             cv.set(x, y, tone)
             if thick:
                 cv.set(x + 1, y, wood[0])
     # copas: racimos de Vogel en las puntas, sombreados como esferas (luz arriba-izquierda)
     n_leaf = max(3, int(leaf_r * leaf_r * 1.6))
     seen = set()
-    for i, (tx, ty) in enumerate(tips):
+    for i, (tx, ty) in enumerate(tips if leaf_r > 0 else ()):   # leaf_size 0: no leaves
         cxp, cyp = tr(tx, ty)
         if (cxp, cyp) in seen or M.hash2(i, 3, sd) > p["foliage"]:
             continue

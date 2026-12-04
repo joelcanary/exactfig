@@ -770,8 +770,14 @@ secuencia), `png` (con su propio deflate e inflate; cada PNG de la galería da l
 ficheros fabricados o dañados dan los mismos píxeles o el mismo error que en Python), `palette` (OKLab en los dos
 sentidos, las tres paletas incluidas reconstruidas hasta el hexadecimal, el color más cercano: 2.320 casos), y `pxmath` y
 `canvas` (ruido, Worley, autómatas, fractales, curvas, tramado, disco de Poisson, todas las primitivas de dibujo, el
-sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). El paquete de
-Python sigue siendo la referencia hasta que el de Rust reproduzca la galería entera.
+sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Los primeros
+generadores ya van de la receta al PNG: `render` con los esquemas cerrados de `registry` y ocho generadores
+(`forge.tile.stone`, `.terrain`, `.cave`, `forge.sprite.critters`, `forge.icon.gem`, `forge.flora.tree`,
+`forge.sky.gradient`, `forge.fractal.julia`): sus 15 piezas de la galería dan los píxeles del manifiesto, y 320 recetas
+al azar, 80 de ellas inválidas a propósito, dan los mismos píxeles o el mismo mensaje de error que Python. Los bytes del
+PNG no son los de Python (su zlib frente a nuestro deflate), y por eso `verify` compara píxeles. El port y las recetas al azar
+encontraron además varios fallos del paquete de Python, arreglados en los dos (ver el CHANGELOG). El paquete de Python
+sigue siendo la referencia hasta que el de Rust reproduzca la galería entera.
 
 ```sh
 cd rust && cargo test --release

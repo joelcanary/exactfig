@@ -30,6 +30,8 @@ def to_ramp_ordered(field: list[float], w: int, h: int, ramp: list[int], n: int 
 
 def to_ramp_diffused(field: list[float], w: int, h: int, ramp: list[int], kernel: str = "floyd") -> list[int]:
     """Field in [0, 1] → ramp indices by Floyd–Steinberg or Atkinson error diffusion."""
+    if len(ramp) == 1:                      # one colour: nothing to diffuse (and no level to divide by)
+        return [ramp[0]] * (w * h)
     fn = M.atkinson if kernel == "atkinson" else M.floyd_steinberg
     return [ramp[q] for q in fn(field, w, h, len(ramp))]
 

@@ -44,6 +44,12 @@ def stone(seed, pal, w, h, p) -> Canvas:
     return cv
 
 
+def _at(ramp: list, i: int) -> int:
+    """Tone i of a ramp, or its last tone when the ramp is shorter (ink and bone have one tone; a palette of the recipe
+    may have short ramps too)."""
+    return ramp[min(i, len(ramp) - 1)]
+
+
 def terrain(seed, pal, w, h, p) -> Canvas:
     """Altura = fBm deformado en coordenadas del MUNDO → agua honda, agua, arena, hierba, bosque, roca.
     Dentro de cada banda, dos tonos con Bayer 4×4: el borde de mancha va tramado, no a escalones."""
@@ -52,8 +58,8 @@ def terrain(seed, pal, w, h, p) -> Canvas:
     water, sand, forest, rock = p["water"], p["sand"], p["forest"], p["rock"]
     sea, sun, moss, stone_r = pal.ramp("sea"), pal.ramp("sun"), pal.ramp("moss"), pal.ramp("stone")
     bands = [   # (hasta, tono bajo, tono alto)
-        (water - 0.10, sea[0], sea[1]), (water, sea[1], sea[2]), (water + sand, sun[3], sun[4]),
-        (forest, moss[3], moss[2]), (rock, moss[1], moss[0]), (1.01, stone_r[2], stone_r[4]),
+        (water - 0.10, _at(sea, 0), _at(sea, 1)), (water, _at(sea, 1), _at(sea, 2)), (water + sand, _at(sun, 3), _at(sun, 4)),
+        (forest, _at(moss, 3), _at(moss, 2)), (rock, _at(moss, 1), _at(moss, 0)), (1.01, _at(stone_r, 2), _at(stone_r, 4)),
     ]
     cv = Canvas(w, h, pal)
     for y in range(h):
@@ -91,12 +97,12 @@ def cave(seed, pal, w, h, p) -> Canvas:
     cv = Canvas(w, h, pal)
     for (x, y), d in depth.items():
         lit = (x, y + 1) in floor or (x - 1, y) in floor     # la cara que mira al suelo, con luz
-        cv.px[y][x] = wall[min(len(wall) - 1, 3)] if lit and d == 1 else wall[max(0, 2 - d // 2)]
+        cv.px[y][x] = _at(wall, 3) if lit and d == 1 else _at(wall, max(0, 2 - d // 2))
     for (x, y) in floor:
         t = M.fbm(x / 6, y / 6, s, 3, period=None)
         near = sum((x + dx, y + dy) in solid for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-        c = floor_r[1] if t < 0.5 + 0.2 * (M.bayer(x, y) - 0.5) else floor_r[2]
+        c = _at(floor_r, 1) if t < 0.5 + 0.2 * (M.bayer(x, y) - 0.5) else _at(floor_r, 2)
         if near and M.fbm(x / 3, y / 3, s + 5, 2) > 1 - p["moss"]:
-            c = moss[2]
+            c = _at(moss, 2)
         cv.px[y][x] = c
     return cv
