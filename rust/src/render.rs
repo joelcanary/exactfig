@@ -1,12 +1,15 @@
-//! Recipes → PNG: the Rust port of the image path of `exactfig/render.py`, for the generators ported so far.
+//! Recipes → PNG, GIF or APNG: the Rust port of `exactfig/render.py`, for the generators ported so far.
 //!
-//! Same stages and same messages as Python: normalize (closed schema, every default filled in), draw, scale by an
-//! integer, then the PNG bytes and the canonical content hash (SHA-256 of the pixels, as `verify --strict` compares).
+//! Same stages and same messages as Python: normalize (closed schema, every default filled in), the size budget of
+//! animations and simulations, draw, scale by an integer, then the file's bytes and the canonical content hash
+//! (SHA-256 of the pixels, or of every frame for an animation, as `verify --strict` compares).
 //! Data generators read their input file from `base` (the manifest folder when recording), after checking it against
 //! its pinned SHA-256. A `compose` recipe stacks image layers, each a recipe without palette, size or scale.
 
+use crate::anim;
 use crate::canvas::Canvas;
 use crate::dataio;
+use crate::forge::motion::Frames;
 use crate::json::{py_str_repr, Json};
 use crate::palette::{self, Palette, Ramps};
 use crate::png;
@@ -55,6 +58,10 @@ pub struct Layer {
 pub const LAYER_KEYS: [&str; 5] = ["generator", "seed", "params", "input", "blend"];
 pub const BLENDS: [&str; 3] = ["over", "under", "mask"];
 pub const MAX_LAYERS: usize = 16;
+/// Pixels of all the frames of an animation together, after scaling.
+pub const MAX_ANIMATION_PIXELS: usize = 64_000_000;
+/// Cells × generations a simulation may compute.
+pub const MAX_SIMULATION_WORK: usize = 400_000_000;
 
 /// The data file of a recipe in normal form: a relative path under the base folder, its format and its SHA-256.
 #[derive(Debug, Clone, PartialEq)]
@@ -204,10 +211,125 @@ pub fn load_input(inp: &Input, shape: &str, base: &str) -> Result<dataio::Data, 
 /// The output of a recipe.
 #[derive(Debug, Clone)]
 pub struct Rendered {
-    pub png: Vec<u8>,
+    /// "image" or "animation".
+    pub kind: &'static str,
+    /// The file: PNG for an image, GIF or APNG for an animation.
+    pub data: Vec<u8>,
     pub content_sha256: String,
     pub width: usize,
     pub height: usize,
+    /// Frames and total duration of an animation (0 for an image).
+    pub frames: usize,
+    pub duration_ms: i64,
+}
+
+/// The extension of a file name as `posixpath.splitext` gives it, lower-cased.
+fn extension(name: &str) -> String {
+    let base = &name[name.rfind('/').map_or(0, |i| i + 1)..];
+    match base.rfind('.') {
+        Some(dot) if base[..dot].chars().any(|c| c != '.') => base[dot..].to_lowercase(),
+        _ => String::new(),
+    }
+}
+
+/// The recipe's `output` as text ("" when absent or empty), or Python's message when it is not a file name.
+fn output_text(output: Option<&Json>) -> Result<String, String> {
+    match output {
+        None | Some(Json::Null) => Ok(String::new()),
+        Some(Json::Str(s)) => Ok(s.clone()),
+        Some(_) => Err("output must be a file name".into()),
+    }
+}
+
+/// `render.container_of`: the animation container from the output name, .gif (default) or .png / .apng (APNG).
+pub fn container_of(output: Option<&Json>) -> Result<&'static str, String> {
+    let ext = extension(&output_text(output)?);
+    match ext.as_str() {
+        ".png" | ".apng" => Ok("apng"),
+        "" | ".gif" => Ok("gif"),
+        _ => Err(format!("an animation is written as .gif or .png (APNG), not {ext}")),
+    }
+}
+
+/// `render._budget`: refuse an animation or simulation that would be too large before computing it.
+fn budget(gen: &Generator, p: &Params, scale: usize, w: usize, h: usize) -> Result<(), String> {
+    let int = |k: &str| p.opt(k).and_then(|v| v.as_i64());
+    let Some(frames) = int("frames") else {
+        return Ok(());
+    };
+    let frames = frames as usize;
+    if gen.kind == "animation" && w * h * scale * scale * frames > MAX_ANIMATION_PIXELS {
+        return Err(format!(
+            "{frames} frames of {}×{} is more than {MAX_ANIMATION_PIXELS} pixels in all: use fewer frames, a smaller \
+             size or a smaller scale",
+            w * scale,
+            h * scale
+        ));
+    }
+    if let Some(every) = int("every") {
+        if w * h * frames * every as usize > MAX_SIMULATION_WORK {
+            return Err(format!(
+                "{w}×{h} cells for {frames}×{every} steps is more than {MAX_SIMULATION_WORK} cell-steps (it would run \
+                 for a very long time): use fewer frames, fewer steps per frame or a smaller size"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// `render._animation`: the frames scaled, encoded as GIF or APNG, and hashed frame by frame.
+fn animation(
+    gen: &Generator,
+    frames: Frames,
+    pal: &Palette,
+    scale: usize,
+    w: usize,
+    h: usize,
+    container: &str,
+) -> Result<Rendered, String> {
+    if frames.is_empty() || frames.len() as u64 > anim::MAX_FRAMES {
+        return Err(format!("{} made {} frames", gen.name, frames.len()));
+    }
+    if w * h * scale * scale * frames.len() > MAX_ANIMATION_PIXELS {
+        return Err(format!(
+            "{} frames of {}×{} is more than {MAX_ANIMATION_PIXELS} pixels in all",
+            frames.len(),
+            w * scale,
+            h * scale
+        ));
+    }
+    let mut idx = Vec::with_capacity(frames.len());
+    let mut canon = Vec::with_capacity(frames.len());
+    let mut duration = 0i64;
+    for (delay, cv) in &frames {
+        if (cv.w, cv.h) != (w, h) {
+            return Err(format!("{} drew {}x{}, asked {}x{}", gen.name, cv.w, cv.h, w, h));
+        }
+        let cv = cv.scaled(scale).map_err(|e| e.0)?;
+        idx.push((*delay, cv.px.iter().map(|c| c.map(|c| c as i64)).collect()));
+        canon.push((*delay as u32, cv.to_rgba()));
+        duration += delay;
+    }
+    let (ww, hh) = (w * scale, h * scale);
+    let rgb: Vec<[i64; 3]> = pal
+        .rgb
+        .iter()
+        .map(|c| [c[0] as i64, c[1] as i64, c[2] as i64])
+        .collect();
+    let data = if container == "gif" {
+        anim::encode_gif(ww as i64, hh as i64, &idx, &rgb)?
+    } else {
+        anim::encode_apng(ww as i64, hh as i64, &idx, &rgb)?
+    };
+    Ok(Rendered {
+        kind: "animation",
+        data,
+        content_sha256: anim::frames_sha256(ww as u32, hh as u32, &canon),
+        width: ww,
+        height: hh,
+        frames: frames.len(),
+        duration_ms: duration,
+    })
 }
 
 /// `render._body`: the parameters and the input file of a recipe or a layer, in normal form.
@@ -458,6 +580,7 @@ fn draw_one(
             draw(seed, pal, w, h, params, &data)?
         }
         Draw::Compose => unreachable!("a layer is never compose"),
+        Draw::Anim(_) | Draw::AnimData(..) => unreachable!("an animation is drawn by render"),
     };
     if (out.w, out.h) != (w, h) {
         return Err(format!("{} drew {}x{}, asked {}x{}", gen.name, out.w, out.h, w, h));
@@ -484,23 +607,41 @@ fn compose(layers: &[Layer], pal: &Arc<Palette>, w: usize, h: usize, base: &str)
     Ok(out)
 }
 
-/// Draw a recipe and encode it: the PNG bytes and the canonical content hash. Input files are read from `base`.
+/// Draw a recipe and encode it: the file's bytes and the canonical content hash. Input files are read from `base`;
+/// an animation is written as the recipe's `output` says (GIF unless it ends in .png or .apng).
 pub fn render(recipe: &Json, base: &str) -> Result<Rendered, String> {
     let n = normalize(recipe, Some(base))?;
     let gen = registry::get(&n.generator)?;
     let pal = Arc::new(palette_of(&n.palette)?);
     let (w, h) = n.size;
+    budget(&gen, &n.params, n.scale, w, h)?;
+    let frames = match gen.draw {
+        Draw::Anim(draw) => Some(draw(&n.seed, &pal, w, h, &n.params)?),
+        Draw::AnimData(shape, draw) => {
+            let data = load_input(n.input.as_ref().expect("normalize gave the input"), shape, base)?;
+            Some(draw(&n.seed, &pal, w, h, &n.params, &data)?)
+        }
+        _ => None,
+    };
+    if let Some(frames) = frames {
+        let container = container_of(recipe.get("output"))?;
+        return animation(&gen, frames, &pal, n.scale, w, h, container);
+    }
     let out = match gen.draw {
         Draw::Compose => compose(&n.layers, &pal, w, h, base)?,
         _ => draw_one(&gen, &n.seed, &n.params, n.input.as_ref(), &pal, w, h, base)?,
     };
+    output_text(recipe.get("output"))?; // image_container: .svg gives the same pixels (not ported yet)
     let cv = out.scaled(n.scale).map_err(|e| e.0)?;
     let content_sha256 = png::pixels_sha256(cv.w as u32, cv.h as u32, &cv.to_rgba());
-    let png = cv.to_png().map_err(|e| e.0)?;
+    let data = cv.to_png().map_err(|e| e.0)?;
     Ok(Rendered {
-        png,
+        kind: "image",
+        data,
         content_sha256,
         width: cv.w,
         height: cv.h,
+        frames: 0,
+        duration_ms: 0,
     })
 }

@@ -699,7 +699,7 @@
    "generator": {
     "name": "data.catalog",
     "version": "1",
-    "code_sha256": "b05024445880d3114ed05b41328fbcef92ca02a0422aadac0576f86be8856468"
+    "code_sha256": "dafae5fde58448bdd1359b754a53d91157c43b29a75acf35e03082d2cf463470"
    },
    "tool": {
     "name": "exactfig",
@@ -917,7 +917,7 @@
    "generator": {
     "name": "anim.diffuse",
     "version": "1",
-    "code_sha256": "48038257d40a813714a34d986504db4f70b6183aa68f454333cf8e033b869b29"
+    "code_sha256": "dbbc2dacf512180455f7b261a154a2c984f5a4d3b5e63a40b9b719d47629d9fd"
    },
    "tool": {
     "name": "exactfig",
@@ -1544,7 +1544,7 @@
    "generator": {
     "name": "anim.epicycles",
     "version": "1",
-    "code_sha256": "2b27074253b2a2dee07ceacd1a040c4ac5b1227007c9ff6e42a79413e16f6572"
+    "code_sha256": "0ac757a2536c8baca5c69cfc9732acc346ca3d2ad65504371e09773be5e72eef"
    },
    "tool": {
     "name": "exactfig",
@@ -1657,7 +1657,7 @@
    "generator": {
     "name": "anim.epicycles",
     "version": "1",
-    "code_sha256": "2b27074253b2a2dee07ceacd1a040c4ac5b1227007c9ff6e42a79413e16f6572"
+    "code_sha256": "0ac757a2536c8baca5c69cfc9732acc346ca3d2ad65504371e09773be5e72eef"
    },
    "tool": {
     "name": "exactfig",
@@ -1770,7 +1770,7 @@
    "generator": {
     "name": "compose",
     "version": "1+data.scatter@1+draw.annotate@1",
-    "code_sha256": "345d7581b8949409509e7c161f0c2d74951ca4447d2660de464b46ecfa6b7a7c"
+    "code_sha256": "3480a67aadb1dd1b46ca24078fffcac4b1fcd0026dcd7ef133ef65951e0112d4"
    },
    "tool": {
     "name": "exactfig",
@@ -1978,7 +1978,7 @@
    "generator": {
     "name": "compose",
     "version": "1+data.field@1+draw.annotate@1",
-    "code_sha256": "345d7581b8949409509e7c161f0c2d74951ca4447d2660de464b46ecfa6b7a7c"
+    "code_sha256": "3480a67aadb1dd1b46ca24078fffcac4b1fcd0026dcd7ef133ef65951e0112d4"
    },
    "tool": {
     "name": "exactfig",
@@ -3547,7 +3547,7 @@
    "generator": {
     "name": "anim.dependent3d",
     "version": "1",
-    "code_sha256": "2c40203c96114c0e3dc63b720e839a7e405f5eec3c30c03ba8921ceb133dafe2"
+    "code_sha256": "2416f25239da42a63efe20a53c0d30dd728b8a393e3430c0defcb1fc1bb02859"
    },
    "tool": {
     "name": "exactfig",
@@ -3684,7 +3684,7 @@
    "generator": {
     "name": "data.dependent3d",
     "version": "1",
-    "code_sha256": "2c40203c96114c0e3dc63b720e839a7e405f5eec3c30c03ba8921ceb133dafe2"
+    "code_sha256": "2416f25239da42a63efe20a53c0d30dd728b8a393e3430c0defcb1fc1bb02859"
    },
    "tool": {
     "name": "exactfig",
@@ -3815,7 +3815,7 @@
    "generator": {
     "name": "anim.frames",
     "version": "1",
-    "code_sha256": "48038257d40a813714a34d986504db4f70b6183aa68f454333cf8e033b869b29"
+    "code_sha256": "dbbc2dacf512180455f7b261a154a2c984f5a4d3b5e63a40b9b719d47629d9fd"
    },
    "tool": {
     "name": "exactfig",
@@ -3943,7 +3943,7 @@
    "generator": {
     "name": "anim.life",
     "version": "1",
-    "code_sha256": "48038257d40a813714a34d986504db4f70b6183aa68f454333cf8e033b869b29"
+    "code_sha256": "dbbc2dacf512180455f7b261a154a2c984f5a4d3b5e63a40b9b719d47629d9fd"
    },
    "tool": {
     "name": "exactfig",
@@ -4058,7 +4058,7 @@
    "generator": {
     "name": "anim.life",
     "version": "1",
-    "code_sha256": "48038257d40a813714a34d986504db4f70b6183aa68f454333cf8e033b869b29"
+    "code_sha256": "dbbc2dacf512180455f7b261a154a2c984f5a4d3b5e63a40b9b719d47629d9fd"
    },
    "tool": {
     "name": "exactfig",
@@ -4288,7 +4288,7 @@
    "generator": {
     "name": "anim.lorenz",
     "version": "1",
-    "code_sha256": "48038257d40a813714a34d986504db4f70b6183aa68f454333cf8e033b869b29"
+    "code_sha256": "dbbc2dacf512180455f7b261a154a2c984f5a4d3b5e63a40b9b719d47629d9fd"
    },
    "tool": {
     "name": "exactfig",
@@ -6283,7 +6283,7 @@
    "generator": {
     "name": "data.catalog",
     "version": "1",
-    "code_sha256": "b05024445880d3114ed05b41328fbcef92ca02a0422aadac0576f86be8856468"
+    "code_sha256": "dafae5fde58448bdd1359b754a53d91157c43b29a75acf35e03082d2cf463470"
    },
    "tool": {
     "name": "exactfig",
@@ -7398,7 +7398,7 @@
    "generator": {
     "name": "anim.wave",
     "version": "1",
-    "code_sha256": "48038257d40a813714a34d986504db4f70b6183aa68f454333cf8e033b869b29"
+    "code_sha256": "dbbc2dacf512180455f7b261a154a2c984f5a4d3b5e63a40b9b719d47629d9fd"
    },
    "tool": {
     "name": "exactfig",
@@ -7514,7 +7514,7 @@
    "generator": {
     "name": "anim.wave",
     "version": "1",
-    "code_sha256": "48038257d40a813714a34d986504db4f70b6183aa68f454333cf8e033b869b29"
+    "code_sha256": "dbbc2dacf512180455f7b261a154a2c984f5a4d3b5e63a40b9b719d47629d9fd"
    },
    "tool": {
     "name": "exactfig",
@@ -7626,5 +7626,5 @@
    ]
   }
  },
- "manifest_sha256": "4beb2158b5a1ccecdb68db1b8b2036fdf0eaab76abc378a8159e8921aac682da"
+ "manifest_sha256": "f320ff353520646266e0ba725ad4f54f8b9db1e22e31c6c0c489d82a1083ed88"
 }

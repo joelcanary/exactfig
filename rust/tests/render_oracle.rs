@@ -2,7 +2,8 @@
 //! content hash (SHA-256 of the canonical pixels) must equal the one Python recorded in gallery/manifest.json.
 
 use exactfig::json::{self, Json};
-use exactfig::{png, registry, render};
+use exactfig::sha256::{hex, sha256};
+use exactfig::{anim, png, registry, render};
 use std::fs;
 use std::path::Path;
 
@@ -57,15 +58,32 @@ fn ported_gallery_recipes_match_the_manifest() {
             "{}",
             path.display()
         );
-        // the bytes are not Python's (Python compresses with the system zlib, Rust with its own deflate; verify
-        // compares pixels for that reason), but they must decode back to the very same pixels
-        let (w, h, rgba) = png::decode(&got.png, None).unwrap();
-        assert_eq!(
-            png::pixels_sha256(w, h, &rgba),
-            got.content_sha256,
-            "{}",
-            path.display()
-        );
+        if got.kind == "animation" {
+            // a GIF has no zlib in it: the file is Python's byte for byte, and it decodes to its frames
+            assert_eq!(
+                hex(&sha256(&got.data)),
+                want.get("file_sha256").unwrap().as_str().unwrap(),
+                "{}",
+                path.display()
+            );
+            let (w, h, frames) = anim::decode(&got.data, None).unwrap();
+            assert_eq!(
+                anim::frames_sha256(w, h, &frames),
+                got.content_sha256,
+                "{}",
+                path.display()
+            );
+        } else {
+            // the bytes are not Python's (Python compresses with the system zlib, Rust with its own deflate; verify
+            // compares pixels for that reason), but they must decode back to the very same pixels
+            let (w, h, rgba) = png::decode(&got.data, None).unwrap();
+            assert_eq!(
+                png::pixels_sha256(w, h, &rgba),
+                got.content_sha256,
+                "{}",
+                path.display()
+            );
+        }
         seen.insert(gen.clone());
         // the generators of a figure's layers are exercised too (draw.annotate only appears as a layer)
         if let Some(Json::Arr(layers)) = recipe.get("layers") {
@@ -79,7 +97,7 @@ fn ported_gallery_recipes_match_the_manifest() {
     }
     // every ported generator is exercised by the gallery
     assert_eq!(seen.len(), ported.len(), "generators with a gallery recipe: {seen:?}");
-    assert!(checked >= 31, "only {checked} recipes checked");
+    assert!(checked >= 37, "only {checked} recipes checked");
 }
 
 #[test]

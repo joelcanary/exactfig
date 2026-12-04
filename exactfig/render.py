@@ -29,6 +29,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import posixpath
 import re
 from dataclasses import dataclass
 
@@ -270,7 +271,7 @@ def output_name(name, kind: str) -> str:
     if (not name or len(name) > 256 or name.startswith("/") or "\\" in name or ":" in name
             or any(s in ("", ".", "..") for s in parts)):
         raise ValueError(f"output {name!r} must be relative, with '/', and stay inside its folder")
-    ext = os.path.splitext(name)[1].lower()
+    ext = posixpath.splitext(name)[1].lower()
     if ext not in OUTPUT_EXTENSIONS[kind]:
         what = {"image": "an image", "animation": "an animation", "midi": "a MIDI file"}[kind]
         raise ValueError(f"output {name!r}: {what} is written as {' or '.join(OUTPUT_EXTENSIONS[kind])}")
@@ -290,9 +291,17 @@ def _budget(gen, r, w, h):
                          "(it would run for a very long time): use fewer frames, fewer steps per frame or a smaller size")
 
 
+def _output_ext(output) -> str:
+    """The extension of a recipe's `output`, the same on every system (os.path is ntpath on Windows, where a backslash
+    separates folders); a number or a list raised TypeError, 0 or [] passed as no output."""
+    if output is not None and not isinstance(output, str):
+        raise ValueError("output must be a file name")
+    return posixpath.splitext(output or "")[1].lower()
+
+
 def container_of(output: str | None) -> str:
     """Animation container from the output name: .gif (default) or .png / .apng (APNG)."""
-    ext = os.path.splitext(output or "")[1].lower()
+    ext = _output_ext(output)
     if ext in (".png", ".apng"):
         return "apng"
     if ext in ("", ".gif"):
@@ -302,7 +311,7 @@ def container_of(output: str | None) -> str:
 
 def image_container(output: str | None) -> str:
     """Image container from the output name: .png (default) or .svg (the same pixels, with the provenance inside)."""
-    return "svg" if os.path.splitext(output or "")[1].lower() == ".svg" else "png"
+    return "svg" if _output_ext(output) == ".svg" else "png"
 
 
 def render(recipe: dict, base: str = ".", container: str | None = None) -> Rendered:

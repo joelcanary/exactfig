@@ -106,7 +106,7 @@ fn set(cv: &mut Canvas, x: i64, y: i64, c: i64) -> R {
 
 /// Canvas.line: Bresenham's line between the rounded ends, point i off the start by
 /// floor((2·minor·i + major) / (2·major)) along the minor axis; only the steps on the canvas are computed.
-fn line(cv: &mut Canvas, x0: f64, y0: f64, x1: f64, y1: f64, c: i64) -> R {
+pub(crate) fn line(cv: &mut Canvas, x0: f64, y0: f64, x1: f64, y1: f64, c: i64) -> R {
     let (x0, y0, x1, y1) = (py_round(x0), py_round(y0), py_round(x1), py_round(y1));
     let (dx, dy) = ((x1 - x0).abs(), (y1 - y0).abs());
     let sx = if x0 < x1 { 1 } else { -1 };

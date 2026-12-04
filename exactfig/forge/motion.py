@@ -22,6 +22,7 @@ from .. import fmath as fm
 from ..data import field as F
 from ..pixel.canvas import Canvas
 from ..rng import Rng
+from .annotate import _line as clipped_line
 
 PATTERNS = {                            # classic small patterns, cell (x, y) offsets
     "glider": [(1, 0), (2, 1), (0, 2), (1, 2), (2, 2)],
@@ -30,12 +31,14 @@ PATTERNS = {                            # classic small patterns, cell (x, y) of
     "diehard": [(6, 0), (0, 1), (1, 1), (1, 2), (5, 2), (6, 2), (7, 2)],
     "blinker": [(0, 0), (1, 0), (2, 0)],
 }
-_RULE = re.compile(r"^B([0-8]*)/S([0-8]*)$")
+_RULE = re.compile(r"B([0-8]*)/S([0-8]*)")
+MAX_TRAIL_SEGMENTS = 20_000_000     # line segments anim.lorenz may draw in all (a few minutes in pure Python)
+LORENZ_BOUND = 1e6                 # |x|, |y|, |z| of an orbit that has not blown up (the attractor stays within ±500)
 
 
 def parse_rule(rule: str) -> tuple[frozenset, frozenset]:
     """(birth, survive) neighbour counts from a rule written B…/S…; ValueError for anything else."""
-    m = _RULE.match(rule)
+    m = _RULE.fullmatch(rule)          # re.match with $ let a final newline through ("B3/S23\n")
     if not m:
         raise ValueError(f"rule {rule!r} must look like B3/S23 (digits 0-8, each at most once)")
     b, s = m.group(1), m.group(2)
@@ -89,6 +92,8 @@ def life_seed(seed, w, h, p) -> bytearray:
     else:
         pts = PATTERNS[p["pattern"]]
         pw, ph = max(x for x, _ in pts) + 1, max(y for _, y in pts) + 1
+        if pw > w or ph > h:                       # its cells went off the board: IndexError, or the wrong cells
+            raise ValueError(f"pattern {p['pattern']} is {pw}×{ph} cells, larger than the {w}×{h} board")
         x0, y0 = (w - pw) // 2, (h - ph) // 2
         for x, y in pts:
             cells[(y0 + y) * w + x0 + x] = 1
@@ -139,6 +144,11 @@ def _walls(w, h, p):
 def wave(seed, pal, w, h, p) -> list:
     """Generator anim.wave: leapfrog steps of the 2-D wave equation with the chosen source, walls and sponge."""
     _check_delay(p["delay"])
+    if w < 8 or h < 8:                            # walls and sources were written off the board (IndexError)
+        raise ValueError(f"anim.wave needs a board of at least 8×8 cells, not {w}×{h}")
+    if p["scene"] == "two-sources" and h // 2 + int(p["separation"] / 2) >= h:
+        raise ValueError(f"anim.wave: sources {int(p['separation'] / 2)} cells either side of the middle do not fit "
+                         f"in a board {h} cells high")
     c2 = p["speed"] * p["speed"]
     omega = fm.tau / p["period"]
     wall = _walls(w, h, p)
@@ -216,8 +226,20 @@ def lorenz(seed, pal, w, h, p) -> list:
     _check_delay(p["delay"])
     per = p["steps_per_frame"]
     skip = p["warmup"]
+    trail = p["trail"]
+    segments = sum(min(k * per, trail) for k in range(p["frames"]))
+    if segments > MAX_TRAIL_SEGMENTS:             # 10^8 segments ran for hours
+        raise ValueError(f"anim.lorenz: {segments} trail segments in all is more than {MAX_TRAIL_SEGMENTS}: use fewer "
+                         "frames, a shorter trail or fewer steps per frame")
     path = lorenz_path(skip + per * (p["frames"] - 1), p["dt"], p["sigma"], p["rho"], p["beta"],
-                       tuple(p["start"]) + (p["start_z"],))[skip:]
+                       tuple(p["start"]) + (p["start_z"],))
+    for q, pt in enumerate(path):
+        # RK4 blows up when dt is too large for σ (σ·dt beyond about 2.8): a line to 10^300 filled the memory, and NaN
+        # raised "cannot convert float NaN to integer"
+        if not all(abs(v) <= LORENZ_BOUND for v in pt):
+            raise ValueError(f"anim.lorenz: the orbit leaves |x|, |y|, |z| ≤ 10⁶ at step {q}: dt is too large for "
+                             "these sigma, rho and beta")
+    path = path[skip:]
     ax = {"xz": (0, 2), "xy": (0, 1), "yz": (1, 2)}[p["view"]]
     lo = {0: -25.0, 1: -30.0, 2: 0.0}
     hi = {0: 25.0, 1: 30.0, 2: 55.0}
@@ -225,7 +247,6 @@ def lorenz(seed, pal, w, h, p) -> list:
     ramp = pal.ramp(p["ramp"])
     bg = pal.ramp(p["background"])[0] if p["background"] else None
     head = pal.ramp(p["head_ramp"])[0]
-    trail = p["trail"]
     frames = []
     for k in range(p["frames"]):
         cv = Canvas(w, h, pal)
@@ -243,7 +264,7 @@ def lorenz(seed, pal, w, h, p) -> list:
             age = (end - q) / max(1, trail)
             c = ramp[len(ramp) - 1 - min(len(ramp) - 1, int(age * len(ramp)))]
             if prev is not None:
-                cv.line(prev[0], prev[1], px, py, c)
+                clipped_line(cv, prev[0], prev[1], px, py, c)      # Canvas.line's pixels, on the canvas only
             prev = (px, py)
         if prev is not None:
             cv.disc(prev[0], prev[1], 1, head)

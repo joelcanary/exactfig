@@ -6,6 +6,7 @@
 use crate::canvas::Canvas;
 use crate::dataio::Data;
 use crate::forge;
+use crate::forge::motion::Frames;
 use crate::json::{py_str_repr, Json};
 use crate::palette::Palette;
 use std::sync::Arc;
@@ -248,6 +249,10 @@ impl Params {
             .unwrap_or_else(|| panic!("no parameter {k}"))
             .1
     }
+    /// The parameter `k`, if the generator has one.
+    pub fn opt(&self, k: &str) -> Option<&Json> {
+        self.0.iter().find(|(n, _)| n == k).map(|(_, v)| v)
+    }
     pub fn int(&self, k: &str) -> i64 {
         self.get(k).as_i64().expect("int parameter")
     }
@@ -278,13 +283,21 @@ pub type DrawFn = fn(&str, &Arc<Palette>, usize, usize, &Params) -> Result<Canva
 /// A generator that draws from a data file: it also receives the data, read and checked.
 pub type DataDrawFn = fn(&str, &Arc<Palette>, usize, usize, &Params, &Data) -> Result<Canvas, String>;
 
-/// How a generator draws: from its parameters alone, or from a data file of a shape ("grid", "points") as well.
+/// An animation: its frames as (delay in milliseconds, canvas).
+pub type AnimFn = fn(&str, &Arc<Palette>, usize, usize, &Params) -> Result<Frames, String>;
+/// An animation drawn from a data file.
+pub type DataAnimFn = fn(&str, &Arc<Palette>, usize, usize, &Params, &Data) -> Result<Frames, String>;
+
+/// How a generator draws: from its parameters alone, or from a data file of a shape ("grid", "points") as well; an
+/// image or the frames of an animation.
 #[derive(Clone, Copy)]
 pub enum Draw {
     Plain(DrawFn),
     /// `compose`: the layers of the recipe, drawn and stacked by `render`.
     Compose,
     Data(&'static str, DataDrawFn),
+    Anim(AnimFn),
+    AnimData(&'static str, DataAnimFn),
 }
 
 pub struct Generator {
@@ -301,8 +314,8 @@ impl Generator {
     /// The shape of data the generator reads from its input file, if it takes one.
     pub fn data(&self) -> Option<&'static str> {
         match self.draw {
-            Draw::Data(shape, _) => Some(shape),
-            Draw::Plain(_) | Draw::Compose => None,
+            Draw::Data(shape, _) | Draw::AnimData(shape, _) => Some(shape),
+            Draw::Plain(_) | Draw::Compose | Draw::Anim(_) => None,
         }
     }
 
@@ -356,11 +369,7 @@ pub const BG_RAMPS: [&str; 17] = [
 ];
 
 /// The generators of the Python package that the Rust port does not have yet (so the message can say so).
-pub const NOT_PORTED: [&str; 24] = [
-    "anim.life",
-    "anim.wave",
-    "anim.lorenz",
-    "anim.diffuse",
+pub const NOT_PORTED: [&str; 20] = [
     "data.image",
     "data.catalog",
     "data.dependent",
@@ -794,7 +803,107 @@ pub fn all() -> Vec<Generator> {
             max_size: 2048,
             draw: Draw::Data("points", forge::datavis::scatter),
         },
+        Generator {
+            name: "anim.life",
+            version: "1",
+            kind: "animation",
+            params: vec![
+                ("rule", P::text("B3/S23", 24)),
+                (
+                    "pattern",
+                    P::str(
+                        "random",
+                        &["random", "glider", "r-pentomino", "acorn", "diehard", "blinker"],
+                    ),
+                ),
+                ("fill", P::float(0.35, 0.0, 1.0)),
+                ("box", P::float(0.5, 0.0, 1.0)),
+                ("wrap", P::boolean(true)),
+                ("frames", P::int(60, 1, 1000)),
+                ("every", P::int(1, 1, 64)),
+                ("delay", P::int(80, 20, 5000)),
+                ("ramp", P::str("seq", &DATA_RAMPS)),
+                ("age_step", P::int(2, 1, 1000)),
+                ("background", P::str("ink", &nodata_ramps())),
+            ],
+            size: (96, 64),
+            max_size: 1024,
+            draw: Draw::Anim(forge::motion::life),
+        },
+        Generator {
+            name: "anim.wave",
+            version: "1",
+            kind: "animation",
+            params: vec![
+                (
+                    "scene",
+                    P::str("double-slit", &["double-slit", "single-slit", "point", "two-sources"]),
+                ),
+                ("speed", P::float(0.5, 0.05, 0.7)),
+                ("period", P::float(12.0, 3.0, 200.0)),
+                ("separation", P::float(16.0, 1.0, 1000.0)),
+                ("opening", P::float(4.0, 1.0, 1000.0)),
+                ("sponge", P::int(10, 1, 200)),
+                ("contrast", P::float(1.5, 0.1, 100.0)),
+                ("frames", P::int(60, 1, 1000)),
+                ("every", P::int(4, 1, 64)),
+                ("delay", P::int(60, 20, 5000)),
+                ("ramp", P::str("div", &DATA_RAMPS)),
+                ("wall_ramp", P::str("ink", &DATA_RAMPS)),
+            ],
+            size: (128, 80),
+            max_size: 1024,
+            draw: Draw::Anim(forge::motion::wave),
+        },
+        Generator {
+            name: "anim.lorenz",
+            version: "1",
+            kind: "animation",
+            params: vec![
+                ("sigma", P::float(10.0, 0.0, 100.0)),
+                ("rho", P::float(28.0, 0.0, 200.0)),
+                ("beta", P::float(8.0 / 3.0, 0.0, 20.0)),
+                ("start", P::pair(Some((1.0, 1.0)), -100.0, 100.0)),
+                ("start_z", P::float(1.0, -100.0, 200.0)),
+                ("dt", P::float(0.005, 1e-5, 0.05)),
+                ("warmup", P::int(2600, 0, 1000000)),
+                ("steps_per_frame", P::int(20, 1, 1000)),
+                ("trail", P::int(2500, 2, 100000)),
+                ("view", P::str("xz", &["xz", "xy", "yz"])),
+                ("frames", P::int(120, 1, 1000)),
+                ("delay", P::int(40, 20, 5000)),
+                ("ramp", P::str("seq", &DATA_RAMPS)),
+                ("head_ramp", P::str("mark", &DATA_RAMPS)),
+                ("background", P::str("ink", &nodata_ramps())),
+            ],
+            size: (128, 128),
+            max_size: 1024,
+            draw: Draw::Anim(forge::motion::lorenz),
+        },
+        Generator {
+            name: "anim.diffuse",
+            version: "1",
+            kind: "animation",
+            params: vec![
+                ("alpha", P::float(0.2, 0.0, 0.25)),
+                ("frames", P::int(40, 1, 1000)),
+                ("every", P::int(10, 1, 1000)),
+                ("delay", P::int(80, 20, 5000)),
+                ("ramp", P::str("seq", &DATA_RAMPS)),
+                ("range", P::pair(None, -1e12, 1e12)),
+            ],
+            size: (128, 128),
+            max_size: 1024,
+            draw: Draw::AnimData("grid", forge::motion::diffuse),
+        },
     ]
+}
+
+/// `("",) + DATA_RAMPS`: a ramp, or empty for transparent.
+fn nodata_ramps() -> Vec<&'static str> {
+    let mut out = vec![""];
+    out.extend(DATA_RAMPS);
+    out
 }
 
 /// The generator called `name`.

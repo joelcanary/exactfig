@@ -5,6 +5,7 @@ pub mod datavis;
 pub mod flora;
 pub mod icons;
 pub mod mathviz;
+pub mod motion;
 pub mod sandpile;
 pub mod skies;
 pub mod sprites;

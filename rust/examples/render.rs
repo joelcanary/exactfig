@@ -27,7 +27,7 @@ fn main() -> ExitCode {
     match run() {
         Ok(r) => {
             if let Some(out) = args.get(1) {
-                if let Err(e) = std::fs::write(out, &r.png) {
+                if let Err(e) = std::fs::write(out, &r.data) {
                     eprintln!("{out}: {e}");
                     return ExitCode::FAILURE;
                 }

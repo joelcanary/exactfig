@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **Rust port: `anim.life`, `anim.wave`, `anim.lorenz` and `anim.diffuse`.** Life-like automata, the wave equation, the
+  Lorenz attractor and the heat equation on a data grid, with the budgets of animations and simulations and the choice
+  of container from `output`. The six animations of the gallery come out as the very same GIF files, 8 to 28 times
+  faster than Python; 264 random recipes (a third of them over a budget, with a bad rule, pattern, delay, palette or
+  `output`) give the same frames, file or message, and so did 11,100 more on three other seeds.
+- **Fixed: animations that filled the memory, ran for hours or crashed.** Found by the port:
+  - `anim.lorenz`: when `dt` is too large for `sigma` (σ·dt beyond about 2.8) Runge–Kutta blows up, and the trail drew
+    a line towards 10³⁰⁰: 8 GB in ten seconds. An orbit that leaves |x|, |y|, |z| ≤ 10⁶ is now refused, with the step
+    where it does; the trail is drawn with the clipped line of `draw.annotate` (the same pixels, at most the canvas per
+    segment); and 1000 frames of a 100,000-step trail (5·10⁷ segments, hours) are refused before any work, above
+    2·10⁷ segments;
+  - `anim.life`: a pattern larger than the board crashed with IndexError; it is now refused. The rule `B3/S23` followed
+    by a newline was accepted (`re.match` with `$`);
+  - `anim.wave`: a board narrower than 2 cells, or two sources further apart than the board is high, crashed with
+    IndexError; boards smaller than 8×8 and sources off the board are now refused;
+  - `output`: a number or a list raised TypeError (0 or [] passed as no output), and the extension was read with the
+    system's rules (a backslash separates folders on Windows only); it must now be a file name, read the same way
+    everywhere.
+  No picture of the gallery changed.
+
 - **Rust port: GIF and APNG (`anim`).** The writers and readers of animations, LZW included, with the hash of their
   frames. 300 random animations (1 to 256 colours, transparency, frames that fill the LZW table, a sixth with a defect)
   give the GIF bytes of Python and the same frames through APNG, and 1,227 files (written by exactfig or built with what

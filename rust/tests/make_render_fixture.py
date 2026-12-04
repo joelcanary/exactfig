@@ -266,6 +266,123 @@ def write_data():
     print(f"{path}: {len(lines)} recipes, {bad} refused")
 
 
+# ------------------------------------------------------------------------------------------------ animations
+
+ANIMS = ["anim.life", "anim.wave", "anim.lorenz", "anim.diffuse"]
+PER_ANIM = 60
+PER_OUTPUT = 24
+# small so the fixture is written in seconds; the budgets are reached by the defects below, refused before any work
+ANIM_CAP = {"frames": 12, "every": 6, "trail": 400, "steps_per_frame": 30, "warmup": 300, "age_step": 8}
+OUTPUTS = [None, None, "a.gif", "a.png", "b/c.apng", "A.GIF", "x.PnG", "a.webp", ".png", "d/.gif", "x.", "x.tar.gif",
+           "noext", "", 3, [], ["a.gif"], True, "a.gif/b"]
+
+
+def life_rule(r):
+    if r.below(6) == 0:
+        return r.pick(["B3/S23\n", "b3/s23", "B33/S2", "B9/S1", "B3S23", "", "B3/S23 ", "B/S", "B012345678/S012345678",
+                       " B3/S23", "B3/S2/3", "B3//S23"])
+    digits = lambda: "".join(c for c in "012345678" if r.below(3) == 0)
+    return f"B{digits()}/S{digits()}"
+
+
+def anim_params(r, gname):
+    gen = registry.get(gname)
+    params = {}
+    for name, p in gen.params.items():
+        if r.below(10) < 7:
+            if name in ANIM_CAP:
+                params[name] = 1 + r.below(ANIM_CAP[name])
+            elif name == "delay":
+                params[name] = 10 * (2 + r.below(499))
+            else:
+                params[name] = value(r, name, p)
+    for name, p in gen.params.items():               # the ramps of the sci palette, which these pictures use
+        if p.kind == "str" and "seq" in p.choices and name in params and r.below(8):
+            params[name] = r.pick(SCI_RAMPS + ("",) if "" in p.choices else SCI_RAMPS)
+    if gname == "anim.life":
+        params["rule"] = life_rule(r)
+    if gname == "anim.wave" and r.below(2):
+        params["separation"] = r.pick([1.0, 4.0, 9.5, 16.0, 20, 33.3])
+    if gname == "anim.lorenz" and r.below(3) == 0:   # stiff: RK4 blows up when sigma * dt is beyond about 2.8
+        params.update(sigma=r.pick([60.0, 100.0, 100]), dt=r.pick([0.05, 0.04, 0.03]))
+    return params
+
+
+def anim_recipe(r, gname, shas):
+    params = anim_params(r, gname)
+    size = [1 + r.below(40), 1 + r.below(40)] if r.below(4) else [8 + r.below(4), 8 + r.below(4)]
+    seed = r.pick([f"s-{r.below(10 ** 6)}", r.below(10 ** 9) - 5 * 10 ** 8, "", "ñandú-🌲"])
+    out = {"generator": gname, "seed": seed, "size": size, "scale": 1 + r.below(3), "params": params}
+    if r.below(8):
+        out["palette"] = "sci"
+    elif r.below(2):
+        out["palette"] = r.pick(["mf32", "mono4", {"colors": ["#000000", "#ffffff"]}])
+    if gname == "anim.diffuse":
+        path = r.pick(GRID_FILES) if r.below(10) else r.pick(POINT_FILES)
+        out["input"] = {"path": path, "sha256": shas[path]}
+    out["output"] = r.pick(OUTPUTS)
+    if out["output"] is None:
+        del out["output"]
+    k = r.below(14)
+    if k == 0:                                          # over the animation budget: refused before drawing
+        out.update(size=[1024, 1024], scale=r.pick([1, 3]))
+        params["frames"] = r.pick([62, 1000])
+    elif k == 1 and "every" in gen_params(gname):     # over the simulation budget
+        out.update(size=[1024, 700], scale=1)
+        params.update(frames=r.pick([80, 89]), every=r.pick([12, 64]))
+    elif k == 2 and gname == "anim.lorenz":             # too many trail segments
+        params.update(frames=1000, trail=r.pick([100000, 40000]), steps_per_frame=r.pick([100, 1000]))
+    elif k == 3 and gname == "anim.life":
+        params["pattern"] = r.pick(["acorn", "diehard", "glider"])
+        out["size"] = [r.below(9) + 1, r.below(4) + 1]
+    elif k == 4:
+        params["delay"] = r.pick([25, 4995, 15, 5000, 20])
+    elif k == 5:
+        params[r.pick(list(gen_params(gname)))] = r.pick([None, "3", True, [1], -1])
+    return out
+
+
+def gen_params(gname):
+    return registry.get(gname).params
+
+
+def anim_outcome(rec, base):
+    try:
+        got = render.render(rec, base)
+    except ValueError as ex:
+        return "err:" + str(ex)
+    file = "gif:" + hashlib.sha256(got.data).hexdigest() if got.data[:3] == b"GIF" else got.data[1:4].decode()
+    return f"ok:{got.content_sha256}:{got.kind}:{got.width}x{got.height}:{got.frames}:{got.duration_ms}:{file}"
+
+
+def write_anims():
+    r = SplitMix(0x5EED_000B)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        files = data_files(SplitMix(0x5EED_0006))                 # the files of write_data(), already on disk
+        shas = {name: hashlib.sha256(raw).hexdigest() for name, raw in files.items()}
+        lines = []
+        recs = [anim_recipe(r, g, shas) for g in ANIMS for _ in range(PER_ANIM)]
+        for _ in range(PER_OUTPUT):                                # images: what output may be
+            rec = {"generator": "forge.tile.stone", "seed": r.below(100), "size": [8, 8], "output": r.pick(OUTPUTS)}
+            if rec["output"] is None:
+                del rec["output"]
+            recs.append(rec)
+        for rec in recs:
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            res = anim_outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+    finally:
+        os.chdir(here)
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_anim.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    bad = sum(1 for x in lines if "\terr:" in x)
+    print(f"{path}: {len(lines)} recipes, {bad} refused")
+
+
 # ------------------------------------------------------------------------------------------------ layers
 
 SHAPE_TYPES = {"line": (2, 2), "polyline": (2, 64), "polygon": (3, 64), "rect": (2, 2), "circle": (1, 1),
@@ -488,6 +605,7 @@ def main():
     print(f"{path}: {len(lines)} recipes, {bad} refused")
     write_data()
     write_layers()
+    write_anims()
 
 
 if __name__ == "__main__":
