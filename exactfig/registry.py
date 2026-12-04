@@ -52,6 +52,7 @@ class P:
             if not isinstance(v, list) or not 1 <= len(v) <= self.maxlen or any(not isinstance(x, str) for x in v): raise bad
             if self.choices and any(x not in self.choices for x in v): raise bad
         elif self.kind == "pair":
+            if v is None and self.default is not None: raise bad     # None only where it means something (julia's c)
             if v is not None and (not isinstance(v, list) or len(v) != 2
                                   or any(isinstance(x, bool) or not isinstance(x, (int, float)) or not self.lo <= x <= self.hi for x in v)):
                 raise bad

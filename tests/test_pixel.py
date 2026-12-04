@@ -198,6 +198,23 @@ class EdgesOfTheSchema(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "star_gap"):
             render.render({"generator": "forge.sky.gradient", "seed": "a", "params": {"star_gap": 0.5}})
 
+    def test_math_generators_on_their_edges(self):
+        from exactfig import render
+        def ok(gen, size, **params):
+            r = render.render({"generator": gen, "seed": 1, "palette": "sci", "size": size, "params": params})
+            self.assertEqual((r.width, r.height), tuple(size))
+        ok("math.fourier", [1, 10])                                       # divided by w − 1
+        ok("math.domain", [64, 64], function="exp(1/z)", span=0.1)        # |f|² = inf: log2 refused it
+        ok("math.logistic", [20, 10], x=[0.0, 1.0], x0=0.0)
+        ok("math.ulam", [1, 1])
+        for gen, params, words in (("math.logistic", {"x": [0.0, 0.0], "x0": 0.0}, "must go up"),   # 0 / 0
+                                   ("math.logistic", {"r": None}, "not a valid pair"),            # TypeError
+                                   ("math.domain", {"centre": None}, "not a valid pair")):        # TypeError
+            with self.assertRaisesRegex(ValueError, words):
+                render.render({"generator": gen, "seed": 1, "palette": "sci", "size": [20, 10], "params": params})
+        r = render.render({"generator": "forge.fractal.julia", "seed": 1, "params": {"c": None}})  # still allowed here
+        self.assertEqual(r.width, 48)
+
     def test_poisson_disc_edges(self):
         self.assertEqual(M.poisson_disc(10.0, 0.0, 2.0, Rng("p")), [])
         self.assertEqual(M.poisson_disc(-1.0, 5.0, 2.0, Rng("p")), [])

@@ -103,6 +103,16 @@ impl P {
             maxlen: 8,
         }
     }
+    pub fn text(default: &str, maxlen: usize) -> P {
+        P {
+            kind: Kind::Text,
+            default: jstr(default),
+            lo: None,
+            hi: None,
+            choices: vec![],
+            maxlen,
+        }
+    }
     pub fn boolean(default: bool) -> P {
         P {
             kind: Kind::Bool,
@@ -189,7 +199,8 @@ impl P {
                 _ => false,
             },
             Kind::Pair => match v {
-                Json::Null => true,
+                // None only where it means something (julia's c); elsewhere it reached the generator as a crash
+                Json::Null => matches!(self.default, Json::Null),
                 Json::Arr(xs) => xs.len() == 2 && xs.iter().all(|x| self.number_in_range(x)),
                 _ => false,
             },
@@ -294,9 +305,19 @@ impl Generator {
 pub const RAMPS: [&str; 10] = [
     "stone", "moss", "sea", "ember", "sun", "dusk", "ink", "bone", "grey", "all",
 ];
+/// RAMPS and the ramps of the scientific palette, in the order of DATA_RAMPS in registry.py.
+pub const DATA_RAMPS: [&str; 16] = [
+    "stone", "moss", "sea", "ember", "sun", "dusk", "ink", "bone", "grey", "all", "seq", "div", "cyc", "paper", "mark",
+    "cat",
+];
+/// "" (transparent) and DATA_RAMPS: the choices of a `background`.
+pub const BG_RAMPS: [&str; 17] = [
+    "", "stone", "moss", "sea", "ember", "sun", "dusk", "ink", "bone", "grey", "all", "seq", "div", "cyc", "paper",
+    "mark", "cat",
+];
 
 /// The generators of the Python package that the Rust port does not have yet (so the message can say so).
-pub const NOT_PORTED: [&str; 34] = [
+pub const NOT_PORTED: [&str; 29] = [
     "data.field",
     "data.scatter",
     "anim.life",
@@ -305,10 +326,6 @@ pub const NOT_PORTED: [&str; 34] = [
     "anim.diffuse",
     "compose",
     "draw.annotate",
-    "math.domain",
-    "math.logistic",
-    "math.ulam",
-    "math.modmult",
     "data.image",
     "data.catalog",
     "data.dependent",
@@ -327,7 +344,6 @@ pub const NOT_PORTED: [&str; 34] = [
     "data.bounds",
     "data.enclosures",
     "math.sandpile",
-    "math.fourier",
     "anim.epicycles",
     "anim.frames",
     "music.piece",
@@ -335,7 +351,7 @@ pub const NOT_PORTED: [&str; 34] = [
 
 /// Every generator ported so far.
 pub fn all() -> Vec<Generator> {
-    let r = &RAMPS;
+    let (r, d, bg) = (&RAMPS, &DATA_RAMPS, &BG_RAMPS);
     vec![
         Generator {
             name: "forge.tile.stone",
@@ -463,6 +479,86 @@ pub fn all() -> Vec<Generator> {
             size: (48, 48),
             max_size: 512,
             draw: forge::skies::julia,
+        },
+        Generator {
+            name: "math.domain",
+            version: "1",
+            kind: "image",
+            params: vec![
+                (
+                    "function",
+                    P::str("(z^2-1)(z-2-i)^2/(z^2+2+2i)", &forge::mathviz::FUNCTIONS),
+                ),
+                ("centre", P::pair(Some((0.0, 0.0)), -1e6, 1e6)),
+                ("span", P::float(6.0, 1e-9, 1e6)),
+                ("modulus_lines", P::boolean(true)),
+                ("ramp", P::str("cyc", d)),
+                ("line_ramp", P::str("ink", d)),
+            ],
+            size: (256, 256),
+            max_size: 2048,
+            draw: forge::mathviz::domain,
+        },
+        Generator {
+            name: "math.logistic",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("r", P::pair(Some((2.8, 4.0)), 0.0, 4.0)),
+                ("x", P::pair(Some((0.0, 1.0)), 0.0, 1.0)),
+                ("x0", P::float(0.5, 0.0, 1.0)),
+                ("warmup", P::int(600, 0, 100000)),
+                ("samples", P::int(400, 1, 100000)),
+                ("ramp", P::str("seq", d)),
+                ("background", P::str("ink", bg)),
+            ],
+            size: (320, 200),
+            max_size: 2048,
+            draw: forge::mathviz::logistic,
+        },
+        Generator {
+            name: "math.ulam",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("mode", P::str("primes", &["primes", "residue"])),
+                ("modulus", P::int(6, 2, 64)),
+                ("ramp", P::str("seq", d)),
+                ("background", P::str("ink", bg)),
+            ],
+            size: (201, 201),
+            max_size: 2048,
+            draw: forge::mathviz::ulam,
+        },
+        Generator {
+            name: "math.modmult",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("n", P::int(200, 2, 5000)),
+                ("k", P::float(2.0, 0.0, 1000.0)),
+                ("ramp", P::str("seq", d)),
+                ("background", P::str("ink", bg)),
+                ("circle_ramp", P::str("", bg)),
+            ],
+            size: (256, 256),
+            max_size: 2048,
+            draw: forge::mathviz::modmult,
+        },
+        Generator {
+            name: "math.fourier",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("wave", P::str("square", &["square", "sawtooth", "triangle"])),
+                ("orders", P::text("1,3,9,27", 64)),
+                ("ramp", P::str("seq", d)),
+                ("axis_ramp", P::str("grey", d)),
+                ("background", P::str("ink", bg)),
+            ],
+            size: (320, 200),
+            max_size: 2048,
+            draw: forge::mathviz::fourier,
         },
     ]
 }

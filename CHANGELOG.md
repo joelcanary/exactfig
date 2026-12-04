@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **Fixed: a `pair` parameter accepted `null` everywhere, and five generators crashed on it.** `math.logistic` (`r`,
+  `x`), `math.domain` (`centre`) and `anim.lorenz` (`start`) unpacked it and raised TypeError. `null` is now accepted
+  only where it is the default and means something (the `c` of `forge.fractal.julia`, the `range` of the data
+  generators); elsewhere it is refused with the usual message.
+- **Fixed: `math.logistic` with an empty or inverted `x` range.** `[a, a]` divided 0 by 0 as soon as the orbit hit `a`
+  (with `x0` = 0 it always does); `[b, a]` with b > a drew an empty picture without a word. The range must now go up.
+- **Fixed: `math.fourier` on a canvas 1 px wide** divided by `w − 1`; it now draws x = −π there.
+- **Fixed: `math.domain` refused natural views of `exp(1/z)`.** Near the essential singularity |f|² overflows to
+  infinity while f itself is finite, and `log2` refused it ("log of inf"): zooming on 0 with a span of 0.1 failed. The
+  phase is drawn as before and the iso-lines of the modulus skip those pixels. No gallery picture changed.
+- **Rust port: the pictures of classical mathematics.** `math.domain`, `math.logistic`, `math.ulam`, `math.modmult` and
+  `math.fourier`, with the marching-squares contours of `data.field` and Python's `int()` for the `orders` text (spaces,
+  a sign, underscores between digits; `\x1c` is not a space there, though `str.strip()` would remove it). Their 8
+  gallery assets give the pixels of the manifest; the random recipes are now 620 (300 of them for these generators,
+  refused ones included) and all give the same pixels or message as Python. `cargo run --release --example render --
+  recipe.json out.png` renders one recipe. On the gallery Rust is 3 to 50 times faster than Python, process start
+  included; a 1024×1024 `exp(1/z)` takes 0.25 s against 24.6 s, and a 2048×600 Fourier figure 0.18 s against 5.6 s.
+
 - **Fixed: sums of floats no longer depend on the Python version.** From Python 3.12 the built-in `sum()` of floats is
   compensated (Neumaier), so `sum([0.1] * 10)` is 1.0 there and 0.9999999999999999 on 3.10 and 3.11, both of which
   exactfig supports. The sums that reach an output now go through the new `fmath.total`, the 3.12 algorithm written

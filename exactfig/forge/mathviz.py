@@ -90,7 +90,8 @@ def domain(seed, pal, w, h, p) -> Canvas:
                 continue
             t = fm.atan2(fz[1], fz[0]) / fm.tau % 1.0          # phase in turns, [0, 1)
             cv.px[j][i] = ramp[min(n - 1, int(fm.floor(t * n)))]
-            logmod[j * w + i] = 0.5 * fm.log2(mod2)
+            if math.isfinite(mod2):                          # |f|² can overflow where f is finite (exp(1/z) near 0)
+                logmod[j * w + i] = 0.5 * fm.log2(mod2)
     if p["modulus_lines"]:
         ink = pal.ramp(p["line_ramp"])[0]
         fin = [v for v in logmod if v == v]
@@ -120,6 +121,8 @@ def logistic(seed, pal, w, h, p) -> Canvas:
     """Generator math.logistic: per column r, visit counts of the orbit per pixel, coloured by log count."""
     r0, r1 = p["r"]
     x0, x1 = p["x"]
+    if not x0 < x1:
+        raise ValueError(f"param 'x': the range must go up, from a lower to a higher value, not {p['x']!r}")
     counts = [0] * (w * h)
     for i in range(w):
         r = r0 + (i + 0.5) / w * (r1 - r0)
@@ -278,7 +281,7 @@ def fourier(seed, pal, w, h, p) -> Canvas:
     for yy in (-1.0, 1.0):
         for i in range(0, w, 4):
             cv.set(i, Y(yy), axis)
-    xs = [-fm.pi + 2 * fm.pi * i / (w - 1) for i in range(w)]
+    xs = [-fm.pi + 2 * fm.pi * i / max(1, w - 1) for i in range(w)]       # a canvas 1 px wide: x = −π only
     prev = None
     for x in xs:
         pt = (X(x), Y(fourier_target(p["wave"], x)))

@@ -727,10 +727,12 @@ deflate and inflate; every gallery PNG decodes to the pixels the manifest record
 the same pixels or the same error as in Python), `palette` (OKLab both ways, the three built-in palettes rebuilt to the
 hex, the nearest colour: 2,320 cases), and `pxmath` and `canvas` (noise, Worley, automata, fractals, curves, dithering,
 Poisson disc, every drawing primitive, shading and outline: 4,203 cases, among them 120 random drawings compared pixel for
-pixel). The first generators run from recipe to PNG: `render` with the closed schemas of `registry` and eight
-generators (`forge.tile.stone`, `.terrain`, `.cave`, `forge.sprite.critters`, `forge.icon.gem`, `forge.flora.tree`,
-`forge.sky.gradient`, `forge.fractal.julia`): their 15 gallery assets give the pixels of the manifest, and 320 random
-recipes, 80 of them invalid on purpose, give the same pixels or the same error message as Python. The PNG bytes differ
+pixel). Thirteen generators run from recipe to PNG: `render` with the closed schemas of `registry`, the eight of
+`forge.*` (stone, terrain and cave tiles, critters, gems, trees, skies, Julia) and five of `math.*` (`domain`,
+`logistic`, `ulam`, `modmult`, `fourier`): their 23 gallery assets give the pixels of the manifest, and 620 random
+recipes, a third of them invalid on purpose, give the same pixels or the same error message as Python. Rust is 3 to 50
+times faster on the gallery and about 100 times on a large domain colouring
+(`cargo run --release --example render -- recipe.json out.png`). The PNG bytes differ
 from Python's (its zlib against our deflate), which is why `verify` compares pixels. Porting and the random recipes also found
 several bugs in the Python package, fixed in both (see the CHANGELOG). The Python package stays the reference until the Rust one
 reproduces the whole gallery.

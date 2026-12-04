@@ -17,10 +17,17 @@ sys.path.insert(0, ROOT)
 from exactfig import registry, render  # noqa: E402
 
 PORTED = ["forge.tile.stone", "forge.tile.terrain", "forge.tile.cave", "forge.sprite.critters", "forge.icon.gem",
-          "forge.flora.tree", "forge.sky.gradient", "forge.fractal.julia"]
+          "forge.flora.tree", "forge.sky.gradient", "forge.fractal.julia",
+          "math.domain", "math.logistic", "math.ulam", "math.modmult", "math.fourier"]
 PER_GENERATOR = 40
+PER_MATH = 60
+SCI_RAMPS = ("seq", "div", "grey", "ink", "paper", "mark", "cyc", "all", "cat")
 # upper bounds kept small so the fixture is written in seconds; the full ranges are the schema's, checked on the edges
-CAP = {"iterations": 6, "max_iter": 160, "count": 6, "cell": 24, "cols": 3, "steps": 8, "cells": 12}
+CAP = {"iterations": 6, "max_iter": 160, "count": 6, "cell": 24, "cols": 3, "steps": 8, "cells": 12,
+       "warmup": 300, "samples": 300, "n": 600}
+# strings for int(): what Python accepts (spaces, a sign, underscores between digits, leading zeros) and what it refuses
+ODD_INTS = ["", " 7 ", "+3", "0_1_2", "007", "1__0", "_1", "1_", "-3", "0", "2001", "a", "\x1c3", "\t5\n", "\x0b4\x0c",
+            "\r6", "3.0", "1e2", "99999999999999999999"]
 
 
 class SplitMix:
@@ -61,9 +68,15 @@ def value(r, name, p):
     if p.kind == "strlist":
         return [r.pick(list(p.choices)) for _ in range(1 + r.below(min(3, p.maxlen)))]
     if p.kind == "pair":
-        if r.below(2) == 0:
+        if p.default is None and r.below(2) == 0:
             return None
-        return [round(p.lo + (p.hi - p.lo) * r.unit(), 4) for _ in range(2)]
+        v = [round(p.lo + (p.hi - p.lo) * r.unit(), 4) for _ in range(2)]
+        return sorted(v) if r.below(4) else v
+    if p.kind == "text":
+        parts = [str(1 + r.below(60)) for _ in range(1 + r.below(4))]
+        if r.below(4) == 0:
+            parts[r.below(len(parts))] = r.pick(ODD_INTS)
+        return ",".join(parts)
     raise AssertionError(p.kind)
 
 
@@ -78,7 +91,9 @@ def invalid(r, name, p):
     if p.kind == "strlist":
         return r.pick([[], "moss", ["nope"], [1], ["moss"] * (p.maxlen + 1)])
     if p.kind == "pair":
-        return r.pick([[0.0], [0.0, 9.0], 0.5, [True, 0.0]])
+        return r.pick([[0.0], [0.0, 9.0e6], 0.5, [True, 0.0], None])
+    if p.kind == "text":
+        return r.pick([3, None, "é", "1" * 70])
     raise AssertionError(p.kind)
 
 
@@ -88,6 +103,10 @@ def recipe(r, gname):
     for name, p in gen.params.items():
         if r.below(10) < 7:
             params[name] = value(r, name, p)
+    if gname.startswith("math."):                     # mostly the ramps of the sci palette, which these pictures use
+        for name, p in gen.params.items():
+            if p.kind == "str" and "seq" in p.choices and name in params and r.below(8):
+                params[name] = r.pick(SCI_RAMPS + ("",) if "" in p.choices else SCI_RAMPS)
     if gname == "forge.sprite.critters":
         cell, cols, count = (params.get(k, gen.params[k].default) for k in ("cell", "cols", "count"))
         size = [cell * cols, cell * (-(-count // cols))]
@@ -95,12 +114,10 @@ def recipe(r, gname):
         size = [1 + r.below(40), 1 + r.below(40)]
     seed = r.pick([f"s-{r.below(10 ** 6)}", r.below(10 ** 9) - 5 * 10 ** 8, "", "ñandú-🌲"])
     out = {"generator": gname, "seed": seed, "size": size, "scale": 1 + r.below(3), "params": params}
-    if r.below(3) == 0:
+    if gname.startswith("math.") and r.below(6) != 0:
+        out["palette"] = "sci"
+    elif r.below(3) == 0:
         out["palette"] = "mf32"
-    elif r.below(8) == 0:                             # a palette of the recipe, every ramp one or two tones long
-        out["palette"] = {"name": "short", "colors": ["#101820", "#f0e8d8", "#4a7a3a"],
-                          "ramps": {k: [r.below(3) for _ in range(1 + r.below(2))] for k in registry.get(gname).params
-                                    .get("ramp", registry.get("forge.tile.stone").params["ramp"]).choices}}
     if r.below(6) == 0:                               # one defect, of one kind
         kind = r.below(7)
         names = list(gen.params)
@@ -134,7 +151,7 @@ def main():
     r = SplitMix(0x5EED_0005)
     lines = []
     for gname in PORTED:
-        for _ in range(PER_GENERATOR):
+        for _ in range(PER_MATH if gname.startswith("math.") else PER_GENERATOR):
             rec = recipe(r, gname)
             text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
             res = outcome(rec)
