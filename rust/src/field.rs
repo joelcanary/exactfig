@@ -71,3 +71,166 @@ pub fn contours(z: &[f64], w: usize, h: usize, level: f64) -> Vec<(f64, f64, f64
     }
     segs
 }
+
+use crate::dataio::Grid;
+use crate::fmath as fm;
+use crate::pxmath::{py_max, py_min};
+use std::cmp::Ordering;
+
+/// Row-major w×h values; pixel (i, j) samples the grid at its centre, the grid's cells being centred on integers:
+/// nearest, or bilinear over the finite neighbours only (a missing cell never leaks into its neighbours as a number).
+pub fn sample(g: &Grid, w: usize, h: usize, nearest: bool) -> Vec<f64> {
+    let mut out = vec![f64::NAN; w * h];
+    let (sx, sy) = (g.width as f64 / w as f64, g.height as f64 / h as f64);
+    let (gw, gh) = (g.width as i64, g.height as i64);
+    let clamp = |v: i64, n: i64| (n - 1).min(0.max(v)) as usize;
+    for j in 0..h {
+        let gy = (j as f64 + 0.5) * sy - 0.5;
+        for i in 0..w {
+            let gx = (i as f64 + 0.5) * sx - 0.5;
+            if nearest {
+                let x = clamp(fm::floor(gx + 0.5) as i64, gw);
+                let y = clamp(fm::floor(gy + 0.5) as i64, gh);
+                out[j * w + i] = g.at(x, y);
+                continue;
+            }
+            let (x0, y0) = (fm::floor(gx) as i64, fm::floor(gy) as i64);
+            let (fx, fy) = (gx - x0 as f64, gy - y0 as f64);
+            let (mut acc, mut wsum) = (0.0, 0.0);
+            for (dy, wy) in [(0, 1.0 - fy), (1, fy)] {
+                let yy = clamp(y0 + dy, gh);
+                for (dx, wx) in [(0, 1.0 - fx), (1, fx)] {
+                    let xx = clamp(x0 + dx, gw);
+                    let v = g.at(xx, yy);
+                    let wt = wx * wy;
+                    if !v.is_nan() && wt > 0.0 {
+                        acc += v * wt;
+                        wsum += wt;
+                    }
+                }
+            }
+            if wsum > 0.0 {
+                out[j * w + i] = acc / wsum;
+            }
+        }
+    }
+    out
+}
+
+/// The colour range: `given` as [low, high], or the finite minimum and maximum; a constant field gets a range of 1.
+pub fn extent(values: &[f64], given: Option<(f64, f64)>) -> Result<(f64, f64), String> {
+    let (lo, mut hi) = match given {
+        Some(p) => p,
+        None => {
+            let mut fin = values.iter().copied().filter(|v| !v.is_nan());
+            let Some(first) = fin.next() else {
+                return Err("no finite values to colour".into());
+            };
+            fin.fold((first, first), |(lo, hi), v| (py_min(lo, v), py_max(hi, v)))
+        }
+    };
+    if hi.partial_cmp(&lo) != Some(Ordering::Greater) {
+        hi = lo + 1.0;
+    }
+    Ok((lo, hi))
+}
+
+/// Values mapped to [0, 1] over [lo, hi], clamped at both ends; NaN (no data) stays NaN.
+pub fn unit(values: &[f64], lo: f64, hi: f64) -> Vec<f64> {
+    let span = hi - lo;
+    values
+        .iter()
+        .map(|&v| {
+            if v.is_nan() {
+                f64::NAN
+            } else {
+                py_min(1.0, py_max(0.0, (v - lo) / span))
+            }
+        })
+        .collect()
+}
+
+/// Shade in [0, 1] of the surface z (Horn's 3×3 gradient): azimuth clockwise from up, altitude above the horizon,
+/// `cell` the ground size of one pixel in the units of z. Edges reuse the nearest pixel; missing pixels stay NaN.
+pub fn hillshade(
+    z: &[f64],
+    w: usize,
+    h: usize,
+    cell: f64,
+    azimuth: f64,
+    altitude: f64,
+    zfactor: f64,
+) -> Result<Vec<f64>, String> {
+    if cell.partial_cmp(&0.0) != Some(Ordering::Greater) {
+        // the cell of a scatter, its span ÷ the width, can round to 0
+        return Err(format!(
+            "the pixel size {} is too small to shade (the slopes are divided by it)",
+            crate::fmath::py_repr(cell)
+        ));
+    }
+    let az = fm::radians(360.0 - azimuth + 90.0);
+    let zen = fm::radians(90.0 - altitude);
+    let (cz, sz) = (fm::cos(zen).unwrap(), fm::sin(zen).unwrap());
+    let mut out = vec![f64::NAN; w * h];
+    let at = |x: i64, y: i64, centre: f64| {
+        let x = (w as i64 - 1).min(0.max(x)) as usize;
+        let y = (h as i64 - 1).min(0.max(y)) as usize;
+        let v = z[y * w + x];
+        if v.is_nan() {
+            centre
+        } else {
+            v
+        }
+    };
+    for y in 0..h as i64 {
+        for x in 0..w as i64 {
+            let c = z[y as usize * w + x as usize];
+            if c.is_nan() {
+                continue;
+            }
+            let (a, b, cc) = (at(x - 1, y - 1, c), at(x, y - 1, c), at(x + 1, y - 1, c));
+            let (d, f) = (at(x - 1, y, c), at(x + 1, y, c));
+            let (g, hh, i) = (at(x - 1, y + 1, c), at(x, y + 1, c), at(x + 1, y + 1, c));
+            let dzdx = ((cc + 2.0 * f + i) - (a + 2.0 * d + g)) / (8.0 * cell) * zfactor;
+            let dzdy = ((g + 2.0 * hh + i) - (a + 2.0 * b + cc)) / (8.0 * cell) * zfactor;
+            let slope = fm::atan(fm::sqrt(dzdx * dzdx + dzdy * dzdy));
+            if slope.is_nan() {
+                continue; // the gradient is undefined (inf − inf, inf × 0): no shading here
+            }
+            // Python: `if (dzdx or dzdy)`; both are numbers here, and every angle below is finite
+            let aspect = if dzdx != 0.0 || dzdy != 0.0 {
+                fm::atan2(dzdy, -dzdx)
+            } else {
+                0.0
+            };
+            let s = cz * fm::cos(slope).unwrap() + sz * fm::sin(slope).unwrap() * fm::cos(az - aspect).unwrap();
+            out[y as usize * w + x as usize] = py_min(1.0, py_max(0.0, s));
+        }
+    }
+    Ok(out)
+}
+
+/// Contour levels strictly inside (lo, hi): every `interval` from a multiple of it, or `n` evenly spaced.
+pub fn levels(lo: f64, hi: f64, n: i64, interval: f64) -> Result<Vec<f64>, String> {
+    if interval > 0.0 {
+        let q = lo / interval;
+        if q.abs().partial_cmp(&9007199254740992.0) != Some(Ordering::Less) {
+            return Err(format!(
+                "interval {} is too small for the colour range {}..{}",
+                fm::py_repr(interval),
+                fm::py_repr(lo),
+                fm::py_repr(hi)
+            ));
+        }
+        let mut k = fm::floor(q) as i64 + 1;
+        let mut out = Vec::new();
+        while (k as f64) * interval < hi && out.len() < 1000 {
+            out.push(k as f64 * interval);
+            k += 1;
+        }
+        return Ok(out);
+    }
+    Ok((0..n)
+        .map(|i| lo + (hi - lo) * (i + 1) as f64 / (n + 1) as f64)
+        .collect())
+}

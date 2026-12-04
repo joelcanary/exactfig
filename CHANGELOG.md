@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+- **Rust port: `data.field` and `data.scatter`, with the data readers.** `dataio` reads grids and point sets from CSV,
+  PGM (P2 and P5), NPY (formats 1 to 3) and JSON to the same doubles as Python and refuses what Python refuses, with the
+  same message; `scatter` triangulates with exact predicates (a floating-point filter first, big integers when it cannot
+  decide, as Python's exact arithmetic does) and reconstructs linearly or by the nearest sample. Recipes pin their input
+  file by SHA-256 and render from a base folder (`--base DIR` in the example). 720 random or damaged data files (UTF-8
+  with and without a BOM, UTF-16, odd spaces and line ends, bytes changed, inserted or cut) and 140 data recipes give
+  the same values, pixels or message as Python, and so did 64,800 more files and 8,400 more recipes on three other
+  seeds. The five data assets of the gallery give the pixels of the manifest; Rust renders them 10 to 40 times faster,
+  process start included.
+- **Fixed: damaged data files crashed the readers, or were read differently by different Pythons.** Found by the port;
+  each case is now refused with a message, the same on every Python:
+  - numbers in other scripts: `float()` reads the decimal digits of every script, and which characters are digits
+    depends on the Unicode version (U+16D71 is refused by 3.12 and read as 1 by 3.14). Numbers are now ASCII;
+  - JSON nested more than 64 deep (RecursionError on 3.12, accepted on 3.14), an integer of more than 4,000 digits
+    (ValueError from `int()` on 3.11 and later), an integer beyond the largest double (OverflowError), and `x`, `y` or
+    `value` columns that are not lists (TypeError). Recipes and manifests now go through the same `parse_json`, with
+    the same limits;
+  - a trailing comma in JSON was "Expecting value" at the bracket on 3.12 and "Illegal trailing comma before end of
+    array" at the comma from 3.13: the newer message everywhere;
+  - the byte named in a UTF-8 error was counted from the end of the BOM, not from the start of the file;
+  - a PGM sample that is not digits (ValueError; a sign was taken, so `-1` became a negative sample);
+  - NPY: a file shorter than its header (IndexError, struct.error), a header that is not text (UnicodeDecodeError),
+    headers that `ast.literal_eval` refused with TypeError or RecursionError, a dtype size such as `'<f²'` (`isdigit()`
+    accepts it, `int()` does not) and a `fortran_order` that is not a bool (any true value was taken). The header is
+    now read by a small grammar instead of `ast.literal_eval`;
+  - contour levels with an interval so small that the first one overflowed (`int(inf)`, OverflowError);
+  - scattered samples whose span cannot be divided into the pixels (ZeroDivisionError, or a NaN that `fmath` then
+    refused), and shading where the pixel size rounds to 0 (ZeroDivisionError). Where the slope is not a number (an
+    overflowing gradient), the pixel is now left unshaded instead of raising from `cos(nan)`;
+  - a recipe whose input file is missing and whose hash had to be computed (FileNotFoundError); and an input `sha256`
+    followed by a newline was accepted.
+  No picture of the gallery changed.
+
 - **Rust port: `math.sandpile`, with exact big integers.** `bigint` gives what Python's `int` gives for +, −, ×,
   floor division and `str()` (Knuth's long division, no dependencies), checked on 2,000 random operations up to 300
   digits, among them the edges of long division, and on the order of the sandpile group for n = 1..14 (a number of

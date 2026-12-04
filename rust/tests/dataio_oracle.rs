@@ -1,0 +1,75 @@
+//! The data readers against Python's: every file in fixtures/dataio.txt (written by make_dataio_fixture.py from
+//! exactfig.data.io.load) must read to the same values, or be refused with the same message.
+
+use exactfig::dataio::{self, Data};
+use exactfig::sha256::{hex, sha256};
+
+fn unhex(s: &str) -> Vec<u8> {
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+        .collect()
+}
+
+/// The text make_dataio_fixture.canonical hashes.
+fn canonical(d: &Data) -> String {
+    let bits = |v: &f64| {
+        if v.is_nan() {
+            "nan".to_string()
+        } else {
+            format!("{:016x}", v.to_bits())
+        }
+    };
+    let mut parts: Vec<String>;
+    match d {
+        Data::Grid(g) => {
+            parts = vec!["grid".into(), g.width.to_string(), g.height.to_string()];
+            parts.extend(g.values.iter().map(bits));
+        }
+        Data::Points(p) => {
+            parts = vec!["points".into(), p.xs.len().to_string()];
+            parts.extend(p.xs.iter().chain(&p.ys).chain(&p.vs).map(bits));
+        }
+    }
+    hex(&sha256(parts.join(" ").as_bytes()))
+}
+
+fn outcome(shape: &str, fmt: &str, name: &str, raw: &[u8]) -> String {
+    let fmt = if fmt.is_empty() {
+        match dataio::format_of(name) {
+            Ok(f) => f,
+            Err(e) => return format!("err:{e}"),
+        }
+    } else {
+        fmt
+    };
+    match dataio::load_bytes(name, raw, shape, fmt) {
+        Ok(d) => format!("ok:{}", canonical(&d)),
+        Err(e) => format!("err:{e}"),
+    }
+}
+
+#[test]
+fn data_files_read_as_python_reads_them() {
+    let text = include_str!("fixtures/dataio.txt");
+    let (mut n, mut bad) = (0, Vec::new());
+    for line in text.lines() {
+        let f: Vec<&str> = line.split('\t').collect();
+        assert_eq!(f.len(), 5, "{line}");
+        let got = outcome(f[0], f[1], f[2], &unhex(f[3]));
+        if got != f[4] {
+            bad.push(format!(
+                "{} {} {}\n  python: {}\n  rust:   {got}",
+                f[0], f[1], f[2], f[4]
+            ));
+        }
+        n += 1;
+    }
+    assert!(n >= 700, "only {n} files");
+    assert!(
+        bad.is_empty(),
+        "{} of {n} differ:\n{}",
+        bad.len(),
+        bad[..bad.len().min(12)].join("\n")
+    );
+}

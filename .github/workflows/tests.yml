@@ -62,6 +62,7 @@ jobs:
           python rust/tests/make_png_fixture.py
           python rust/tests/make_canvas_fixture.py
           python rust/tests/make_render_fixture.py
+          python rust/tests/make_dataio_fixture.py
           python rust/tests/make_bigint_fixture.py
           git diff --exit-code -- rust/tests/fixtures
       - name: Formatting and lints

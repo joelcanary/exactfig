@@ -37,7 +37,8 @@ fn ported_gallery_recipes_match_the_manifest() {
         let out = recipe.get("output").and_then(Json::as_str).expect("output");
         let rec = assets.get(out).unwrap_or_else(|| panic!("{out} not in the manifest"));
         let want = rec.get("output").unwrap();
-        let got = render::render(&recipe).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let base = root.join("gallery");
+        let got = render::render(&recipe, base.to_str().unwrap()).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         assert_eq!(
             got.content_sha256,
             want.get("content_sha256").unwrap().as_str().unwrap(),
@@ -75,7 +76,7 @@ fn ported_gallery_recipes_match_the_manifest() {
 
 #[test]
 fn errors_say_what_python_says() {
-    let bad = |text: &str| render::normalize(&json::parse(text).unwrap()).unwrap_err();
+    let bad = |text: &str| render::normalize(&json::parse(text).unwrap(), None).unwrap_err();
     assert_eq!(
         bad(r#"{"generator": "forge.tile.stone", "seed": 1, "colour": 2}"#),
         "unknown recipe keys ['colour']"
@@ -101,11 +102,36 @@ fn errors_say_what_python_says() {
         "scale must be an integer 1..16 (nearest neighbour)"
     );
     assert_eq!(
+        bad(r#"{"generator": "data.image", "seed": 1}"#),
+        "generator 'data.image' is not ported to Rust yet"
+    );
+    assert_eq!(
         bad(r#"{"generator": "data.field", "seed": 1}"#),
-        "generator 'data.field' is not ported to Rust yet"
+        "data.field needs \"input\": {\"path\": …, \"format\": …, \"sha256\": …}"
+    );
+    assert_eq!(
+        bad(r#"{"generator": "data.field", "seed": 1, "input": {"path": "a/../b.csv"}}"#),
+        "input path 'a/../b.csv' must be relative, with '/', and stay inside its folder"
+    );
+    assert_eq!(
+        bad(r#"{"generator": "data.field", "seed": 1, "input": {"path": "b.png"}}"#),
+        "data.field: format 'png' cannot hold grid data (use one of csv, pgm, npy, json)"
+    );
+    assert_eq!(
+        bad(r#"{"generator": "data.scatter", "seed": 1, "input": {"path": "b.csv"}}"#),
+        "input 'b.csv': give its sha256, or render it from the folder that holds it"
+    );
+    assert_eq!(
+        bad(r#"{"generator": "data.scatter", "seed": 1, "input": {"path": "b.csv", "sha256": "ab"}}"#),
+        "input sha256 must be 64 lowercase hex digits"
+    );
+    assert_eq!(
+        bad(r#"{"generator": "forge.tile.stone", "seed": 1, "input": {"path": "b.csv"}}"#),
+        "forge.tile.stone does not take an input file"
     );
     let star = render::render(
         &json::parse(r#"{"generator": "forge.sky.gradient", "seed": 1, "params": {"star_gap": 0.5}}"#).unwrap(),
+        ".",
     );
     assert_eq!(
         star.unwrap_err(),
@@ -126,7 +152,7 @@ fn schema_edges_render() {
         r##"{"generator": "forge.sky.gradient", "seed": 1, "palette": {"colors": ["#102030", "#ffffff"],
             "ramps": {"dusk": [0], "ember": [0], "bone": [1]}}, "params": {"dither": "atkinson"}}"##,
     ] {
-        render::render(&json::parse(text).unwrap()).unwrap_or_else(|e| panic!("{text}: {e}"));
+        render::render(&json::parse(text).unwrap(), ".").unwrap_or_else(|e| panic!("{text}: {e}"));
     }
 }
 
@@ -138,7 +164,7 @@ fn random_recipes_match_python() {
     for line in text.lines() {
         let (rec, want) = line.split_once('\t').expect("recipe TAB outcome");
         let recipe = json::parse(rec).unwrap();
-        let got = match render::render(&recipe) {
+        let got = match render::render(&recipe, ".") {
             Ok(r) => format!("ok:{}", r.content_sha256),
             Err(e) => format!("err:{e}"),
         };

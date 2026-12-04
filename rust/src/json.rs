@@ -60,6 +60,22 @@ impl Json {
         }
     }
 
+    /// Python's `ascii()` of the value json.loads would give: its repr with non-ASCII characters escaped.
+    pub fn py_ascii(&self) -> String {
+        match self {
+            Json::Str(s) => crate::pystr::py_ascii(s),
+            Json::Arr(v) => format!("[{}]", v.iter().map(|x| x.py_ascii()).collect::<Vec<_>>().join(", ")),
+            Json::Obj(kv) => format!(
+                "{{{}}}",
+                kv.iter()
+                    .map(|(k, v)| format!("{}: {}", crate::pystr::py_ascii(k), v.py_ascii()))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            other => other.py_repr(),
+        }
+    }
+
     /// Python's `repr()` of the value json.loads would give (for error messages).
     pub fn py_repr(&self) -> String {
         match self {
@@ -108,11 +124,36 @@ pub fn py_str_repr(s: &str) -> String {
     out
 }
 
+/// Why a text is not JSON, in the parts of Python's JSONDecodeError (msg, lineno, colno, pos in characters), or an
+/// integer longer than the limit given to `parse_limited` (its digit count).
+#[derive(Debug, Clone, PartialEq)]
+pub enum ParseError {
+    Syntax {
+        msg: String,
+        line: usize,
+        col: usize,
+        pos: usize,
+    },
+    LongInt(usize),
+}
+
 /// Parse a JSON text.
 pub fn parse(text: &str) -> Result<Json, JsonError> {
+    parse_limited(text, None).map_err(|e| match e {
+        ParseError::Syntax { msg, line, col, pos } => {
+            JsonError(format!("{msg}: line {line} column {col} (char {pos})"))
+        }
+        ParseError::LongInt(n) => JsonError(format!("an integer of {n} digits")),
+    })
+}
+
+/// Parse a JSON text, refusing an integer of more than `max_digits` digits at the point where json.loads hands it to
+/// `parse_int` (so an earlier syntax error is reported first, and a later one not at all).
+pub fn parse_limited(text: &str, max_digits: Option<usize>) -> Result<Json, ParseError> {
     let mut p = Parser {
         s: text.as_bytes(),
         i: 0,
+        max_digits,
     };
     p.ws();
     let v = p.value(0)?;
@@ -121,6 +162,30 @@ pub fn parse(text: &str) -> Result<Json, JsonError> {
         return p.fail("Extra data");
     }
     Ok(v)
+}
+
+/// The deepest nesting of [ and { outside strings (`exactfig.data.io._json_depth`).
+pub fn depth(text: &str) -> usize {
+    let (mut d, mut deepest, mut in_str, mut esc) = (0i64, 0i64, false, false);
+    for ch in text.chars() {
+        if in_str {
+            if esc {
+                esc = false;
+            } else if ch == '\\' {
+                esc = true;
+            } else if ch == '"' {
+                in_str = false;
+            }
+        } else if ch == '"' {
+            in_str = true;
+        } else if ch == '[' || ch == '{' {
+            d += 1;
+            deepest = deepest.max(d);
+        } else if ch == ']' || ch == '}' {
+            d -= 1;
+        }
+    }
+    deepest as usize
 }
 
 /// The text of a file's bytes: UTF-8 with or without a BOM, or UTF-16 with its BOM (`exactfig.data.io.decode_text`).
@@ -157,24 +222,27 @@ pub fn decode_text(raw: &[u8], path: &str) -> Result<String, JsonError> {
 struct Parser<'a> {
     s: &'a [u8],
     i: usize,
+    max_digits: Option<usize>,
 }
 
 const MAX_DEPTH: usize = 512;
 
 impl Parser<'_> {
-    fn fail<T>(&self, msg: &str) -> Result<T, JsonError> {
+    fn fail<T>(&self, msg: &str) -> Result<T, ParseError> {
+        // positions count characters, as Python's do (the parser stops only on character boundaries)
         let before = &self.s[..self.i.min(self.s.len())];
+        let chars = |b: &[u8]| b.iter().filter(|&&c| c & 0xc0 != 0x80).count();
         let line = before.iter().filter(|&&b| b == b'\n').count() + 1;
         let col = match before.iter().rposition(|&b| b == b'\n') {
-            Some(nl) => {
-                std::str::from_utf8(&before[nl + 1..])
-                    .map(|t| t.chars().count())
-                    .unwrap_or(0)
-                    + 1
-            }
-            None => std::str::from_utf8(before).map(|t| t.chars().count()).unwrap_or(0) + 1,
+            Some(nl) => chars(&before[nl + 1..]) + 1,
+            None => chars(before) + 1,
         };
-        Err(JsonError(format!("{msg}: line {line} column {col} (char {})", self.i)))
+        Err(ParseError::Syntax {
+            msg: msg.to_string(),
+            line,
+            col,
+            pos: chars(before),
+        })
     }
 
     fn ws(&mut self) {
@@ -192,7 +260,7 @@ impl Parser<'_> {
         }
     }
 
-    fn value(&mut self, depth: usize) -> Result<Json, JsonError> {
+    fn value(&mut self, depth: usize) -> Result<Json, ParseError> {
         if depth > MAX_DEPTH {
             return self.fail("Too deeply nested");
         }
@@ -221,7 +289,7 @@ impl Parser<'_> {
         }
     }
 
-    fn object(&mut self, depth: usize) -> Result<Json, JsonError> {
+    fn object(&mut self, depth: usize) -> Result<Json, ParseError> {
         self.i += 1;
         let mut kv: Vec<(String, Json)> = Vec::new();
         self.ws();
@@ -248,7 +316,17 @@ impl Parser<'_> {
             }
             self.ws();
             match self.s.get(self.i) {
-                Some(b',') => self.i += 1,
+                Some(b',') => {
+                    // Python 3.13+ names a trailing comma (3.12 said "Expecting value" at the bracket);
+                    // exactfig gives the newer message on every Python
+                    let comma = self.i;
+                    self.i += 1;
+                    self.ws();
+                    if self.s.get(self.i) == Some(&b'}') {
+                        self.i = comma;
+                        return self.fail("Illegal trailing comma before end of object");
+                    }
+                }
                 Some(b'}') => {
                     self.i += 1;
                     return Ok(Json::Obj(kv));
@@ -258,7 +336,7 @@ impl Parser<'_> {
         }
     }
 
-    fn array(&mut self, depth: usize) -> Result<Json, JsonError> {
+    fn array(&mut self, depth: usize) -> Result<Json, ParseError> {
         self.i += 1;
         let mut v = Vec::new();
         self.ws();
@@ -271,7 +349,17 @@ impl Parser<'_> {
             v.push(self.value(depth + 1)?);
             self.ws();
             match self.s.get(self.i) {
-                Some(b',') => self.i += 1,
+                Some(b',') => {
+                    // Python 3.13+ names a trailing comma (3.12 said "Expecting value" at the bracket);
+                    // exactfig gives the newer message on every Python
+                    let comma = self.i;
+                    self.i += 1;
+                    self.ws();
+                    if self.s.get(self.i) == Some(&b']') {
+                        self.i = comma;
+                        return self.fail("Illegal trailing comma before end of array");
+                    }
+                }
                 Some(b']') => {
                     self.i += 1;
                     return Ok(Json::Arr(v));
@@ -281,7 +369,7 @@ impl Parser<'_> {
         }
     }
 
-    fn hex4(&mut self) -> Result<u32, JsonError> {
+    fn hex4(&mut self) -> Result<u32, ParseError> {
         let h = self.s.get(self.i..self.i + 4).and_then(|b| std::str::from_utf8(b).ok());
         match h.and_then(|t| {
             if t.bytes().all(|c| c.is_ascii_hexdigit()) {
@@ -298,7 +386,7 @@ impl Parser<'_> {
         }
     }
 
-    fn string(&mut self) -> Result<String, JsonError> {
+    fn string(&mut self) -> Result<String, ParseError> {
         let start = self.i;
         self.i += 1;
         let mut out = String::new();
@@ -365,7 +453,7 @@ impl Parser<'_> {
         }
     }
 
-    fn number(&mut self) -> Result<Json, JsonError> {
+    fn number(&mut self) -> Result<Json, ParseError> {
         let start = self.i;
         let s = self.s;
         let mut j = self.i;
@@ -410,6 +498,9 @@ impl Parser<'_> {
         }
         let t = &s[start..int_end];
         let (neg, digits) = if t[0] == b'-' { (true, &t[1..]) } else { (false, t) };
+        if self.max_digits.is_some_and(|max| digits.len() > max) {
+            return Err(ParseError::LongInt(digits.len()));
+        }
         let digits = std::str::from_utf8(digits).unwrap();
         Ok(Json::Int(if neg && digits != "0" {
             format!("-{digits}")

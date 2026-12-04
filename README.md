@@ -727,12 +727,15 @@ deflate and inflate; every gallery PNG decodes to the pixels the manifest record
 the same pixels or the same error as in Python), `palette` (OKLab both ways, the three built-in palettes rebuilt to the
 hex, the nearest colour: 2,320 cases), and `pxmath` and `canvas` (noise, Worley, automata, fractals, curves, dithering,
 Poisson disc, every drawing primitive, shading and outline: 4,203 cases, among them 120 random drawings compared pixel for
-pixel). Fourteen generators run from recipe to PNG: `render` with the closed schemas of `registry`, the eight of
-`forge.*` (stone, terrain and cave tiles, critters, gems, trees, skies, Julia) and six of `math.*` (`domain`,
-`logistic`, `ulam`, `modmult`, `fourier`, and `sandpile` with its exact group order, on integers of any size from
-`bigint`): their 24 gallery assets give the pixels of the manifest, and 680 random recipes, a third of them invalid on purpose, give the same pixels or the same error message as Python. Rust is 3 to 50
-times faster on the gallery and about 100 times on a large domain colouring
-(`cargo run --release --example render -- recipe.json out.png`). The PNG bytes differ
+pixel). Sixteen generators run from recipe to PNG: `render` with the closed schemas of `registry`, the eight of
+`forge.*` (stone, terrain and cave tiles, critters, gems, trees, skies, Julia), six of `math.*` (`domain`, `logistic`,
+`ulam`, `modmult`, `fourier`, and `sandpile` with its exact group order, on integers of any size from `bigint`), and
+the two that draw data, `data.field` and `data.scatter`, with their input files pinned by SHA-256, the readers of
+`dataio` (CSV, PGM, NPY and JSON, to the same doubles and the same messages: 720 random or damaged files) and the exact
+Delaunay triangulation of `scatter`. Their 29 gallery assets give the pixels of the manifest, and 820 random recipes,
+more than a third of them invalid on purpose, give the same pixels or the same error message as Python. Rust is 3 to
+50 times faster on the gallery and about 100 times on a large domain colouring
+(`cargo run --release --example render -- recipe.json out.png`, with `--base DIR` for the folder of the input files). The PNG bytes differ
 from Python's (its zlib against our deflate), which is why `verify` compares pixels. Porting and the random recipes also found
 several bugs in the Python package, fixed in both (see the CHANGELOG). The Python package stays the reference until the Rust one
 reproduces the whole gallery.

@@ -110,6 +110,9 @@ def delaunay(xs: list[float], ys: list[float]) -> list[tuple[int, int, int]]:
 def _raster(xs, ys, w, h, box):
     x0, x1, y0, y1 = box
     sx, sy = (x1 - x0) / w, (y1 - y0) / h
+    if not (0.0 < sx < math.inf and 0.0 < sy < math.inf):
+        # a span past the largest double (inf, then inf/inf = NaN), or so small that a pixel is 0 wide (÷ 0)
+        raise ScatterError(f"the samples span {x1 - x0!r} × {y1 - y0!r}, which cannot be divided into {w}×{h} pixels")
     return ([(px - x0) / sx for px in xs], [(y1 - py) / sy for py in ys])
 
 

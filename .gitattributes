@@ -4,3 +4,4 @@
 *.npy binary
 *.pgm binary
 gallery/data/** binary
+rust/tests/fixtures/data/** binary

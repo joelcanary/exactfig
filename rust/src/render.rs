@@ -2,12 +2,15 @@
 //!
 //! Same stages and same messages as Python: normalize (closed schema, every default filled in), draw, scale by an
 //! integer, then the PNG bytes and the canonical content hash (SHA-256 of the pixels, as `verify --strict` compares).
-//! Recipes with layers or with an input file belong to generators that are not ported yet.
+//! Data generators read their input file from `base` (the manifest folder when recording), after checking it against
+//! its pinned SHA-256. Recipes with layers belong to `compose`, not ported yet.
 
+use crate::dataio;
 use crate::json::{py_str_repr, Json};
 use crate::palette::{self, Palette, Ramps};
 use crate::png;
-use crate::registry::{self, Params};
+use crate::registry::{self, Draw, Generator, Params};
+use crate::sha256;
 use std::sync::Arc;
 
 pub const RECIPE_KEYS: [&str; 9] = [
@@ -32,6 +35,152 @@ pub struct Normal {
     pub palette: Json,
     pub size: (usize, usize),
     pub scale: usize,
+    pub input: Option<Input>,
+}
+
+/// The data file of a recipe in normal form: a relative path under the base folder, its format and its SHA-256.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Input {
+    pub path: String,
+    pub format: String,
+    pub sha256: String,
+}
+
+/// os.path.join(base, path) for a relative path.
+pub fn join(base: &str, path: &str) -> String {
+    if base.is_empty() || base.ends_with('/') {
+        format!("{base}{path}")
+    } else {
+        format!("{base}/{path}")
+    }
+}
+
+fn sha256_file(path: &str) -> Result<String, String> {
+    let raw = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    Ok(sha256::hex(&sha256::sha256(&raw)))
+}
+
+/// Python's truth value of a JSON value (for `if fmt:`).
+fn truthy(v: &Json) -> bool {
+    match v {
+        Json::Null => false,
+        Json::Bool(b) => *b,
+        Json::Int(t) => t != "0",
+        Json::Float(x) => *x != 0.0,
+        Json::Str(s) => !s.is_empty(),
+        Json::Arr(a) => !a.is_empty(),
+        Json::Obj(o) => !o.is_empty(),
+    }
+}
+
+/// `render._input`: the recipe's "input" checked and in normal form, its SHA-256 computed from the file when absent.
+fn input_of(gen: &Generator, shape: &str, inp: Option<&Json>, base: Option<&str>) -> Result<Input, String> {
+    let needs = || {
+        format!(
+            "{} needs \"input\": {{\"path\": …, \"format\": …, \"sha256\": …}}",
+            gen.name
+        )
+    };
+    let Some(Json::Obj(kv)) = inp else { return Err(needs()) };
+    if kv
+        .iter()
+        .any(|(k, _)| !["path", "format", "sha256"].contains(&k.as_str()))
+    {
+        return Err(needs());
+    }
+    let Some(Json::Str(path)) = inp.unwrap().get("path") else {
+        return Err(needs());
+    };
+    let parts: Vec<&str> = path.split('/').collect();
+    if path.is_empty()
+        || path.chars().count() > 256
+        || path.starts_with('/')
+        || path.contains('\\')
+        || path.contains(':')
+        || parts.iter().any(|s| ["", ".", ".."].contains(s))
+    {
+        return Err(format!(
+            "input path {} must be relative, with '/', and stay inside its folder",
+            py_str_repr(path)
+        ));
+    }
+    let allowed = dataio::formats(shape);
+    let format = match inp.unwrap().get("format") {
+        Some(f) if truthy(f) => match f {
+            Json::Str(s) if allowed.contains(&s.as_str()) => s.clone(),
+            other => {
+                return Err(format!(
+                    "{}: format {} cannot hold {shape} data (use one of {})",
+                    gen.name,
+                    other.py_repr(),
+                    allowed.join(", ")
+                ))
+            }
+        },
+        _ => {
+            let f = dataio::format_of(path)?;
+            if !allowed.contains(&f) {
+                return Err(format!(
+                    "{}: format {} cannot hold {shape} data (use one of {})",
+                    gen.name,
+                    py_str_repr(f),
+                    allowed.join(", ")
+                ));
+            }
+            f.to_string()
+        }
+    };
+    let sha = match inp.unwrap().get("sha256") {
+        None | Some(Json::Null) => {
+            let Some(base) = base else {
+                return Err(format!(
+                    "input {}: give its sha256, or render it from the folder that holds it",
+                    py_str_repr(path)
+                ));
+            };
+            let full = join(base, path);
+            if !std::path::Path::new(&full).is_file() {
+                return Err(format!(
+                    "input {} not found under {}",
+                    py_str_repr(path),
+                    py_str_repr(base)
+                ));
+            }
+            sha256_file(&full)?
+        }
+        Some(Json::Str(s)) if s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) => {
+            s.clone()
+        }
+        Some(_) => return Err("input sha256 must be 64 lowercase hex digits".into()),
+    };
+    Ok(Input {
+        path: path.clone(),
+        format,
+        sha256: sha,
+    })
+}
+
+/// `render._load`: the file of `inp` under `base`, checked against its pin, read as `shape` data.
+pub fn load_input(inp: &Input, shape: &str, base: &str) -> Result<dataio::Data, String> {
+    let path = join(base, &inp.path);
+    if !std::path::Path::new(&path).is_file() {
+        return Err(format!(
+            "input {} not found under {}",
+            py_str_repr(&inp.path),
+            py_str_repr(base)
+        ));
+    }
+    let got = sha256_file(&path)?;
+    if got != inp.sha256 {
+        return Err(format!(
+            "input {} changed: sha256 {}…, the recipe pins {}…",
+            py_str_repr(&inp.path),
+            &got[..16],
+            &inp.sha256[..16]
+        ));
+    }
+    let raw = dataio::read_file(&path)?;
+    dataio::load_bytes(&path, &raw, shape, &inp.format)
 }
 
 /// The output of a recipe.
@@ -116,8 +265,9 @@ pub fn palette_of(spec: &Json) -> Result<Palette, String> {
     }
 }
 
-/// Validate a recipe and return it in normal form, with the checks of render.normalize in the same order.
-pub fn normalize(recipe: &Json) -> Result<Normal, String> {
+/// Validate a recipe and return it in normal form, with the checks of render.normalize in the same order. `base` is
+/// the folder input files are read from when their sha256 has to be computed (None: it must be given).
+pub fn normalize(recipe: &Json, base: Option<&str>) -> Result<Normal, String> {
     let Json::Obj(kv) = recipe else {
         return Err("a recipe is a JSON object".into());
     };
@@ -142,9 +292,11 @@ pub fn normalize(recipe: &Json) -> Result<Normal, String> {
     }
     let empty = Json::Obj(vec![]);
     let params = gen.resolve(recipe.get("params").unwrap_or(&empty))?;
-    if recipe.get("input").is_some() {
-        return Err(format!("{} does not take an input file", gen.name));
-    }
+    let input = match gen.data() {
+        Some(shape) => Some(input_of(&gen, shape, recipe.get("input"), base)?),
+        None if recipe.get("input").is_some() => return Err(format!("{} does not take an input file", gen.name)),
+        None => None,
+    };
     let pal = recipe
         .get("palette")
         .cloned()
@@ -180,16 +332,23 @@ pub fn normalize(recipe: &Json) -> Result<Normal, String> {
         palette: pal,
         size,
         scale,
+        input,
     })
 }
 
-/// Draw a recipe and encode it: the PNG bytes and the canonical content hash.
-pub fn render(recipe: &Json) -> Result<Rendered, String> {
-    let n = normalize(recipe)?;
+/// Draw a recipe and encode it: the PNG bytes and the canonical content hash. Input files are read from `base`.
+pub fn render(recipe: &Json, base: &str) -> Result<Rendered, String> {
+    let n = normalize(recipe, Some(base))?;
     let gen = registry::get(&n.generator)?;
     let pal = Arc::new(palette_of(&n.palette)?);
     let (w, h) = n.size;
-    let out = (gen.draw)(&n.seed, &pal, w, h, &n.params)?;
+    let out = match gen.draw {
+        Draw::Plain(draw) => draw(&n.seed, &pal, w, h, &n.params)?,
+        Draw::Data(shape, draw) => {
+            let data = load_input(n.input.as_ref().expect("normalize gave the input"), shape, base)?;
+            draw(&n.seed, &pal, w, h, &n.params, &data)?
+        }
+    };
     if (out.w, out.h) != (w, h) {
         return Err(format!("{} drew {}x{}, asked {}x{}", gen.name, out.w, out.h, w, h));
     }

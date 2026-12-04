@@ -41,10 +41,7 @@ def load(path: str) -> dict:
         return empty()
     with open(path, "rb") as fh:
         raw = fh.read()
-    try:
-        man = json.loads(dataio.decode_text(raw, path))
-    except json.JSONDecodeError as ex:
-        raise ValueError(f"{path}: not valid JSON ({ex.msg}, line {ex.lineno}, column {ex.colno})") from None
+    man = dataio.parse_json(dataio.decode_text(raw, path), path, ValueError)
     if not isinstance(man, dict) or man.get("format") != FORMAT:
         raise ValueError(f"{path}: not a {FORMAT} file")
     assets = man.get("assets")

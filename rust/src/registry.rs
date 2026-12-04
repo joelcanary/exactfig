@@ -4,6 +4,7 @@
 //! range, with the same messages as Python. A generator that exists in Python but is not ported yet is refused by name.
 
 use crate::canvas::Canvas;
+use crate::dataio::Data;
 use crate::forge;
 use crate::json::{py_str_repr, Json};
 use crate::palette::Palette;
@@ -255,6 +256,15 @@ impl Params {
 }
 
 pub type DrawFn = fn(&str, &Arc<Palette>, usize, usize, &Params) -> Result<Canvas, String>;
+/// A generator that draws from a data file: it also receives the data, read and checked.
+pub type DataDrawFn = fn(&str, &Arc<Palette>, usize, usize, &Params, &Data) -> Result<Canvas, String>;
+
+/// How a generator draws: from its parameters alone, or from a data file of a shape ("grid", "points") as well.
+#[derive(Clone, Copy)]
+pub enum Draw {
+    Plain(DrawFn),
+    Data(&'static str, DataDrawFn),
+}
 
 pub struct Generator {
     pub name: &'static str,
@@ -263,10 +273,18 @@ pub struct Generator {
     pub params: Vec<(&'static str, P)>,
     pub size: (usize, usize),
     pub max_size: usize,
-    pub draw: DrawFn,
+    pub draw: Draw,
 }
 
 impl Generator {
+    /// The shape of data the generator reads from its input file, if it takes one.
+    pub fn data(&self) -> Option<&'static str> {
+        match self.draw {
+            Draw::Data(shape, _) => Some(shape),
+            Draw::Plain(_) => None,
+        }
+    }
+
     /// Check the given parameters against the schema and return all of them, defaults filled in.
     pub fn resolve(&self, given: &Json) -> Result<Params, String> {
         let kv: &[(String, Json)] = match given {
@@ -317,9 +335,7 @@ pub const BG_RAMPS: [&str; 17] = [
 ];
 
 /// The generators of the Python package that the Rust port does not have yet (so the message can say so).
-pub const NOT_PORTED: [&str; 28] = [
-    "data.field",
-    "data.scatter",
+pub const NOT_PORTED: [&str; 26] = [
     "anim.life",
     "anim.wave",
     "anim.lorenz",
@@ -348,6 +364,28 @@ pub const NOT_PORTED: [&str; 28] = [
     "music.piece",
 ];
 
+/// Parameters shared by the data generators (`registry._data_params`), in schema order.
+fn data_params() -> Vec<(&'static str, P)> {
+    let d = &DATA_RAMPS;
+    let mut nodata: Vec<&'static str> = vec![""];
+    nodata.extend(DATA_RAMPS);
+    vec![
+        ("mode", P::str("value", &["value", "shade", "relief"])),
+        ("ramp", P::str("seq", d)),
+        ("dither", P::str("none", &["none", "bayer", "floyd", "atkinson"])),
+        ("range", P::pair(None, -1e12, 1e12)),
+        ("contours", P::int(0, 0, 64)),
+        ("interval", P::float(0.0, 0.0, 1e12)),
+        ("contour_ramp", P::str("ink", d)),
+        ("azimuth", P::float(315.0, 0.0, 360.0)),
+        ("altitude", P::float(45.0, 0.0, 90.0)),
+        ("exaggeration", P::float(1.0, 0.0, 1e6)),
+        ("cell", P::float(1.0, 1e-9, 1e12)),
+        ("relief", P::float(2.0, 0.0, 8.0)),
+        ("nodata_ramp", P::str("", &nodata)),
+    ]
+}
+
 /// Every generator ported so far.
 pub fn all() -> Vec<Generator> {
     let (r, d, bg) = (&RAMPS, &DATA_RAMPS, &BG_RAMPS);
@@ -366,7 +404,7 @@ pub fn all() -> Vec<Generator> {
             ],
             size: (32, 32),
             max_size: 512,
-            draw: forge::tiles::stone,
+            draw: Draw::Plain(forge::tiles::stone),
         },
         Generator {
             name: "forge.tile.terrain",
@@ -383,7 +421,7 @@ pub fn all() -> Vec<Generator> {
             ],
             size: (32, 32),
             max_size: 512,
-            draw: forge::tiles::terrain,
+            draw: Draw::Plain(forge::tiles::terrain),
         },
         Generator {
             name: "forge.tile.cave",
@@ -398,7 +436,7 @@ pub fn all() -> Vec<Generator> {
             ],
             size: (32, 32),
             max_size: 512,
-            draw: forge::tiles::cave,
+            draw: Draw::Plain(forge::tiles::cave),
         },
         Generator {
             name: "forge.sprite.critters",
@@ -413,7 +451,7 @@ pub fn all() -> Vec<Generator> {
             ],
             size: (64, 32),
             max_size: 512,
-            draw: forge::sprites::critters,
+            draw: Draw::Plain(forge::sprites::critters),
         },
         Generator {
             name: "forge.icon.gem",
@@ -428,7 +466,7 @@ pub fn all() -> Vec<Generator> {
             ],
             size: (16, 16),
             max_size: 512,
-            draw: forge::icons::gem,
+            draw: Draw::Plain(forge::icons::gem),
         },
         Generator {
             name: "forge.flora.tree",
@@ -446,7 +484,7 @@ pub fn all() -> Vec<Generator> {
             ],
             size: (48, 48),
             max_size: 512,
-            draw: forge::flora::tree,
+            draw: Draw::Plain(forge::flora::tree),
         },
         Generator {
             name: "forge.sky.gradient",
@@ -462,7 +500,7 @@ pub fn all() -> Vec<Generator> {
             ],
             size: (64, 32),
             max_size: 512,
-            draw: forge::skies::sky,
+            draw: Draw::Plain(forge::skies::sky),
         },
         Generator {
             name: "forge.fractal.julia",
@@ -477,7 +515,7 @@ pub fn all() -> Vec<Generator> {
             ],
             size: (48, 48),
             max_size: 512,
-            draw: forge::skies::julia,
+            draw: Draw::Plain(forge::skies::julia),
         },
         Generator {
             name: "math.domain",
@@ -496,7 +534,7 @@ pub fn all() -> Vec<Generator> {
             ],
             size: (256, 256),
             max_size: 2048,
-            draw: forge::mathviz::domain,
+            draw: Draw::Plain(forge::mathviz::domain),
         },
         Generator {
             name: "math.logistic",
@@ -513,7 +551,7 @@ pub fn all() -> Vec<Generator> {
             ],
             size: (320, 200),
             max_size: 2048,
-            draw: forge::mathviz::logistic,
+            draw: Draw::Plain(forge::mathviz::logistic),
         },
         Generator {
             name: "math.ulam",
@@ -527,7 +565,7 @@ pub fn all() -> Vec<Generator> {
             ],
             size: (201, 201),
             max_size: 2048,
-            draw: forge::mathviz::ulam,
+            draw: Draw::Plain(forge::mathviz::ulam),
         },
         Generator {
             name: "math.modmult",
@@ -542,7 +580,7 @@ pub fn all() -> Vec<Generator> {
             ],
             size: (256, 256),
             max_size: 2048,
-            draw: forge::mathviz::modmult,
+            draw: Draw::Plain(forge::mathviz::modmult),
         },
         Generator {
             name: "math.fourier",
@@ -557,7 +595,7 @@ pub fn all() -> Vec<Generator> {
             ],
             size: (320, 200),
             max_size: 2048,
-            draw: forge::mathviz::fourier,
+            draw: Draw::Plain(forge::mathviz::fourier),
         },
         Generator {
             name: "math.sandpile",
@@ -571,7 +609,35 @@ pub fn all() -> Vec<Generator> {
             ],
             size: (256, 256),
             max_size: 2048,
-            draw: forge::sandpile::sandpile,
+            draw: Draw::Plain(forge::sandpile::sandpile),
+        },
+        Generator {
+            name: "data.field",
+            version: "1",
+            kind: "image",
+            params: data_params()
+                .into_iter()
+                .chain([("resample", P::str("bilinear", &["bilinear", "nearest"]))])
+                .collect(),
+            size: (256, 256),
+            max_size: 2048,
+            draw: Draw::Data("grid", forge::datavis::field),
+        },
+        Generator {
+            name: "data.scatter",
+            version: "1",
+            kind: "image",
+            params: data_params()
+                .into_iter()
+                .chain([
+                    ("method", P::str("linear", &["linear", "nearest"])),
+                    ("points", P::str("none", &["none", "dot", "cross"])),
+                    ("point_ramp", P::str("mark", &DATA_RAMPS)),
+                ])
+                .collect(),
+            size: (256, 256),
+            max_size: 2048,
+            draw: Draw::Data("points", forge::datavis::scatter),
         },
     ]
 }

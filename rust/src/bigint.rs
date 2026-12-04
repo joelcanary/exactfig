@@ -192,6 +192,33 @@ impl BigInt {
         }
     }
 
+    /// self · 2^k.
+    pub fn shl(&self, k: usize) -> BigInt {
+        if self.mag.is_empty() {
+            return BigInt::zero();
+        }
+        let (limbs, bits) = (k / 32, (k % 32) as u32);
+        let mut mag = vec![0u32; limbs];
+        let mut carry = 0u32;
+        for &x in &self.mag {
+            mag.push(if bits == 0 { x } else { (x << bits) | carry });
+            carry = if bits == 0 { 0 } else { x >> (32 - bits) };
+        }
+        mag.push(carry);
+        BigInt::make(self.neg, mag)
+    }
+
+    /// −1, 0 or 1.
+    pub fn signum(&self) -> i32 {
+        if self.mag.is_empty() {
+            0
+        } else if self.neg {
+            -1
+        } else {
+            1
+        }
+    }
+
     pub fn is_zero(&self) -> bool {
         self.mag.is_empty()
     }

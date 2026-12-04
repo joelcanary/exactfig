@@ -77,6 +77,8 @@ def hillshade(z: list[float], w: int, h: int, cell: float, azimuth_deg: float, a
               zfactor: float = 1.0) -> list[float]:
     """Shade in [0, 1] (0 = facing away, 1 = facing the light). Azimuth clockwise from north (up), altitude above the
     horizon; `cell` is the ground size of one pixel in the units of z. Edges reuse the nearest valid pixel."""
+    if not cell > 0:                               # the cell of a scatter, its span ÷ the width, can round to 0
+        raise ValueError(f"the pixel size {cell!r} is too small to shade (the slopes are divided by it)")
     az = fm.radians(360.0 - azimuth_deg + 90.0)    # to the mathematical angle, counter-clockwise from +x
     zen = fm.radians(90.0 - altitude_deg)
     cz, sz = fm.cos(zen), fm.sin(zen)
@@ -98,6 +100,10 @@ def hillshade(z: list[float], w: int, h: int, cell: float, azimuth_deg: float, a
             dzdx = ((cc + 2 * f + i) - (a + 2 * d + g)) / (8.0 * cell) * zfactor
             dzdy = ((g + 2 * hh + i) - (a + 2 * b + cc)) / (8.0 * cell) * zfactor   # rows grow downwards = south
             slope = fm.atan(fm.sqrt(dzdx * dzdx + dzdy * dzdy))
+            if slope != slope:
+                # the gradient is undefined (values near the largest double overflow, inf − inf, or inf × an
+                # exaggeration of 0): no shading here, instead of fmath.cos(nan) raising a confusing ValueError
+                continue
             aspect = fm.atan2(dzdy, -dzdx) if (dzdx or dzdy) else 0.0
             s = cz * fm.cos(slope) + sz * fm.sin(slope) * fm.cos(az - aspect)
             out[y * w + x] = min(1.0, max(0.0, s))
@@ -147,7 +153,11 @@ def contours(z: list[float], w: int, h: int, level: float) -> list[tuple[float, 
 def levels(lo: float, hi: float, n: int = 0, interval: float = 0.0) -> list[float]:
     """Contour levels strictly inside (lo, hi): every `interval` from a multiple of it, or `n` evenly spaced."""
     if interval > 0.0:
-        k = int(fm.floor(lo / interval)) + 1
+        q = lo / interval
+        if not abs(q) < 9007199254740992.0:  # 2^53; inf for a tiny interval: int() would overflow, and past 2^53 the
+            raise ValueError(                 # multiples of the interval are no longer distinct doubles
+                f"interval {interval!r} is too small for the colour range {lo!r}..{hi!r}")
+        k = int(fm.floor(q)) + 1
         out = []
         while k * interval < hi and len(out) < 1000:
             out.append(k * interval)

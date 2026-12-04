@@ -17,13 +17,20 @@
 //! - [`dither`]: a scalar field onto a palette ramp, ordered (Bayer) or by error diffusion.
 //! - [`registry`]: the closed parameter schemas of the ported generators, with Python's messages.
 //! - [`bigint`]: integers of any size (+, −, ×, floor division, decimal), as Python's `int`.
-//! - [`field`]: scalar fields on the pixel grid (marching-squares contours so far).
+//! - [`pystr`]: Python's text rules the data readers rely on (`strip`, `split`, `splitlines`, `float()`, `ascii()`).
+//! - [`dataio`]: the grid and points readers (CSV, PGM, NPY, JSON), with Python's doubles and messages.
+//! - [`field`]: scalar fields on the pixel grid: resampling, colour range, Horn's hill-shading, contour levels and
+//!   marching-squares iso-lines.
+//! - [`scatter`]: exact Delaunay triangulation, piecewise-linear and nearest-sample reconstruction.
 //! - [`forge`]: the pixel-art generators (stone, terrain and cave tiles, critters, gems, L-system trees, skies, Julia)
-//!   and the pictures of classical mathematics (domain colouring, logistic map, Ulam spiral, times-table circle, Fourier, the sandpile identity).
-//! - [`render`]: recipe → normal form → canvas → PNG and content hash, as `exactfig record` does for these generators.
+//!   the pictures of classical mathematics (domain colouring, logistic map, Ulam spiral, times-table circle, Fourier,
+//!   the sandpile identity) and the data generators (a gridded field, scattered samples).
+//! - [`render`]: recipe → normal form (input files pinned by SHA-256) → canvas → PNG and content hash, as
+//!   `exactfig record` does for these generators.
 
 pub mod bigint;
 pub mod canvas;
+pub mod dataio;
 pub mod dither;
 pub mod field;
 pub mod fmath;
@@ -32,7 +39,9 @@ pub mod json;
 pub mod palette;
 pub mod png;
 pub mod pxmath;
+pub mod pystr;
 pub mod registry;
 pub mod render;
 pub mod rng;
+pub mod scatter;
 pub mod sha256;

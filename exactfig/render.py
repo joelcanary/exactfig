@@ -45,7 +45,7 @@ LAYER_KEYS = {"generator", "seed", "params", "input", "blend"}
 BLENDS = ("over", "under", "mask")
 MAX_LAYERS = 16
 MAX_ANIMATION_PIXELS = 64_000_000
-_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_HEX64 = re.compile(r"[0-9a-f]{64}")
 
 
 def canonical(obj) -> bytes:
@@ -83,8 +83,10 @@ def _input(gen, inp, base) -> dict:
     if sha is None:
         if base is None:
             raise ValueError(f"input {path!r}: give its sha256, or render it from the folder that holds it")
+        if not os.path.isfile(os.path.join(base, path)):     # else open() raises FileNotFoundError, not a message
+            raise ValueError(f"input {path!r} not found under {base!r}")
         sha = dataio.sha256_file(os.path.join(base, path))
-    elif not isinstance(sha, str) or not _HEX64.match(sha):
+    elif not isinstance(sha, str) or not _HEX64.fullmatch(sha):   # match() with $ took a trailing newline
         raise ValueError("input sha256 must be 64 lowercase hex digits")
     return {"path": path, "format": fmt, "sha256": sha}
 
@@ -247,10 +249,7 @@ def load_recipe(path: str) -> dict:
         raw = fh.read(4 * 1024 * 1024 + 1)
     if len(raw) > 4 * 1024 * 1024:
         raise ValueError(f"{path}: a recipe of more than 4 MiB (recipes are small; data goes in input files)")
-    try:
-        recipe = json.loads(dataio.decode_text(raw, path))
-    except json.JSONDecodeError as ex:
-        raise ValueError(f"{path}: not valid JSON ({ex.msg}, line {ex.lineno}, column {ex.colno})") from None
+    recipe = dataio.parse_json(dataio.decode_text(raw, path), path, ValueError)
     if not isinstance(recipe, dict):
         raise ValueError(f"{path}: a recipe is a JSON object {{\"generator\": …}}")
     return recipe

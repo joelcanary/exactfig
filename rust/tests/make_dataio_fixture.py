@@ -1,0 +1,345 @@
+"""Write rust/tests/fixtures/dataio.txt: random data files for the grid and points readers (CSV, PGM, NPY, JSON) and what
+exactfig.data.io.load (the Python oracle) gives for each: a hash of the values it read, or the message of the DataError
+it raises. rust/tests/dataio_oracle.rs must give the same on every line.
+
+Each line is  shape TAB format TAB file name TAB the file's bytes in hex TAB <ok:sha256 | err:message>.  An empty format
+means "from the extension". The values are hashed as text: "grid W H" or "points N", then each double as the hex of its
+eight big-endian bytes ("nan" for every NaN), joined by spaces; a grid row by row, points as all x, all y, all values.
+
+The files come from a SplitMix stream, so the fixture is the same on every machine and every Python. About one in five
+are mutated after they are written (a byte changed, inserted or deleted, the file cut short), so the readers' refusals
+are compared as much as what they read. The oracle must raise nothing but DataError: anything else stops this script,
+and is a bug in the reader.
+
+Run from the repository root:  python rust/tests/make_dataio_fixture.py
+"""
+import hashlib
+import os
+import struct
+import sys
+import tempfile
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from exactfig.data import io  # noqa: E402
+from make_render_fixture import SplitMix  # noqa: E402
+
+# tokens a number reader meets: what float() takes, what it takes only on some Pythons, and what it refuses
+ODD_NUMS = ["0", "1", "-1", "2.5", "-0", "-0.0", "1e3", "1E-3", ".5", "5.", "+7", "1_000", "1__0", "_1", "1_", "0x10",
+            "inf", "-Infinity", "infinity", "nan", "NaN", "+nan", "-nan", "NA", "na", "", "null", "None", "1e400",
+            "-1e400", "1e-400", "4.9e-324", "2.5e-324", "1.7976931348623157e308", "1.7976931348623159e308",
+            "١٢", "１", "1,5", "1;5", "abc", "  3  ", " 3", "3 ", "9" * 30, "0.1",
+            "1.5e+300", "00012", "1.2.3", "e5", "1e", "-", "+", ".", "1 2", "0.30000000000000004", "1e-7", "½"]
+LINE_ENDS = ["\n"] * 8 + ["\r\n", "\r\n", "\r", "\x0b", "\x0c", "\x1c", "\x1e", "\x85", " "]
+COL_SEPS = [",", ",", ";", "\t", " ", ", ", " ; ", "  ", "\t\t", ", "]
+EXT = {"csv": [".csv", ".csv", ".tsv", ".txt", ".CSV", ".Txt"], "pgm": [".pgm", ".pgm", ".PGM"], "npy": [".npy", ".NPY"],
+       "json": [".json", ".json", ".JSON"]}
+ODD_NAMES = ["data", "data.dat", ".csv", "..json", "a..csv", "a.b.npy", "tabla-ñ.csv", "x.json.bak", "x.", "dató.json"]
+PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40}
+
+
+def odd_rate(r):
+    """How often a file's tokens are odd: never in most files, so that most are read; else one in 40 or one in 8."""
+    return r.pick([0, 0, 0, 0, 40, 8])
+
+
+def number(r, rate):
+    """A number as a file would hold it: plain, or one of the odd tokens one time in `rate`."""
+    if rate and r.below(rate) == 0:
+        return r.pick(ODD_NUMS)
+    k = r.below(10)
+    if k < 2:
+        return str(r.below(21) - 10)
+    if k < 5:
+        return f"{(r.unit() - 0.5) * 10 ** r.below(12):.{r.below(5) + 1}e}"
+    return f"{(r.unit() - 0.5) * 200:.{r.below(7)}f}"
+
+
+def encode(r, text):
+    """The bytes of a text file, in the encodings people save them in, now and then the wrong one."""
+    k = r.below(24)
+    if k == 0:
+        return b"\xef\xbb\xbf" + text.encode("utf-8")
+    if k == 1:
+        return b"\xff\xfe" + text.encode("utf-16-le", "surrogatepass")
+    if k == 2:
+        return b"\xfe\xff" + text.encode("utf-16-be", "surrogatepass")
+    if k == 3:
+        return text.encode("latin-1", "replace")
+    if k == 4:
+        return b"\xef\xbb\xbf\xef\xbb\xbf" + text.encode("utf-8")
+    return text.encode("utf-8")
+
+
+def mutate(r, raw):
+    raw = bytearray(raw)
+    for _ in range(1 + r.below(3)):
+        k = r.below(5)
+        at = r.below(len(raw) + 1)
+        if k == 0 and raw:
+            raw[min(at, len(raw) - 1)] = r.below(256)
+        elif k == 1:
+            raw[at:at] = bytes([r.pick([0, 9, 10, 13, 32, 35, 44, 45, 46, 48, 49, 59, 91, 93, 123, 125, 0x80, 0xC3,
+                                        0xEF, 0xFF, r.below(256)])])
+        elif k == 2 and raw:
+            del raw[min(at, len(raw) - 1)]
+        elif k == 3:
+            del raw[at:]
+        else:
+            n = 1 + r.below(8)
+            raw[at:at] = raw[at:at + n]
+    return bytes(raw)
+
+
+def lines(r, rows, sep_fn):
+    end = r.pick(LINE_ENDS)
+    out = []
+    if r.below(6) == 0:
+        out.append("# " + r.pick(["exported", "x,y,v", "ñandú", "1,2,3"]))
+    for row in rows:
+        ln = sep_fn().join(row)
+        if r.below(12) == 0:
+            ln += " # " + r.pick(["note", "1,2"])
+        if r.below(10) == 0:
+            ln = r.pick([" ", "\t", "　"]) + ln + r.pick(["", " ", "\x1f"])
+        out.append(ln)
+        if r.below(15) == 0:
+            out.append(r.pick(["", "   ", "#"]))
+    text = end.join(out)
+    return text + (end if r.below(3) else "")
+
+
+def grid_csv(r):
+    h, w = 1 + r.below(6), 1 + r.below(6)
+    rate = odd_rate(r)
+    rows = [[number(r, rate) for _ in range(w)] for _ in range(h)]
+    if r.below(8) == 0:
+        rows[r.below(h)].append(number(r, rate))
+    sep = r.pick(COL_SEPS)
+    return encode(r, lines(r, rows, lambda: sep if r.below(20) else r.pick(COL_SEPS)))
+
+
+def points_csv(r):
+    n = 3 + r.below(10) if r.below(10) else r.below(3)
+    span = r.pick([3, 10, 1000, 1000])
+    rate = odd_rate(r)
+    rows = [[str(r.below(span) - span // 2) if r.below(3) else number(r, rate) for _ in range(3)] for _ in range(n)]
+    if rows and r.below(8) == 0:
+        i = r.below(n)
+        rows[i] = rows[i][:2] if r.below(2) else rows[i] + ["0"]
+    if r.below(3) == 0:
+        rows.insert(0, r.pick([["x", "y", "value"], ["lon", "lat", "t"], ["x", "y"], ["1x", "y", "v"]]))
+    sep = r.pick(COL_SEPS)
+    return encode(r, lines(r, rows, lambda: sep))
+
+
+def pgm(r):
+    w, h = 1 + r.below(5), 1 + r.below(5)
+    maxval = r.pick([1, 7, 255, 255, 255, 256, 1000, 65535, 65535]) if r.below(8) else r.pick([0, 65536, 99999999999])
+    binary = r.below(2) == 0
+    ws = lambda: r.pick([" ", "\n", "\t", "  ", "\r\n", "\x0b", "\x0c", "\n# c\n", " #c\r"])  # noqa: E731
+    dims = [str(w), str(h), str(maxval)]
+    if r.below(12) == 0:
+        dims[r.below(3)] = r.pick(["-3", "+3", "x", "3.0", "", "0"])
+    head = (b"P5" if binary else b"P2") if r.below(20) else r.pick([b"P3", b"p5", b"P"])
+    head += "".join(ws() + d for d in dims).encode()
+    top = max(maxval, 1)
+    vals = [r.below(top + 1) for _ in range(w * h)]
+    if r.below(10) == 0:
+        vals[r.below(w * h)] = top + 1
+    if binary:
+        head += r.pick([b"\n", b"\n", b" ", b"\r\n", b""])
+        if top < 256:
+            body = bytes(v & 0xFF for v in vals)
+        else:
+            body = b"".join(struct.pack(">H", v & 0xFFFF) for v in vals)
+        if r.below(8) == 0:
+            body = body[:r.below(len(body) + 1)] if r.below(2) else body + b"\x00"
+    else:
+        toks = [str(v) for v in vals]
+        if r.below(8) == 0:
+            toks[r.below(len(toks))] = r.pick(["-1", "+3", "1_0", "x", "٣", "3.0", "0x1", "07"])
+        if r.below(10) == 0:
+            toks = toks[:-1]
+        body = ("".join(r.pick([" ", "\n", "\t", "  "]) + t for t in toks) + "\n").encode()
+    return head + body
+
+
+NPY_DESCRS = ["<f8", "<f8", "<f4", "<f2", ">f8", ">i2", "<i4", "|u1", "|i1", "<u2", ">u4", "|b1", "<i8", "<u8", "=f8",
+              "<c16", "|O", "<f3", "<f²", "<f08", "f8", "<V8", "", "<f8 ", "<f+8"]
+
+
+def npy(r):
+    major = r.pick([1] * 8 + [2, 2, 3, 3, 0, 4])
+    descr = r.pick(NPY_DESCRS) if r.below(3) == 0 else r.pick(NPY_DESCRS[:15])
+    h, w = 1 + r.below(4), 1 + r.below(4)
+    shape = r.pick([f"({h}, {w})"] * 30 + [f"({h * w},)", f"({h}, {w}, 1)", f"(0, {w})", f"(True, {w})", "()",
+                                           f"({h},{w},)", f"[{h}, {w}]", f"({h}, -{w})", f"(0{h}, {w})",
+                                           f"(({h}), {w})", "(" * 12 + "1" + ")" * 12, f"({h} {w})"])
+    fortran = r.pick(["False"] * 5 + ["True"] * 3 + ["'no'", "1"])
+    q = r.pick(["'", "'", '"'])
+    items = [f"{q}descr{q}: {q}{descr}{q}", f"{q}fortran_order{q}: {fortran}", f"{q}shape{q}: {shape}"]
+    if r.below(3):
+        items = [items[i] for i in sorted(range(3), key=lambda _: r.below(100))]
+    if r.below(12) == 0:
+        items.append(r.pick(["'extra': 1", "'descr': '<f4'", "'ñ': True", "'shape': [1, 1]", "5: 1", "[]: 1"]))
+    if r.below(12) == 0:
+        del items[r.below(len(items))]
+    header = "{" + ", ".join(items) + r.pick([", }", "}", ",}", " }"])
+    if r.below(15) == 0:
+        header = r.pick(["", "{", "{}", "[1]", header + " x", header.replace(":", "=", 1), "{'a': 1e3}"])
+    pad = (64 - (len(header.encode("utf-8")) + 11 + (2 if major in (2, 3) else 0)) % 64) % 64
+    header = header + " " * pad + "\n"
+    hb = header.encode("utf-8" if major == 3 else "latin-1", "replace")
+    hlen = len(hb) if r.below(15) else len(hb) + r.pick([1, -1, 1000])
+    hlen = max(hlen, 0)
+    prefix = b"\x93NUMPY" + bytes([major, 0])
+    prefix += struct.pack("<H", hlen) if major == 1 else struct.pack("<I", hlen)
+    code = io._NPY_KINDS.get(descr[1:2], {}).get(int(descr[2:]) if descr[2:].isascii() and descr[2:].isdigit() else -1)
+    size = int(descr[2:]) if descr[2:].isascii() and descr[2:].isdigit() else 8
+    n = h * w
+    if code is not None and r.below(4):
+        order = ">" if descr[0] == ">" else "<"
+        if code in "efd":
+            pool = [0.0, -0.0, 1.5, -2.25, 1e-310 if code == "d" else 1e-40 if code == "f" else 6e-8, float("nan")]
+            vals = [r.pick(pool) if r.below(3) == 0 else round((r.unit() - 0.5) * 1000, 3) for _ in range(n)]
+        elif code == "?":
+            vals = [r.below(2) == 1 for _ in range(n)]
+        else:
+            lo, hi = (0, 2 ** (8 * size) - 1) if code.isupper() else (-2 ** (8 * size - 1), 2 ** (8 * size - 1) - 1)
+            vals = [r.pick([lo, hi, 0, 1]) if r.below(3) == 0 else lo + r.below(hi - lo + 1) for _ in range(n)]
+        body = struct.pack(f"{order}{n}{code}", *vals)
+    else:
+        body = bytes(r.below(256) for _ in range(n * size))   # random bits: NaNs, infinities, bools of 2…
+    if r.below(10) == 0:
+        body = body[:-1] if r.below(2) and body else body + b"\x00"
+    return prefix + hb + body
+
+
+def json_number(r, rate):
+    k = r.below(12)
+    if rate and r.below(rate) == 0:
+        return r.pick(["NaN", "Infinity", "-Infinity", "null", "true", "\"3\"", "[1]", "{}", "1e400", "-0", "1.0E+2",
+                       "01", "1.", ".5", "+1", "-", "1" * 320, "1" * 4001, "-" + "2" * 4000, "1" * 4000, "nan",
+                       "4.9e-324", "1E-400", "0.5e", "\"ñ\"", "[]", "1_0"])
+    if k < 4:
+        return str(r.below(41) - 20)
+    if k < 5:
+        return repr((r.unit() - 0.5) * 10.0 ** (r.below(40) - 20))
+    return f"{(r.unit() - 0.5) * 200:.{r.below(5)}f}"
+
+
+def ws(r):
+    return r.pick(["", "", " ", "\n", "\r\n  ", "\t"])
+
+
+def json_list(r, items):
+    return "[" + ws(r) + ("," + ws(r)).join(items) + ws(r) + "]"
+
+
+def grid_json(r):
+    h, w = 1 + r.below(5), 1 + r.below(5)
+    rate = odd_rate(r)
+    rows = [json_list(r, [json_number(r, rate) for _ in range(w)]) for _ in range(h)]
+    if r.below(10) == 0:
+        rows[r.below(h)] = json_list(r, [json_number(r, rate) for _ in range(w + 1)])
+    body = json_list(r, rows)
+    k = r.below(10)
+    if k < 4:
+        body = '{"values": ' + body + r.pick(["}", ', "name": "z"}', ', "values": [[1]]}', "}"])
+    elif k == 4:
+        body = r.pick(['{"rows": ' + body + "}", "3", '"x"', "[]", "[[]]", "[1, 2]", "{}", "[" * 70 + "]" * 70,
+                       "[" * 40 + "1" + "]" * 40, body + ",", body[:-1], "// c\n" + body, body + " x",
+                       '{"values": null}', "[[1], null]"])
+    return encode(r, ws(r) + body + ws(r))
+
+
+def points_json(r):
+    n = 3 + r.below(8) if r.below(10) else r.below(3)
+    span = r.pick([3, 10, 1000, 1000])
+    rate = odd_rate(r)
+    num = lambda: str(r.below(span) - span // 2) if r.below(4) else json_number(r, rate)  # noqa: E731
+    k = r.below(10)
+    if k < 5:
+        pts = [json_list(r, [num() for _ in range(3)]) for _ in range(n)]
+        if pts and r.below(10) == 0:
+            pts[r.below(n)] = json_list(r, [num() for _ in range(r.pick([2, 4]))])
+        if r.below(15) == 0:
+            pts.append(r.pick(["3", "null", '"p"', "{}"]))
+        body = '{"points": ' + json_list(r, pts) + r.pick(["}", ', "units": "m"}'])
+    elif k < 9:
+        cols = [json_list(r, [num() for _ in range(n + (r.below(12) == 0 and i == 2))]) for i in range(3)]
+        if r.below(12) == 0:
+            cols[r.below(3)] = r.pick(["3", "null", '"x"', "{}"])
+        keys = ["x", "y", "value"] if r.below(12) else ["x", "y", "v"]
+        body = "{" + ", ".join(f'"{key}": {c}' for key, c in zip(keys, cols)) + "}"
+    else:
+        body = r.pick(["[]", "{}", '{"points": 3}', '{"points": []}', '{"x": [], "y": [], "value": []}', "null",
+                       '{"points": [[1, 2, 3], [1, 2, 3], [4, 5, 6]]}', '{"points": [[0, 0, 1], [-0.0, 0, 2], [1, 1, 3]]}',
+                       '{"points": [[0, 0, 1], [1, 0, 2], [0, 1, null]]}'])
+    return encode(r, ws(r) + body + ws(r))
+
+
+def case(r, kind, i):
+    """(shape, format, name, bytes)."""
+    if kind == "misc":
+        shape = r.pick(["grid", "points"])
+        name = r.pick(ODD_NAMES)
+        fmt = r.pick(["", "", "csv", "json", "png", "frames", "npy", "pgm", "CSV"])
+        raw = (grid_csv if shape == "grid" else points_csv)(r) if r.below(2) else grid_json(r)
+        return shape, fmt, f"m{i:03d}-{name}", raw
+    shape = "points" if kind.startswith("points") else "grid"
+    base = kind.split("-")[-1]
+    make = {"grid-csv": grid_csv, "points-csv": points_csv, "pgm": pgm, "npy": npy, "grid-json": grid_json,
+            "points-json": points_json}[kind]
+    raw = make(r)
+    if r.below(5) == 0:
+        raw = mutate(r, raw)
+    fmt = "" if r.below(4) else base
+    return shape, fmt, f"d{i:03d}{r.pick(EXT[base])}", raw
+
+
+def canonical(d):
+    def bits(v):
+        return "nan" if v != v else struct.pack(">d", v).hex()
+
+    if isinstance(d, io.Grid):
+        parts = ["grid", str(d.width), str(d.height)] + [bits(v) for row in d.values for v in row]
+    else:
+        parts = ["points", str(len(d.xs))] + [bits(v) for v in d.xs + d.ys + d.vs]
+    return hashlib.sha256(" ".join(parts).encode()).hexdigest()
+
+
+def main():
+    r = SplitMix(0x5EED_0008)
+    out = []
+    with tempfile.TemporaryDirectory() as tmp:
+        here = os.getcwd()
+        os.chdir(tmp)
+        try:
+            i = 0
+            for kind, count in PER.items():
+                for _ in range(count):
+                    shape, fmt, name, raw = case(r, kind, i)
+                    i += 1
+                    with open(name, "wb") as fh:
+                        fh.write(raw)
+                    try:
+                        res = "ok:" + canonical(io.load(name, shape, fmt or None))
+                    except io.DataError as ex:
+                        res = "err:" + str(ex)
+                    os.remove(name)
+                    assert "\t" not in res and "\n" not in res and "\r" not in res, (name, res)
+                    out.append(f"{shape}\t{fmt}\t{name}\t{raw.hex()}\t{res}")
+        finally:
+            os.chdir(here)
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "dataio.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(out) + "\n")
+    bad = sum(1 for x in out if "\terr:" in x)
+    print(f"{path}: {len(out)} files, {bad} refused")
+
+
+if __name__ == "__main__":
+    main()

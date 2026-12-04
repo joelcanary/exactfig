@@ -72,7 +72,6 @@ doubles everywhere. The recipe pins the file by its SHA-256.
 """
 from __future__ import annotations
 
-import ast
 import hashlib
 import json
 import math
@@ -118,6 +117,7 @@ GATE_OPS = {"and": "0001", "or": "0111", "xor": "0110", "nand": "1110", "nor": "
 MAX_TERMS = 100_000
 MAX_PROOF_STEPS = 2_000_000
 MAX_DIGITS = 4000            # below the 4300-digit limit Python 3.11+ (and 3.10.7+) puts on int(str)
+MAX_JSON_DEPTH = 64
 FORMATS = {"grid": GRID_FORMATS, "points": POINT_FORMATS, "frames": FRAME_FORMATS, "image": IMAGE_FORMATS,
            "patterns": PATTERN_FORMATS, "boards": BOARD_FORMATS, "boxes": BOX_FORMATS, "colorings": COLORING_FORMATS, "instances": INSTANCE_FORMATS,
            "triangles": TRIANGLE_FORMATS, "curves": CURVE_FORMATS, "sequence": SEQUENCE_FORMATS, "primes": PRIME_FORMATS,
@@ -203,10 +203,12 @@ def decode_text(raw: bytes, path: str) -> str:
             return raw.decode("utf-16")
         except UnicodeDecodeError:
             raise DataError(f"{path}: damaged UTF-16 text; save it as UTF-8") from None
+    bom = 3 if raw.startswith(b"\xef\xbb\xbf") else 0
     try:
-        return raw.decode("utf-8-sig")
+        return raw[bom:].decode("utf-8")
     except UnicodeDecodeError as ex:
-        raise DataError(f"{path}: not UTF-8 text (byte {ex.start} is 0x{raw[ex.start]:02x}); save it as UTF-8") from None
+        at = bom + ex.start                        # the position in the file, the BOM counted
+        raise DataError(f"{path}: not UTF-8 text (byte {at} is 0x{raw[at]:02x}); save it as UTF-8") from None
 
 
 def read_text(path: str) -> str:
@@ -214,11 +216,61 @@ def read_text(path: str) -> str:
     return decode_text(_read(path), path)
 
 
-def _json(path: str):
+def _json_depth(text: str) -> int:
+    """The deepest nesting of [ and { outside strings (scanned before parsing, so that a deep file is refused the same
+    way on every Python: json.loads raises RecursionError on some versions and accepts the file on others)."""
+    depth = deepest = 0
+    in_str = esc = False
+    for ch in text:
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch in "[{":
+            depth += 1
+            deepest = max(deepest, depth)
+        elif ch in "]}":
+            depth -= 1
+    return deepest
+
+
+def parse_json(text: str, path: str, error=DataError):
+    """json.loads(text), the same on every Python: a file nested more than MAX_JSON_DEPTH deep or with an integer of more
+    than MAX_DIGITS digits is refused (json.loads raises RecursionError for the first on some versions, int() refuses
+    the second on 3.11+ and takes it before), and a syntax error has the same message everywhere. Raises `error`."""
+    if _json_depth(text) > MAX_JSON_DEPTH:
+        raise error(f"{path}: JSON nested more than {MAX_JSON_DEPTH} deep")
+
+    def integer(s):
+        n = len(s) - s.startswith("-")
+        if n > MAX_DIGITS:
+            raise error(f"{path}: an integer of {n} digits (at most {MAX_DIGITS})")
+        return int(s)
+
     try:
-        return json.loads(read_text(path))
+        return json.loads(text, parse_int=integer)
     except json.JSONDecodeError as ex:
-        raise DataError(f"{path}: not valid JSON ({ex.msg}, line {ex.lineno}, column {ex.colno})") from None
+        msg, pos = ex.msg, ex.pos
+        # Python 3.13 names a trailing comma at the comma ("Illegal trailing comma before end of array"); 3.12 reports
+        # the bracket after it ("Expecting value"). The newer message, on every Python.
+        closing = {"Expecting value": "]", "Expecting property name enclosed in double quotes": "}"}.get(msg)
+        if closing and text[pos:pos + 1] == closing:
+            before = text[:pos].rstrip(" \t\n\r")
+            if before.endswith(","):
+                pos = len(before) - 1
+                msg = "Illegal trailing comma before end of " + ("array" if closing == "]" else "object")
+        line = text.count("\n", 0, pos) + 1
+        col = pos - text.rfind("\n", 0, pos)
+        raise error(f"{path}: not valid JSON ({msg}, line {line}, column {col})") from None
+
+
+def _json(path: str):
+    return parse_json(read_text(path), path)
 
 
 def _read(path: str) -> bytes:
@@ -229,16 +281,27 @@ def _read(path: str) -> bytes:
         return fh.read()
 
 
+def _float(t: str):
+    """float(t) for ASCII text, else None. float() also reads the decimal digits of every script, and which characters
+    are digits depends on the Unicode version of the Python running it (3.14 reads digits that 3.12 refuses), so
+    a number is written in ASCII digits, the same for every reader."""
+    if not t.isascii():
+        return None
+    try:
+        return float(t)
+    except ValueError:
+        return None
+
+
 def _num(tok: str, where: str) -> float:
     t = tok.strip()
     if t in _MISSING:
         return math.nan
-    try:
-        v = float(t)
-    except ValueError:
+    v = _float(t)
+    if v is None:
         hint = (" (decimal commas are not read: write 1.5, not 1,5, and separate columns with ';' or tabs only if "
                 "the decimals use a point)") if re.search(r"[0-9],[0-9]", t) or re.search(r"[0-9];[0-9]", t) else ""
-        raise DataError(f"{where}: {tok!r} is not a number{hint}") from None
+        raise DataError(f"{where}: {ascii(tok)} is not a number{hint}") from None
     if math.isinf(v):
         raise DataError(f"{where}: infinite value")
     return v
@@ -303,11 +366,8 @@ def read_points_csv(path: str) -> Points:
 
 
 def _is_number(tok: str) -> bool:
-    try:
-        float(tok)
-        return True
-    except ValueError:
-        return tok.strip() in _MISSING
+    t = tok.strip()
+    return t in _MISSING or _float(t) is not None
 
 
 def _check_points(xs, ys, vs, path) -> Points:
@@ -361,6 +421,9 @@ def read_pgm(path: str) -> Grid:
         toks = data[pos:].split()
         if len(toks) < w * h:
             raise DataError(f"{path}: {len(toks)} samples, expected {w * h}")
+        for t in toks[:w * h]:
+            if not t.isdigit():                  # bytes: ASCII digits only (int() would also take a sign or "_")
+                raise DataError(f"{path}: sample {ascii(t.decode('latin-1'))} is not a number")
         vals = [int(t) for t in toks[:w * h]]
     if any(v > maxval for v in vals):
         raise DataError(f"{path}: a sample is larger than maxval {maxval}")
@@ -374,36 +437,118 @@ _NPY_KINDS = {"f": {2: "e", 4: "f", 8: "d"}, "i": {1: "b", 2: "h", 4: "i", 8: "q
               "b": {1: "?"}}
 
 
+_NPY_TOKEN = re.compile(r"[ \t\r\n]*(?:([{}()\[\]:,])|'([^'\\\r\n]*)'|\"([^\"\\\r\n]*)\"|(True|False)\b|(-?[0-9]+)\b)")
+
+
+def _npy_header(text: str):
+    """The header of a .npy file: a dict literal of strings, True/False, integers, tuples and lists, which is all NumPy
+    writes. Read by this small grammar, not by ast.literal_eval, whose errors (TypeError for {[]: 1}, RecursionError
+    for deep tuples, the limit on long integers) differ between Python versions. Returns None if it is not that."""
+    toks, pos = [], 0
+    while True:
+        m = _NPY_TOKEN.match(text, pos)
+        if not m:
+            if text[pos:].strip(" \t\r\n"):
+                return None
+            break
+        pos = m.end()
+        punct, s1, s2, b, n = m.groups()
+        if punct:
+            toks.append(punct)
+        elif s1 is not None or s2 is not None:
+            toks.append(("s", s1 if s1 is not None else s2))
+        elif b:
+            toks.append(("b", b == "True"))
+        else:
+            digits = n.lstrip("-")
+            if len(digits) > 40 or (len(digits) > 1 and digits[0] == "0" and digits.strip("0")):
+                return None                     # Python refuses leading zeros (07); 00 is 0
+            toks.append(("i", int(n)))
+    i = 0
+
+    def value(depth):
+        nonlocal i
+        if i >= len(toks) or depth > 8:
+            raise ValueError
+        t = toks[i]
+        i += 1
+        if isinstance(t, tuple):
+            return t[1]
+        if t not in ("(", "["):
+            raise ValueError
+        close = ")" if t == "(" else "]"
+        items, comma = [], False
+        while True:
+            if i < len(toks) and toks[i] == close:
+                i += 1
+                if close == "]":
+                    return items
+                return tuple(items) if (len(items) != 1 or comma) else items[0]   # (5) is 5, (5,) a tuple
+            items.append(value(depth + 1))
+            if i < len(toks) and toks[i] == ",":
+                i += 1
+                comma = True
+            elif not (i < len(toks) and toks[i] == close):
+                raise ValueError
+
+    try:
+        if not toks or toks[0] != "{":
+            return None
+        i, meta = 1, {}
+        while True:
+            if i < len(toks) and toks[i] == "}":
+                i += 1
+                break
+            k = toks[i] if i < len(toks) else None
+            if not (isinstance(k, tuple) and k[0] == "s") or i + 1 >= len(toks) or toks[i + 1] != ":":
+                return None
+            i += 2
+            meta[k[1]] = value(0)
+            if i < len(toks) and toks[i] == ",":
+                i += 1
+            elif not (i < len(toks) and toks[i] == "}"):
+                return None
+        return meta if i == len(toks) else None
+    except ValueError:
+        return None
+
+
 def read_npy(path: str) -> Grid:
     """A grid from a NumPy .npy file (format 1–3, 2-D, C or Fortran order, numeric or bool dtype, either byte
-    order). The header is parsed as a literal, never executed; object and structured arrays are refused."""
+    order). The header is read by a small grammar, never evaluated; object and structured arrays are refused."""
     data = _read(path)
     if data[:6] != b"\x93NUMPY":
         raise DataError(f"{path}: not a .npy file")
+    if len(data) < 8:
+        raise DataError(f"{path}: the .npy header is truncated")
     major = data[6]
-    if major == 1:
-        hlen, start = struct.unpack("<H", data[8:10])[0], 10
-    elif major in (2, 3):
-        hlen, start = struct.unpack("<I", data[8:12])[0], 12
-    else:
+    if major not in (1, 2, 3):
         raise DataError(f"{path}: .npy format {major} is not supported")
-    header = data[start:start + hlen].decode("latin-1" if major < 3 else "utf-8")
+    start = 10 if major == 1 else 12
+    if len(data) < start:
+        raise DataError(f"{path}: the .npy header is truncated")
+    hlen = struct.unpack("<H", data[8:10])[0] if major == 1 else struct.unpack("<I", data[8:12])[0]
+    if len(data) < start + hlen:
+        raise DataError(f"{path}: the .npy header is truncated")
     try:
-        meta = ast.literal_eval(header.strip())   # a Python literal (dict of str/bool/tuple): evaluated, never executed
-    except (ValueError, SyntaxError):
+        header = data[start:start + hlen].decode("latin-1" if major < 3 else "utf-8")
+    except UnicodeDecodeError:
         raise DataError(f"{path}: bad .npy header") from None
-    if not isinstance(meta, dict) or set(meta) != {"descr", "fortran_order", "shape"}:
+    meta = _npy_header(header)
+    if meta is None or set(meta) != {"descr", "fortran_order", "shape"} or not isinstance(meta["fortran_order"], bool):
         raise DataError(f"{path}: bad .npy header")
     descr, fortran, shape = meta["descr"], meta["fortran_order"], meta["shape"]
     if not isinstance(descr, str) or len(descr) < 3 or descr[0] not in "<>|=":
-        raise DataError(f"{path}: unsupported dtype {descr!r} (structured and object arrays are refused)")
-    kind, size = descr[1], int(descr[2:]) if descr[2:].isdigit() else -1
+        raise DataError(f"{path}: unsupported dtype {ascii(descr)} (structured and object arrays are refused)")
+    digits = descr[2:]
+    kind, size = descr[1], int(digits) if digits.isascii() and digits.isdigit() else -1
     code = _NPY_KINDS.get(kind, {}).get(size)
     if code is None:
-        raise DataError(f"{path}: unsupported dtype {descr!r}")
+        raise DataError(f"{path}: unsupported dtype {ascii(descr)}")
     order = ">" if descr[0] == ">" else "<"
-    if not (isinstance(shape, tuple) and len(shape) == 2 and all(isinstance(n, int) and n > 0 for n in shape)):
-        raise DataError(f"{path}: a grid must be a 2-D array, the shape is {shape!r}")
+    if not (isinstance(shape, tuple) and len(shape) == 2
+            and all(isinstance(n, int) and not isinstance(n, bool) and n > 0 for n in shape)):
+        raise DataError(f"{path}: a grid must be a 2-D array, the shape is {ascii(shape)}")
     h, w = shape
     if w * h > MAX_CELLS:
         raise DataError(f"{path}: {w}×{h} cells is more than the limit of {MAX_CELLS}")
@@ -447,8 +592,12 @@ def _json_num(v, where):
     if v is None:
         return math.nan
     if isinstance(v, bool) or not isinstance(v, (int, float)):
-        raise DataError(f"{where}: {v!r} is not a number")
-    return _num(repr(float(v)), where)
+        raise DataError(f"{where}: {ascii(v)} is not a number")
+    try:
+        x = float(v)
+    except OverflowError:                        # an integer beyond the largest double
+        raise DataError(f"{where}: an integer too large for a double") from None
+    return _num(repr(x), where)
 
 
 def read_grid_json(path: str) -> Grid:
@@ -470,6 +619,8 @@ def read_points_json(path: str) -> Points:
         cols = list(zip(*pts)) if pts else ([], [], [])
     elif isinstance(obj, dict) and {"x", "y", "value"} <= set(obj):
         cols = (obj["x"], obj["y"], obj["value"])
+        if not all(isinstance(c, list) for c in cols):
+            raise DataError(f"{path}: x, y and value must be lists")
         if len({len(c) for c in cols}) != 1:
             raise DataError(f"{path}: x, y and value have different lengths")
     else:

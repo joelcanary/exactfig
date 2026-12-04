@@ -1,0 +1,866 @@
+//! Data files of the data generators: the Rust port of the grid and points readers of `exactfig/data/io.py`.
+//!
+//! grid    .csv/.tsv/.txt (delimited numbers, `#` comments, empty/nan/NA missing), .pgm (P2/P5, 8 or 16 bits), .npy
+//!         (format 1–3, 2-D, C or Fortran order, float16/32/64, signed and unsigned integers, bool), .json
+//! points  .csv/.tsv/.txt (three columns, optional header), .json
+//!
+//! Every reader gives the doubles Python gives and refuses a bad file with Python's message, word for word. A file is
+//! data, never code: the .npy header is read by a small grammar, nothing is evaluated, and sizes are capped.
+
+use crate::json::{self, Json, ParseError};
+use crate::pystr::{py_ascii, py_float, split_ws, splitlines, strip};
+use std::collections::HashMap;
+
+pub const MAX_BYTES: u64 = 64 * 1024 * 1024;
+pub const MAX_CELLS: u64 = 4096 * 4096;
+pub const MAX_POINTS: usize = 200_000;
+pub const MAX_DIGITS: usize = 4000;
+pub const MAX_JSON_DEPTH: usize = 64;
+
+pub const GRID_FORMATS: [&str; 4] = ["csv", "pgm", "npy", "json"];
+pub const POINT_FORMATS: [&str; 2] = ["csv", "json"];
+/// The extensions `format_of` knows, sorted as Python's sorted(_EXT) lists them.
+const EXT: [(&str, &str); 8] = [
+    (".csv", "csv"),
+    (".json", "json"),
+    (".npy", "npy"),
+    (".pgm", "pgm"),
+    (".png", "png"),
+    (".ppm", "ppm"),
+    (".tsv", "csv"),
+    (".txt", "csv"),
+];
+const MISSING: [&str; 8] = ["", "nan", "NaN", "NAN", "NA", "na", "null", "None"];
+
+/// `values[y * width + x]`, y = 0 at the top; missing values are NaN.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Grid {
+    pub width: usize,
+    pub height: usize,
+    pub values: Vec<f64>,
+}
+
+impl Grid {
+    pub fn at(&self, x: usize, y: usize) -> f64 {
+        self.values[y * self.width + x]
+    }
+
+    pub fn finite(&self) -> Vec<f64> {
+        self.values.iter().copied().filter(|v| !v.is_nan()).collect()
+    }
+}
+
+/// Scattered samples (x, y, value).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Points {
+    pub xs: Vec<f64>,
+    pub ys: Vec<f64>,
+    pub vs: Vec<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Data {
+    Grid(Grid),
+    Points(Points),
+}
+
+/// The formats a shape of data can be read from (`io.FORMATS`), for the shapes ported so far.
+pub fn formats(shape: &str) -> &'static [&'static str] {
+    match shape {
+        "grid" => &GRID_FORMATS,
+        "points" => &POINT_FORMATS,
+        _ => &[],
+    }
+}
+
+/// os.path.splitext(path)[1].lower(): the extension of the last component, a leading dot not counting.
+fn extension(path: &str) -> String {
+    let name = &path[path.rfind('/').map_or(0, |i| i + 1)..];
+    let stem_start = name.len() - name.trim_start_matches('.').len();
+    match name[stem_start..].rfind('.') {
+        Some(i) => name[stem_start + i..].to_lowercase(),
+        None => String::new(),
+    }
+}
+
+/// The reader to use when the recipe gives no format: the one for the file's extension.
+pub fn format_of(path: &str) -> Result<&'static str, String> {
+    let ext = extension(path);
+    match EXT.iter().find(|(e, _)| *e == ext) {
+        Some((_, f)) => Ok(f),
+        None => {
+            let known: Vec<&str> = EXT.iter().map(|(e, _)| *e).collect();
+            Err(format!(
+                "{path}: unknown data format (give 'format', or use one of {})",
+                known.join(", ")
+            ))
+        }
+    }
+}
+
+/// The file's bytes, within the size limit (`io._read`).
+pub fn read_file(path: &str) -> Result<Vec<u8>, String> {
+    let size = std::fs::metadata(path).map_err(|e| format!("{path}: {e}"))?.len();
+    if size > MAX_BYTES {
+        return Err(format!("{path}: {size} bytes is more than the {MAX_BYTES}-byte limit"));
+    }
+    std::fs::read(path).map_err(|e| format!("{path}: {e}"))
+}
+
+/// Read `raw`, the bytes of `path`, as `shape` data in format `fmt` (`io.load` after the file is read).
+pub fn load_bytes(path: &str, raw: &[u8], shape: &str, fmt: &str) -> Result<Data, String> {
+    match (shape, fmt) {
+        ("grid", "csv") => read_grid_csv(path, raw).map(Data::Grid),
+        ("grid", "pgm") => read_pgm(path, raw).map(Data::Grid),
+        ("grid", "npy") => read_npy(path, raw).map(Data::Grid),
+        ("grid", "json") => read_grid_json(path, raw).map(Data::Grid),
+        ("points", "csv") => read_points_csv(path, raw).map(Data::Points),
+        ("points", "json") => read_points_json(path, raw).map(Data::Points),
+        _ => Err(format!(
+            "{path}: {} cannot hold {shape} data (use one of {})",
+            crate::json::py_str_repr(fmt),
+            formats(shape).join(", ")
+        )),
+    }
+}
+
+fn text(raw: &[u8], path: &str) -> Result<String, String> {
+    json::decode_text(raw, path).map_err(|e| e.0)
+}
+
+// ------------------------------------------------------------------------------------------------ numbers and tables
+
+fn float_ascii(t: &str) -> Option<f64> {
+    if t.is_ascii() {
+        py_float(t)
+    } else {
+        None
+    }
+}
+
+fn digit_sep_digit(t: &str, sep: u8) -> bool {
+    t.as_bytes()
+        .windows(3)
+        .any(|w| w[0].is_ascii_digit() && w[1] == sep && w[2].is_ascii_digit())
+}
+
+/// `io._num`: a token as a double; NaN for the missing-value spellings; Python's message otherwise.
+fn num(tok: &str, at: &str) -> Result<f64, String> {
+    let t = strip(tok);
+    if MISSING.contains(&t) {
+        return Ok(f64::NAN);
+    }
+    let Some(v) = float_ascii(t) else {
+        let hint = if digit_sep_digit(t, b',') || digit_sep_digit(t, b';') {
+            " (decimal commas are not read: write 1.5, not 1,5, and separate columns with ';' or tabs only if the \
+             decimals use a point)"
+        } else {
+            ""
+        };
+        return Err(format!("{at}: {} is not a number{hint}", py_ascii(tok)));
+    };
+    if v.is_infinite() {
+        return Err(format!("{at}: infinite value"));
+    }
+    Ok(v)
+}
+
+fn is_number(tok: &str) -> bool {
+    let t = strip(tok);
+    MISSING.contains(&t) || float_ascii(t).is_some()
+}
+
+/// `io._table`: (line number, tokens) of the lines that are not empty after removing `#` comments; the separator is
+/// the first of `,` `;` tab found in the first such line, else runs of whitespace.
+fn table(text: &str) -> Vec<(usize, Vec<String>)> {
+    let lines: Vec<(usize, &str)> = splitlines(text)
+        .into_iter()
+        .enumerate()
+        .map(|(i, ln)| (i + 1, strip(ln.split('#').next().unwrap())))
+        .filter(|(_, ln)| !ln.is_empty())
+        .collect();
+    let Some(&(_, first)) = lines.first() else {
+        return vec![];
+    };
+    let sep = [',', ';', '\t'].into_iter().find(|s| first.contains(*s));
+    lines
+        .into_iter()
+        .map(|(n, ln)| {
+            let toks = match sep {
+                Some(s) => ln.split(s).map(|t| strip(t).to_string()).collect(),
+                None => split_ws(ln).into_iter().map(String::from).collect(),
+            };
+            (n, toks)
+        })
+        .collect()
+}
+
+/// `io._check_grid`.
+fn check_grid(rows: Vec<Vec<f64>>, path: &str) -> Result<Grid, String> {
+    if rows.is_empty() || rows[0].is_empty() {
+        return Err(format!("{path}: no data"));
+    }
+    let w = rows[0].len();
+    for (i, r) in rows.iter().enumerate() {
+        if r.len() != w {
+            return Err(format!(
+                "{path}: row {} has {} values, the first row has {w}",
+                i + 1,
+                r.len()
+            ));
+        }
+    }
+    if (w as u64) * (rows.len() as u64) > MAX_CELLS {
+        return Err(format!(
+            "{path}: {w}×{} cells is more than the limit of {MAX_CELLS}",
+            rows.len()
+        ));
+    }
+    if rows.iter().all(|r| r.iter().all(|v| v.is_nan())) {
+        return Err(format!("{path}: every value is missing"));
+    }
+    let height = rows.len();
+    Ok(Grid {
+        width: w,
+        height,
+        values: rows.into_iter().flatten().collect(),
+    })
+}
+
+pub fn read_grid_csv(path: &str, raw: &[u8]) -> Result<Grid, String> {
+    let text = text(raw, path)?;
+    let mut rows = Vec::new();
+    for (n, toks) in table(&text) {
+        let at = format!("{path}:{n}");
+        rows.push(toks.iter().map(|t| num(t, &at)).collect::<Result<Vec<_>, _>>()?);
+    }
+    check_grid(rows, path)
+}
+
+pub fn read_points_csv(path: &str, raw: &[u8]) -> Result<Points, String> {
+    let text = text(raw, path)?;
+    let mut tab = table(&text);
+    if !tab.is_empty() && !is_number(&tab[0].1[0]) {
+        tab.remove(0); // a header row of names
+    }
+    let (mut xs, mut ys, mut vs) = (vec![], vec![], vec![]);
+    for (n, toks) in tab {
+        if toks.len() != 3 {
+            return Err(format!(
+                "{path}:{n}: a point needs three columns (x, y, value), found {}",
+                toks.len()
+            ));
+        }
+        let at = format!("{path}:{n}");
+        let (x, y, v) = (num(&toks[0], &at)?, num(&toks[1], &at)?, num(&toks[2], &at)?);
+        if x.is_nan() || y.is_nan() || v.is_nan() {
+            return Err(format!(
+                "{path}:{n}: a scattered sample cannot have a missing coordinate or value"
+            ));
+        }
+        xs.push(x);
+        ys.push(y);
+        vs.push(v);
+    }
+    check_points(xs, ys, vs, path)
+}
+
+/// `io._check_points`.
+fn check_points(xs: Vec<f64>, ys: Vec<f64>, vs: Vec<f64>, path: &str) -> Result<Points, String> {
+    if xs.len() < 3 {
+        return Err(format!("{path}: at least 3 points are needed, found {}", xs.len()));
+    }
+    if xs.len() > MAX_POINTS {
+        return Err(format!(
+            "{path}: {} points is more than the limit of {MAX_POINTS}",
+            xs.len()
+        ));
+    }
+    // a set of (x, y) as Python's: -0.0 == 0.0 (no NaN gets here)
+    let key = |v: f64| if v == 0.0 { 0u64 } else { v.to_bits() };
+    let mut seen = std::collections::HashSet::with_capacity(xs.len());
+    for (&x, &y) in xs.iter().zip(&ys) {
+        if !seen.insert((key(x), key(y))) {
+            return Err(format!(
+                "{path}: duplicate point ({}, {})",
+                crate::fmath::py_repr(x),
+                crate::fmath::py_repr(y)
+            ));
+        }
+    }
+    Ok(Points { xs, ys, vs })
+}
+
+// ------------------------------------------------------------------------------------------------ Netpbm (PGM)
+
+fn is_space_byte(b: u8) -> bool {
+    matches!(b, b' ' | b'\t' | b'\n' | b'\x0b' | b'\x0c' | b'\r')
+}
+
+/// A decimal integer read from ASCII digits: its value saturated at u64::MAX, and its exact text (leading zeros gone).
+fn digits_value(d: &[u8]) -> (u64, String) {
+    let t = std::str::from_utf8(d).unwrap().trim_start_matches('0');
+    let text = if t.is_empty() { "0".to_string() } else { t.to_string() };
+    let v = text.parse::<u64>().unwrap_or(u64::MAX);
+    (v, text)
+}
+
+pub fn read_pgm(path: &str, data: &[u8]) -> Result<Grid, String> {
+    let magic = &data[..data.len().min(2)];
+    if magic != b"P2" && magic != b"P5" {
+        return Err(format!("{path}: not a PGM file (P2 or P5)"));
+    }
+    let mut pos = 2;
+    let mut head: Vec<(u64, String)> = Vec::new();
+    while head.len() < 3 {
+        while pos < data.len() && is_space_byte(data[pos]) {
+            pos += 1;
+        }
+        if data.get(pos) == Some(&b'#') {
+            while pos < data.len() && data[pos] != b'\n' && data[pos] != b'\r' {
+                pos += 1;
+            }
+            continue;
+        }
+        let start = pos;
+        while pos < data.len() && data[pos].is_ascii_digit() {
+            pos += 1;
+        }
+        if start == pos {
+            return Err(format!("{path}: bad PGM header"));
+        }
+        head.push(digits_value(&data[start..pos]));
+    }
+    let (w, h, maxval) = (head[0].0, head[1].0, head[2].0);
+    if !(w > 0 && h > 0 && 0 < maxval && maxval < 65536) {
+        return Err(format!("{path}: bad PGM size or maxval"));
+    }
+    if w.saturating_mul(h) > MAX_CELLS {
+        return Err(format!(
+            "{path}: {}×{} cells is more than the limit of {MAX_CELLS}",
+            head[0].1, head[1].1
+        ));
+    }
+    let n = (w * h) as usize;
+    let vals: Vec<u64> = if magic == b"P5" {
+        pos += 1; // exactly one whitespace byte before the raster
+        let nb = if maxval < 256 { 1 } else { 2 };
+        let raw = data
+            .get(pos.min(data.len())..(pos + n * nb).min(data.len()))
+            .unwrap_or(&[]);
+        if raw.len() != n * nb {
+            return Err(format!("{path}: the raster is truncated"));
+        }
+        if nb == 1 {
+            raw.iter().map(|&b| b as u64).collect()
+        } else {
+            raw.chunks_exact(2)
+                .map(|c| u16::from_be_bytes([c[0], c[1]]) as u64)
+                .collect()
+        }
+    } else {
+        let rest = if pos < data.len() { &data[pos..] } else { &[][..] };
+        let toks: Vec<&[u8]> = rest.split(|&b| is_space_byte(b)).filter(|t| !t.is_empty()).collect();
+        if toks.len() < n {
+            return Err(format!("{path}: {} samples, expected {n}", toks.len()));
+        }
+        for t in &toks[..n] {
+            if !t.iter().all(u8::is_ascii_digit) {
+                let s: String = t.iter().map(|&b| b as char).collect(); // latin-1
+                return Err(format!("{path}: sample {} is not a number", py_ascii(&s)));
+            }
+        }
+        toks[..n].iter().map(|t| digits_value(t).0).collect()
+    };
+    if vals.iter().any(|&v| v > maxval) {
+        return Err(format!("{path}: a sample is larger than maxval {maxval}"));
+    }
+    Ok(Grid {
+        width: w as usize,
+        height: h as usize,
+        values: vals.into_iter().map(|v| v as f64).collect(),
+    })
+}
+
+// ------------------------------------------------------------------------------------------------ NumPy .npy
+
+/// A value of a .npy header: what the grammar of `io._npy_header` admits.
+#[derive(Debug, Clone, PartialEq)]
+enum Lit {
+    Str(String),
+    Bool(bool),
+    /// sign and exact decimal digits (no leading zeros; "0" never negative)
+    Int(bool, String),
+    Tuple(Vec<Lit>),
+    List(Vec<Lit>),
+}
+
+impl Lit {
+    /// Python's ascii() of the value.
+    fn ascii(&self) -> String {
+        let join = |v: &[Lit]| v.iter().map(Lit::ascii).collect::<Vec<_>>().join(", ");
+        match self {
+            Lit::Str(s) => py_ascii(s),
+            Lit::Bool(b) => (if *b { "True" } else { "False" }).into(),
+            Lit::Int(neg, d) => format!("{}{d}", if *neg { "-" } else { "" }),
+            Lit::Tuple(v) if v.len() == 1 => format!("({},)", v[0].ascii()),
+            Lit::Tuple(v) => format!("({})", join(v)),
+            Lit::List(v) => format!("[{}]", join(v)),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum Tok {
+    P(char),
+    V(Lit),
+}
+
+/// Python's \w for the \b after a word token: letters, digits and underscore (Unicode). Which non-ASCII characters
+/// count cannot change the outcome: two values side by side are refused by the grammar either way.
+fn is_word(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+
+fn npy_tokens(text: &str) -> Option<Vec<Tok>> {
+    let mut toks = Vec::new();
+    let mut rest = text;
+    loop {
+        let t = rest.trim_start_matches([' ', '\t', '\r', '\n']);
+        let boundary = |s: &str| !s.chars().next().is_some_and(is_word);
+        let Some(c) = t.chars().next() else { break };
+        if "{}()[]:,".contains(c) {
+            toks.push(Tok::P(c));
+            rest = &t[1..];
+            continue;
+        }
+        if c == '\'' || c == '"' {
+            let body = &t[1..];
+            if let Some(end) = body.find([c, '\\', '\r', '\n']) {
+                if body[end..].starts_with(c) {
+                    toks.push(Tok::V(Lit::Str(body[..end].to_string())));
+                    rest = &body[end + 1..];
+                    continue;
+                }
+            }
+            return None;
+        }
+        let mut matched = false;
+        for (word, b) in [("True", true), ("False", false)] {
+            if let Some(after) = t.strip_prefix(word) {
+                if boundary(after) {
+                    toks.push(Tok::V(Lit::Bool(b)));
+                    rest = after;
+                    matched = true;
+                    break;
+                }
+            }
+        }
+        if matched {
+            continue;
+        }
+        let (neg, body) = match t.strip_prefix('-') {
+            Some(b) => (true, b),
+            None => (false, t),
+        };
+        let nd = body.bytes().take_while(u8::is_ascii_digit).count();
+        if nd > 0 && boundary(&body[nd..]) {
+            let digits = &body[..nd];
+            let trimmed = digits.trim_start_matches('0');
+            if nd > 40 || (nd > 1 && digits.starts_with('0') && !trimmed.is_empty()) {
+                return None; // Python refuses leading zeros (07); 00 is 0
+            }
+            let d = if trimmed.is_empty() {
+                "0".to_string()
+            } else {
+                trimmed.to_string()
+            };
+            toks.push(Tok::V(Lit::Int(neg && d != "0", d)));
+            rest = &body[nd..];
+            continue;
+        }
+        return None;
+    }
+    Some(toks)
+}
+
+/// `io._npy_header`: the dict of a .npy header, or None.
+fn npy_header(text: &str) -> Option<HashMap<String, Lit>> {
+    let toks = npy_tokens(text)?;
+    fn value(toks: &[Tok], i: &mut usize, depth: usize) -> Option<Lit> {
+        if *i >= toks.len() || depth > 8 {
+            return None;
+        }
+        let t = toks[*i].clone();
+        *i += 1;
+        let close = match t {
+            Tok::V(v) => return Some(v),
+            Tok::P('(') => ')',
+            Tok::P('[') => ']',
+            Tok::P(_) => return None,
+        };
+        let (mut items, mut comma) = (Vec::new(), false);
+        loop {
+            if toks.get(*i) == Some(&Tok::P(close)) {
+                *i += 1;
+                if close == ']' {
+                    return Some(Lit::List(items));
+                }
+                return Some(if items.len() != 1 || comma {
+                    Lit::Tuple(items)
+                } else {
+                    items.pop().unwrap()
+                });
+            }
+            items.push(value(toks, i, depth + 1)?);
+            if toks.get(*i) == Some(&Tok::P(',')) {
+                *i += 1;
+                comma = true;
+            } else if toks.get(*i) != Some(&Tok::P(close)) {
+                return None;
+            }
+        }
+    }
+    if toks.first() != Some(&Tok::P('{')) {
+        return None;
+    }
+    let mut i = 1;
+    let mut meta = HashMap::new();
+    loop {
+        if toks.get(i) == Some(&Tok::P('}')) {
+            i += 1;
+            break;
+        }
+        let Some(Tok::V(Lit::Str(k))) = toks.get(i).cloned() else {
+            return None;
+        };
+        if toks.get(i + 1) != Some(&Tok::P(':')) {
+            return None;
+        }
+        i += 2;
+        let v = value(&toks, &mut i, 0)?;
+        meta.insert(k, v);
+        if toks.get(i) == Some(&Tok::P(',')) {
+            i += 1;
+        } else if toks.get(i) != Some(&Tok::P('}')) {
+            return None;
+        }
+    }
+    if i == toks.len() {
+        Some(meta)
+    } else {
+        None
+    }
+}
+
+fn half_to_f64(h: u16) -> f64 {
+    let sign = if h >> 15 == 1 { -1.0 } else { 1.0 };
+    let e = ((h >> 10) & 0x1f) as i32;
+    let m = (h & 0x3ff) as f64;
+    sign * match e {
+        0 => m * crate::fmath::scalbn(1.0, -24),
+        31 if m == 0.0 => f64::INFINITY,
+        31 => f64::NAN,
+        _ => (1024.0 + m) * crate::fmath::scalbn(1.0, e - 25),
+    }
+}
+
+pub fn read_npy(path: &str, data: &[u8]) -> Result<Grid, String> {
+    if data.len() < 6 || &data[..6] != b"\x93NUMPY" {
+        return Err(format!("{path}: not a .npy file"));
+    }
+    let truncated = || format!("{path}: the .npy header is truncated");
+    if data.len() < 8 {
+        return Err(truncated());
+    }
+    let major = data[6];
+    if !(1..=3).contains(&major) {
+        return Err(format!("{path}: .npy format {major} is not supported"));
+    }
+    let start = if major == 1 { 10 } else { 12 };
+    if data.len() < start {
+        return Err(truncated());
+    }
+    let hlen = if major == 1 {
+        u16::from_le_bytes([data[8], data[9]]) as usize
+    } else {
+        u32::from_le_bytes([data[8], data[9], data[10], data[11]]) as usize
+    };
+    if data.len() < start + hlen {
+        return Err(truncated());
+    }
+    let bad = || format!("{path}: bad .npy header");
+    let hb = &data[start..start + hlen];
+    let header: String = if major < 3 {
+        hb.iter().map(|&b| b as char).collect() // latin-1
+    } else {
+        std::str::from_utf8(hb).map_err(|_| bad())?.to_string()
+    };
+    let meta = npy_header(&header).ok_or_else(bad)?;
+    let mut keys: Vec<&str> = meta.keys().map(String::as_str).collect();
+    keys.sort();
+    if keys != ["descr", "fortran_order", "shape"] {
+        return Err(bad());
+    }
+    let Lit::Bool(fortran) = meta["fortran_order"] else {
+        return Err(bad());
+    };
+    let descr = &meta["descr"];
+    let d: Vec<char> = match descr {
+        Lit::Str(s) => s.chars().collect(),
+        _ => vec![],
+    };
+    if d.len() < 3 || !"<>|=".contains(d[0]) {
+        return Err(format!(
+            "{path}: unsupported dtype {} (structured and object arrays are refused)",
+            descr.ascii()
+        ));
+    }
+    let digits: String = d[2..].iter().collect();
+    let size: i64 = if digits.bytes().all(|b| b.is_ascii_digit()) {
+        digits.parse::<i64>().unwrap_or(-1)
+    } else {
+        -1
+    };
+    let code = match (d[1], size) {
+        ('f', 2) => 'e',
+        ('f', 4) => 'f',
+        ('f', 8) => 'd',
+        ('i', 1) => 'b',
+        ('i', 2) => 'h',
+        ('i', 4) => 'i',
+        ('i', 8) => 'q',
+        ('u', 1) => 'B',
+        ('u', 2) => 'H',
+        ('u', 4) => 'I',
+        ('u', 8) => 'Q',
+        ('b', 1) => '?',
+        _ => return Err(format!("{path}: unsupported dtype {}", descr.ascii())),
+    };
+    let big = d[0] == '>';
+    let shape = &meta["shape"];
+    let dims: Option<Vec<u64>> = match shape {
+        Lit::Tuple(v) if v.len() == 2 => v
+            .iter()
+            .map(|n| match n {
+                Lit::Int(false, s) if s != "0" => Some(s.parse::<u64>().unwrap_or(u64::MAX)),
+                _ => None,
+            })
+            .collect(),
+        _ => None,
+    };
+    let Some(dims) = dims else {
+        return Err(format!(
+            "{path}: a grid must be a 2-D array, the shape is {}",
+            shape.ascii()
+        ));
+    };
+    let (h, w) = (dims[0], dims[1]);
+    if w.saturating_mul(h) > MAX_CELLS {
+        let Lit::Tuple(v) = shape else { unreachable!() };
+        return Err(format!(
+            "{path}: {}×{} cells is more than the limit of {MAX_CELLS}",
+            v[1].ascii(),
+            v[0].ascii()
+        ));
+    }
+    let (w, h, size) = (w as usize, h as usize, size as usize);
+    let body = &data[start + hlen..];
+    if body.len() != w * h * size {
+        return Err(format!("{path}: {} data bytes, expected {}", body.len(), w * h * size));
+    }
+    let flat: Vec<f64> = body
+        .chunks_exact(size)
+        .map(|c| {
+            let mut b = [0u8; 8];
+            b[..size].copy_from_slice(c);
+            if big {
+                b[..size].reverse();
+            }
+            match code {
+                'e' => half_to_f64(u16::from_le_bytes([b[0], b[1]])),
+                'f' => f32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f64,
+                'd' => f64::from_le_bytes(b),
+                'b' => b[0] as i8 as f64,
+                'h' => i16::from_le_bytes([b[0], b[1]]) as f64,
+                'i' => i32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f64,
+                'q' => i64::from_le_bytes(b) as f64,
+                'B' => b[0] as f64,
+                'H' => u16::from_le_bytes([b[0], b[1]]) as f64,
+                'I' => u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f64,
+                'Q' => u64::from_le_bytes(b) as f64,
+                _ => (b[0] != 0) as u8 as f64, // '?'
+            }
+        })
+        .collect();
+    let rows: Vec<Vec<f64>> = (0..h)
+        .map(|y| {
+            if fortran {
+                (0..w).map(|x| flat[x * h + y]).collect()
+            } else {
+                flat[y * w..(y + 1) * w].to_vec()
+            }
+        })
+        .collect();
+    if rows.iter().flatten().any(|v| v.is_infinite()) {
+        return Err(format!("{path}: infinite value"));
+    }
+    check_grid(rows, path)
+}
+
+// ------------------------------------------------------------------------------------------------ JSON
+
+/// `io._json`: the JSON value of a data file, deep nesting and over-long integers refused as Python refuses them.
+fn read_json(path: &str, raw: &[u8]) -> Result<Json, String> {
+    let text = text(raw, path)?;
+    if json::depth(&text) > MAX_JSON_DEPTH {
+        return Err(format!("{path}: JSON nested more than {MAX_JSON_DEPTH} deep"));
+    }
+    if text.starts_with('\u{feff}') {
+        // a second BOM (the first was taken off by `text`): json.loads refuses it before parsing
+        return Err(format!(
+            "{path}: not valid JSON (Unexpected UTF-8 BOM (decode using utf-8-sig), line 1, column 1)"
+        ));
+    }
+    json::parse_limited(&text, Some(MAX_DIGITS)).map_err(|e| match e {
+        ParseError::Syntax { msg, line, col, .. } => {
+            format!("{path}: not valid JSON ({msg}, line {line}, column {col})")
+        }
+        ParseError::LongInt(n) => format!("{path}: an integer of {n} digits (at most {MAX_DIGITS})"),
+    })
+}
+
+/// `io._json_num`.
+fn json_num(v: &Json, at: &str) -> Result<f64, String> {
+    let x = match v {
+        Json::Null => return Ok(f64::NAN),
+        Json::Float(x) => *x,
+        Json::Int(t) => match t.parse::<f64>() {
+            Ok(x) if x.is_finite() => x,
+            _ => return Err(format!("{at}: an integer too large for a double")),
+        },
+        other => return Err(format!("{at}: {} is not a number", other.py_ascii())),
+    };
+    if x.is_infinite() {
+        return Err(format!("{at}: infinite value"));
+    }
+    Ok(x)
+}
+
+pub fn read_grid_json(path: &str, raw: &[u8]) -> Result<Grid, String> {
+    let obj = read_json(path, raw)?;
+    let rows = match &obj {
+        Json::Obj(_) => obj.get("values"),
+        other => Some(other),
+    };
+    let rows = match rows {
+        Some(Json::Arr(rs)) if rs.iter().all(|r| matches!(r, Json::Arr(_))) => rs,
+        _ => return Err(format!("{path}: expected {{\"values\": [[…], …]}} or a list of rows")),
+    };
+    let mut out = Vec::with_capacity(rows.len());
+    for r in rows {
+        let Json::Arr(r) = r else { unreachable!() };
+        out.push(r.iter().map(|v| json_num(v, path)).collect::<Result<Vec<_>, _>>()?);
+    }
+    check_grid(out, path)
+}
+
+pub fn read_points_json(path: &str, raw: &[u8]) -> Result<Points, String> {
+    let obj = read_json(path, raw)?;
+    let is_obj = matches!(obj, Json::Obj(_));
+    let cols: [Vec<&Json>; 3] = if is_obj && obj.get("points").is_some() {
+        let pts = match obj.get("points") {
+            Some(Json::Arr(p)) if p.iter().all(|q| matches!(q, Json::Arr(v) if v.len() == 3)) => p,
+            _ => return Err(format!("{path}: 'points' must be a list of [x, y, value]")),
+        };
+        let col = |k: usize| {
+            pts.iter()
+                .map(|q| if let Json::Arr(v) = q { &v[k] } else { unreachable!() })
+                .collect()
+        };
+        [col(0), col(1), col(2)]
+    } else if is_obj && ["x", "y", "value"].iter().all(|k| obj.get(k).is_some()) {
+        let c: Vec<&Json> = ["x", "y", "value"].iter().map(|k| obj.get(k).unwrap()).collect();
+        if !c.iter().all(|v| matches!(v, Json::Arr(_))) {
+            return Err(format!("{path}: x, y and value must be lists"));
+        }
+        fn items(v: &Json) -> Vec<&Json> {
+            match v {
+                Json::Arr(a) => a.iter().collect(),
+                _ => unreachable!(),
+            }
+        }
+        let (a, b, d) = (items(c[0]), items(c[1]), items(c[2]));
+        if a.len() != b.len() || a.len() != d.len() {
+            return Err(format!("{path}: x, y and value have different lengths"));
+        }
+        [a, b, d]
+    } else {
+        return Err(format!(
+            "{path}: expected {{\"points\": [[x, y, v], …]}} or {{\"x\": […], \"y\": […], \"value\": […]}}"
+        ));
+    };
+    let mut nums: Vec<Vec<f64>> = Vec::with_capacity(3);
+    for c in &cols {
+        nums.push(c.iter().map(|v| json_num(v, path)).collect::<Result<Vec<_>, _>>()?);
+    }
+    if nums.iter().flatten().any(|v| v.is_nan()) {
+        return Err(format!(
+            "{path}: a scattered sample cannot have a missing coordinate or value"
+        ));
+    }
+    let vs = nums.pop().unwrap();
+    let ys = nums.pop().unwrap();
+    let xs = nums.pop().unwrap();
+    check_points(xs, ys, vs, path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extensions_as_splitext() {
+        assert_eq!(extension("a/b.CSV"), ".csv");
+        assert_eq!(extension("a/.csv"), "");
+        assert_eq!(extension("..b"), "");
+        assert_eq!(extension("a.b/c"), "");
+        assert_eq!(extension("x..npy"), ".npy");
+        assert_eq!(extension("..x.npy"), ".npy");
+    }
+
+    #[test]
+    fn npy_header_grammar() {
+        let m = npy_header("{'descr': '<f8', 'fortran_order': False, 'shape': (3, 4), }    \n").unwrap();
+        assert_eq!(m["shape"].ascii(), "(3, 4)");
+        assert_eq!(npy_header("{'a': (5)}").unwrap()["a"].ascii(), "5");
+        assert_eq!(npy_header("{'a': (5,)}").unwrap()["a"].ascii(), "(5,)");
+        assert_eq!(npy_header("{'a': ()}").unwrap()["a"].ascii(), "()");
+        assert_eq!(
+            npy_header("{'a': [('x', '<f8')]}").unwrap()["a"].ascii(),
+            "[('x', '<f8')]"
+        );
+        assert_eq!(npy_header("{'a': 00, 'a': -0}").unwrap()["a"].ascii(), "0");
+        for bad in [
+            "{[]: 1}",
+            "{'a': 07}",
+            "{'a': 1 'b': 2}",
+            "{'a': True5}",
+            "{'a': {'b': 1}}",
+            "{'a': 'x\\'}",
+            "{'a': 1}}",
+        ] {
+            assert!(npy_header(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn half_floats() {
+        assert_eq!(half_to_f64(0x3c00), 1.0);
+        assert_eq!(half_to_f64(0x0001), 5.960464477539063e-8);
+        assert_eq!(half_to_f64(0x7bff), 65504.0);
+        assert_eq!(half_to_f64(0xfc00), f64::NEG_INFINITY);
+        assert!(half_to_f64(0x7e00).is_nan());
+        assert_eq!(half_to_f64(0x8000).to_bits(), (-0.0f64).to_bits());
+    }
+}
