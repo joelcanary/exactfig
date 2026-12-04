@@ -369,7 +369,7 @@ pub const BG_RAMPS: [&str; 17] = [
 ];
 
 /// The generators of the Python package that the Rust port does not have yet (so the message can say so).
-pub const NOT_PORTED: [&str; 20] = [
+pub const NOT_PORTED: [&str; 18] = [
     "data.image",
     "data.catalog",
     "data.dependent",
@@ -387,8 +387,6 @@ pub const NOT_PORTED: [&str; 20] = [
     "data.bits",
     "data.bounds",
     "data.enclosures",
-    "anim.epicycles",
-    "anim.frames",
     "music.piece",
 ];
 
@@ -895,6 +893,38 @@ pub fn all() -> Vec<Generator> {
             size: (128, 128),
             max_size: 1024,
             draw: Draw::AnimData("grid", forge::motion::diffuse),
+        },
+        Generator {
+            name: "anim.epicycles",
+            version: "1",
+            kind: "animation",
+            params: vec![
+                ("curve", P::str("heart", &forge::motion::CURVES)),
+                ("samples", P::int(256, 8, 1024)),
+                ("terms", P::int(24, 1, 1024)),
+                ("frames", P::int(120, 1, 1000)),
+                ("delay", P::int(40, 20, 5000)),
+                ("ramp", P::str("seq", &DATA_RAMPS)),
+                ("circle_ramp", P::str("grey", &DATA_RAMPS)),
+                ("curve_ramp", P::str("grey", &DATA_RAMPS)),
+                ("background", P::str("ink", &nodata_ramps())),
+            ],
+            size: (192, 192),
+            max_size: 1024,
+            draw: Draw::Anim(forge::motion::epicycles),
+        },
+        Generator {
+            name: "anim.frames",
+            version: "1",
+            kind: "animation",
+            params: vec![
+                ("ramp", P::str("seq", &DATA_RAMPS)),
+                ("range", P::pair(None, -1e12, 1e12)),
+                ("delay", P::int(100, 20, 5000)),
+            ],
+            size: (64, 64),
+            max_size: 1024,
+            draw: Draw::AnimData("frames", forge::motion::frames),
         },
     ]
 }

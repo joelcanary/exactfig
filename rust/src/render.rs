@@ -251,6 +251,19 @@ pub fn container_of(output: Option<&Json>) -> Result<&'static str, String> {
     }
 }
 
+/// `render._pixel_budget`.
+fn pixel_budget(frames: usize, w: usize, h: usize, scale: usize) -> Result<(), String> {
+    if w * h * scale * scale * frames > MAX_ANIMATION_PIXELS {
+        return Err(format!(
+            "{frames} frames of {}×{} is more than {MAX_ANIMATION_PIXELS} pixels in all: use fewer frames, a smaller \
+             size or a smaller scale",
+            w * scale,
+            h * scale
+        ));
+    }
+    Ok(())
+}
+
 /// `render._budget`: refuse an animation or simulation that would be too large before computing it.
 fn budget(gen: &Generator, p: &Params, scale: usize, w: usize, h: usize) -> Result<(), String> {
     let int = |k: &str| p.opt(k).and_then(|v| v.as_i64());
@@ -258,13 +271,8 @@ fn budget(gen: &Generator, p: &Params, scale: usize, w: usize, h: usize) -> Resu
         return Ok(());
     };
     let frames = frames as usize;
-    if gen.kind == "animation" && w * h * scale * scale * frames > MAX_ANIMATION_PIXELS {
-        return Err(format!(
-            "{frames} frames of {}×{} is more than {MAX_ANIMATION_PIXELS} pixels in all: use fewer frames, a smaller \
-             size or a smaller scale",
-            w * scale,
-            h * scale
-        ));
+    if gen.kind == "animation" {
+        pixel_budget(frames, w, h, scale)?;
     }
     if let Some(every) = int("every") {
         if w * h * frames * every as usize > MAX_SIMULATION_WORK {
@@ -619,6 +627,9 @@ pub fn render(recipe: &Json, base: &str) -> Result<Rendered, String> {
         Draw::Anim(draw) => Some(draw(&n.seed, &pal, w, h, &n.params)?),
         Draw::AnimData(shape, draw) => {
             let data = load_input(n.input.as_ref().expect("normalize gave the input"), shape, base)?;
+            if let dataio::Data::Frames(grids) = &data {
+                pixel_budget(grids.len(), w, h, n.scale)?; // the count is the file's, known only now
+            }
             Some(draw(&n.seed, &pal, w, h, &n.params, &data)?)
         }
         _ => None,

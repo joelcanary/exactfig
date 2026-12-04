@@ -458,3 +458,187 @@ pub fn diffuse(_seed: &str, pal: &Arc<Palette>, w: usize, h: usize, p: &Params, 
     }
     Ok(frames)
 }
+
+/// The curves of `anim.epicycles`.
+pub const CURVES: [&str; 4] = ["heart", "trefoil", "square", "lissajous"];
+
+/// Python's `x % 1.0`: in [0, 1), with the sign of the divisor.
+fn mod1(x: f64) -> f64 {
+    let r = x % 1.0;
+    if r != 0.0 {
+        if r < 0.0 {
+            r + 1.0
+        } else {
+            r
+        }
+    } else {
+        0.0
+    }
+}
+
+fn trig(a: f64) -> Result<(f64, f64), String> {
+    Ok((fm::cos(a).map_err(|e| e.0)?, fm::sin(a).map_err(|e| e.0)?))
+}
+
+/// m points of a closed curve at equal parameter steps, scaled to fit [−1, 1]² (y up).
+pub fn closed_curve(name: &str, m: usize) -> Result<Vec<(f64, f64)>, String> {
+    let mut pts = Vec::with_capacity(m);
+    for j in 0..m {
+        let t = fm::TAU * j as f64 / m as f64;
+        let (x, y) = match name {
+            "heart" => {
+                let s = fm::sin(t).map_err(|e| e.0)?;
+                let c = |k: f64| fm::cos(k * t).map_err(|e| e.0);
+                (
+                    16.0 * s * s * s,
+                    13.0 * c(1.0)? - 5.0 * c(2.0)? - 2.0 * c(3.0)? - c(4.0)?,
+                )
+            }
+            "trefoil" => {
+                let (c1, s1) = trig(t)?;
+                let (c2, s2) = trig(2.0 * t)?;
+                (s1 + 2.0 * s2, c1 - 2.0 * c2)
+            }
+            "lissajous" => (fm::sin(3.0 * t).map_err(|e| e.0)?, fm::sin(2.0 * t).map_err(|e| e.0)?),
+            _ => {
+                // square, walked at constant speed
+                let u = 4.0 * j as f64 / m as f64;
+                let side = u as usize;
+                let f = u - side as f64;
+                [
+                    (-1.0 + 2.0 * f, -1.0),
+                    (1.0, -1.0 + 2.0 * f),
+                    (1.0 - 2.0 * f, 1.0),
+                    (-1.0, 1.0 - 2.0 * f),
+                ][side]
+            }
+        };
+        pts.push((x, y));
+    }
+    // max() keeps the first of equal values; the value is what matters
+    let mut r = f64::NEG_INFINITY;
+    for &(x, y) in &pts {
+        let v = if y.abs() > x.abs() { y.abs() } else { x.abs() };
+        if v > r {
+            r = v;
+        }
+    }
+    Ok(pts.into_iter().map(|(x, y)| (x / r, y / r)).collect())
+}
+
+/// Discrete Fourier coefficients c_k = (1/M) Σ z_m e^(−2πi k m / M) of the points as z = x + iy, for k = −M/2 …
+/// M/2 − 1, as (k, re, im).
+pub fn dft(points: &[(f64, f64)]) -> Result<Vec<(i64, f64, f64)>, String> {
+    let m = points.len() as i64;
+    let mut out = Vec::with_capacity(m as usize);
+    for k in -(m / 2)..m - m / 2 {
+        let (mut re, mut im) = (0.0f64, 0.0f64);
+        for (j, &(x, y)) in points.iter().enumerate() {
+            let a = -fm::TAU * (k * j as i64).rem_euclid(m) as f64 / m as f64;
+            let (c, s) = trig(a)?;
+            re += x * c - y * s;
+            im += x * s + y * c;
+        }
+        out.push((k, re / m as f64, im / m as f64));
+    }
+    Ok(out)
+}
+
+/// The chain of circle centres at time t ∈ [0, 1): partial sums of the coefficients, from 0; the last is the pen.
+pub fn epicycle_position(coeffs: &[(i64, f64, f64)], t: f64) -> Result<Vec<(f64, f64)>, String> {
+    let (mut x, mut y) = (0.0f64, 0.0f64);
+    let mut chain = vec![(0.0, 0.0)];
+    for &(k, re, im) in coeffs {
+        let (c, s) = trig(fm::TAU * mod1(k as f64 * t))?;
+        x += re * c - im * s;
+        y += re * s + im * c;
+        chain.push((x, y));
+    }
+    Ok(chain)
+}
+
+/// Generator anim.epicycles: the curve's DFT, its `terms` largest coefficients as rotating circles (largest first,
+/// ties to the lower frequency), the pen tracing the curve; the target curve underneath.
+pub fn epicycles(_seed: &str, pal: &Arc<Palette>, w: usize, h: usize, p: &Params) -> Result<Frames, String> {
+    check_delay(p.int("delay"))?;
+    let pts = closed_curve(p.str("curve"), p.int("samples") as usize)?;
+    let mut coeffs = dft(&pts)?;
+    let key = |c: &(i64, f64, f64)| -(c.1 * c.1 + c.2 * c.2);
+    coeffs.sort_by(|a, b| {
+        key(a)
+            .partial_cmp(&key(b))
+            .expect("finite")
+            .then(a.0.abs().cmp(&b.0.abs()))
+            .then(a.0.cmp(&b.0))
+    });
+    coeffs.truncate(p.int("terms") as usize);
+    let (cx, cy) = ((w as f64 - 1.0) / 2.0, (h as f64 - 1.0) / 2.0);
+    let sc = (w.min(h) as f64 - 4.0) / 2.0 / 1.25;
+    let at = |q: (f64, f64)| (cx + q.0 * sc, cy - q.1 * sc);
+    let bg = background(pal, p.str("background"))?;
+    let mid = |name: &str| -> Result<i64, String> {
+        let r = ramp(pal, name)?;
+        Ok(r[r.len() / 2] as i64) // the middle tone: visible on a dark or light ground
+    };
+    let grey = mid(p.str("curve_ramp"))?;
+    let ring = mid(p.str("circle_ramp"))?;
+    let pen = ramp(pal, p.str("ramp"))?;
+    let pen = pen[pen.len() / 2..].to_vec(); // the trace fades from mid-tone to the bright end
+    let nframes = p.int("frames");
+    let mut trace: Vec<(f64, f64)> = Vec::new();
+    let mut frames = Vec::with_capacity(nframes as usize);
+    let line = |cv: &mut Canvas, a: (f64, f64), b: (f64, f64), c: i64| -> Result<(), String> {
+        let ((x0, y0), (x1, y1)) = (at(a), at(b));
+        cv.line(x0, y0, x1, y1, Some(c)).map(|_| ()).map_err(|e| e.0)
+    };
+    for f in 0..nframes {
+        let t = f as f64 / nframes as f64;
+        let chain = epicycle_position(&coeffs, t)?;
+        trace.push(*chain.last().unwrap());
+        let mut cv = new_canvas(w, h, pal)?;
+        if let Some(c) = bg {
+            cv.px.iter_mut().for_each(|px| *px = Some(c as u8));
+        }
+        for (i, &a) in pts.iter().enumerate() {
+            line(&mut cv, a, pts[(i + 1) % pts.len()], grey)?;
+        }
+        for (&(_, re, im), &centre) in coeffs.iter().zip(&chain) {
+            let r = fm::sqrt(re * re + im * im) * sc;
+            if r >= 1.5 {
+                let (x0, y0) = at(centre);
+                let rd = |v: f64| fm::floor(v + 0.5);
+                cv.circle(rd(x0), rd(y0), rd(r), Some(ring)).map_err(|e| e.0)?;
+            }
+        }
+        for pair in chain.windows(2) {
+            line(&mut cv, pair[0], pair[1], ring)?;
+        }
+        for (q, pair) in trace.windows(2).enumerate() {
+            let c = pen[(pen.len() - 1).min((q + 1) * pen.len() / trace.len())] as i64;
+            line(&mut cv, pair[0], pair[1], c)?;
+        }
+        frames.push((p.int("delay"), cv));
+    }
+    Ok(frames)
+}
+
+/// Generator anim.frames: each grid of the file resampled (nearest cell) to w×h and coloured along `ramp` over one
+/// range for all frames.
+pub fn frames(_seed: &str, pal: &Arc<Palette>, w: usize, h: usize, p: &Params, data: &Data) -> Result<Frames, String> {
+    check_delay(p.int("delay"))?;
+    let Data::Frames(grids) = data else {
+        unreachable!("anim.frames reads frames")
+    };
+    let all: Vec<f64> = grids.iter().flat_map(|g| g.finite()).collect();
+    let (lo, hi) = f::extent(&all, p.pair("range"))?;
+    let r = ramp(pal, p.str("ramp"))?.to_vec();
+    let mut out = Vec::with_capacity(grids.len());
+    for g in grids {
+        let mut cv = new_canvas(w, h, pal)?;
+        for (i, v) in f::unit(&f::sample(g, w, h, true), lo, hi).into_iter().enumerate() {
+            cv.px[i] = if v.is_nan() { None } else { Some(level(&r, v) as u8) };
+        }
+        out.push((p.int("delay"), cv));
+    }
+    Ok(out)
+}

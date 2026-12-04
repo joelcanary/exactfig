@@ -268,13 +268,30 @@ def write_data():
 
 # ------------------------------------------------------------------------------------------------ animations
 
-ANIMS = ["anim.life", "anim.wave", "anim.lorenz", "anim.diffuse"]
+ANIMS = ["anim.life", "anim.wave", "anim.lorenz", "anim.diffuse", "anim.epicycles", "anim.frames"]
+FRAME_FILES = ["seq.json", "seq-one.json", "seq-flat.json", "seq-holes.json", "seq-many.json", "seq-mixed.json"]
 PER_ANIM = 60
 PER_OUTPUT = 24
 # small so the fixture is written in seconds; the budgets are reached by the defects below, refused before any work
 ANIM_CAP = {"frames": 12, "every": 6, "trail": 400, "steps_per_frame": 30, "warmup": 300, "age_step": 8}
 OUTPUTS = [None, None, "a.gif", "a.png", "b/c.apng", "A.GIF", "x.PnG", "a.webp", ".png", "d/.gif", "x.", "x.tar.gif",
            "noext", "", 3, [], ["a.gif"], True, "a.gif/b"]
+
+
+def frame_files(r):
+    """Sequences of grids for anim.frames, written next to the other data files."""
+    def grid(w, h, holes=0.0):
+        return [[None if r.unit() < holes else round((r.unit() - 0.3) * 50, 3) for _ in range(w)] for _ in range(h)]
+
+    files = {
+        "seq.json": {"frames": [grid(6, 4) for _ in range(5)], "source": "test"},
+        "seq-one.json": {"frames": [[[1, 2], [3, 4]]], "theorem": "none", "n": 1},
+        "seq-flat.json": {"frames": [[[2.5] * 3] * 3] * 3},
+        "seq-holes.json": {"frames": [grid(5, 7, 0.3) for _ in range(4)]},
+        "seq-many.json": {"frames": [[[0, 1]], [[1, 0]]] * 500},
+        "seq-mixed.json": {"frames": [grid(3, 3), grid(3, 2)]},
+    }
+    return {name: json.dumps(obj, separators=(",", ":")).encode() for name, obj in files.items()}
 
 
 def life_rule(r):
@@ -290,7 +307,9 @@ def anim_params(r, gname):
     params = {}
     for name, p in gen.params.items():
         if r.below(10) < 7:
-            if name in ANIM_CAP:
+            if name == "samples":                    # the DFT is samples² sines and cosines
+                params[name] = r.pick([8, 9, 64]) + r.below(100)
+            elif name in ANIM_CAP:
                 params[name] = 1 + r.below(ANIM_CAP[name])
             elif name == "delay":
                 params[name] = 10 * (2 + r.below(499))
@@ -320,6 +339,11 @@ def anim_recipe(r, gname, shas):
     if gname == "anim.diffuse":
         path = r.pick(GRID_FILES) if r.below(10) else r.pick(POINT_FILES)
         out["input"] = {"path": path, "sha256": shas[path]}
+    if gname == "anim.frames":
+        path = r.pick(FRAME_FILES) if r.below(10) else r.pick(GRID_FILES)
+        out["input"] = {"path": path, "sha256": shas[path]}
+        if path == "seq-many.json":                  # 1000 frames: refused as soon as the file is read
+            out.update(size=[256, 256], scale=1)
     out["output"] = r.pick(OUTPUTS)
     if out["output"] is None:
         del out["output"]
@@ -362,6 +386,10 @@ def write_anims():
     try:
         files = data_files(SplitMix(0x5EED_0006))                 # the files of write_data(), already on disk
         shas = {name: hashlib.sha256(raw).hexdigest() for name, raw in files.items()}
+        for name, raw in frame_files(SplitMix(0x5EED_000C)).items():
+            with open(os.path.join(DATA_BASE, name), "wb") as fh:
+                fh.write(raw)
+            shas[name] = hashlib.sha256(raw).hexdigest()
         lines = []
         recs = [anim_recipe(r, g, shas) for g in ANIMS for _ in range(PER_ANIM)]
         for _ in range(PER_OUTPUT):                                # images: what output may be

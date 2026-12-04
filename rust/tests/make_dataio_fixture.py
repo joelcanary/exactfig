@@ -36,7 +36,8 @@ COL_SEPS = [",", ",", ";", "\t", " ", ", ", " ; ", "  ", "\t\t", ", "]
 EXT = {"csv": [".csv", ".csv", ".tsv", ".txt", ".CSV", ".Txt"], "pgm": [".pgm", ".pgm", ".PGM"], "npy": [".npy", ".NPY"],
        "json": [".json", ".json", ".JSON"]}
 ODD_NAMES = ["data", "data.dat", ".csv", "..json", "a..csv", "a.b.npy", "tabla-ñ.csv", "x.json.bak", "x.", "dató.json"]
-PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40}
+PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40,
+       "frames-json": 90}
 
 
 def odd_rate(r):
@@ -281,6 +282,26 @@ def points_json(r):
     return encode(r, ws(r) + body + ws(r))
 
 
+def frames_json(r):
+    n = 1 + r.below(4)
+    h, w = 1 + r.below(4), 1 + r.below(4)
+    rate = odd_rate(r)
+    frames = []
+    for _ in range(n):
+        fh, fw = (h, w) if r.below(8) else (1 + r.below(4), 1 + r.below(4))
+        rows = [json_list(r, [json_number(r, rate) for _ in range(fw)]) for _ in range(fh)]
+        if r.below(15) == 0:
+            rows[r.below(fh)] = json_list(r, [json_number(r, rate) for _ in range(fw + 1)])
+        frames.append(json_list(r, rows))
+    if r.below(15) == 0:
+        frames[r.below(n)] = r.pick(["3", "null", "[1, 2]", "[]", "[[]]", "{}", "[[null]]"])
+    body = '{"frames": ' + json_list(r, frames) + r.pick(["}", ', "source": "lean", "n": 3}', ', "frames": [[[1]]]}'])
+    if r.below(12) == 0:
+        body = r.pick(['{"frames": []}', '{"frames": 3}', "[]", '{"grids": [[[1]]]}', "null", "[[[1]]]",
+                       '{"frames": [' + ",".join(["[[1]]"] * 1001) + "]}"])
+    return encode(r, ws(r) + body + ws(r))
+
+
 def case(r, kind, i):
     """(shape, format, name, bytes)."""
     if kind == "misc":
@@ -289,10 +310,10 @@ def case(r, kind, i):
         fmt = r.pick(["", "", "csv", "json", "png", "frames", "npy", "pgm", "CSV"])
         raw = (grid_csv if shape == "grid" else points_csv)(r) if r.below(2) else grid_json(r)
         return shape, fmt, f"m{i:03d}-{name}", raw
-    shape = "points" if kind.startswith("points") else "grid"
+    shape = "points" if kind.startswith("points") else "frames" if kind.startswith("frames") else "grid"
     base = kind.split("-")[-1]
     make = {"grid-csv": grid_csv, "points-csv": points_csv, "pgm": pgm, "npy": npy, "grid-json": grid_json,
-            "points-json": points_json}[kind]
+            "points-json": points_json, "frames-json": frames_json}[kind]
     raw = make(r)
     if r.below(5) == 0:
         raw = mutate(r, raw)
@@ -306,6 +327,10 @@ def canonical(d):
 
     if isinstance(d, io.Grid):
         parts = ["grid", str(d.width), str(d.height)] + [bits(v) for row in d.values for v in row]
+    elif isinstance(d, io.Frames):
+        parts = ["frames", str(len(d.grids))]
+        for g in d.grids:
+            parts += [str(g.width), str(g.height)] + [bits(v) for row in g.values for v in row]
     else:
         parts = ["points", str(len(d.xs))] + [bits(v) for v in d.xs + d.ys + d.vs]
     return hashlib.sha256(" ".join(parts).encode()).hexdigest()

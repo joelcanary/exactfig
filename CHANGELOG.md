@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Rust port: `anim.epicycles` and `anim.frames`.** The discrete Fourier transform drawn as rotating circles, and
+  sequences of grids computed elsewhere (by a Lean program, for instance), with the `frames` reader of `dataio`. The
+  three animations of the gallery come out as the very same GIF files, 8 to 11 times faster than Python; 120 more
+  random recipes and 90 random or damaged sequence files give the same result or message as Python, and so did 16,500
+  recipes and 9,000 files more on three other seeds.
+- **Fixed: `anim.frames` drew every frame before checking the pixel budget.** It has no `frames` parameter (the count
+  is the file's), so the budget was checked only after drawing: 1000 frames of 1024×1024 took gigabytes before being
+  refused. It is now checked as soon as the file is read. No picture of the gallery changed.
+
 - **Rust port: `anim.life`, `anim.wave`, `anim.lorenz` and `anim.diffuse`.** Life-like automata, the wave equation, the
   Lorenz attractor and the heat equation on a data grid, with the budgets of animations and simulations and the choice
   of container from `output`. The six animations of the gallery come out as the very same GIF files, 8 to 28 times

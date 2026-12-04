@@ -30,6 +30,13 @@ fn canonical(d: &Data) -> String {
             parts = vec!["points".into(), p.xs.len().to_string()];
             parts.extend(p.xs.iter().chain(&p.ys).chain(&p.vs).map(bits));
         }
+        Data::Frames(grids) => {
+            parts = vec!["frames".into(), grids.len().to_string()];
+            for g in grids {
+                parts.extend([g.width.to_string(), g.height.to_string()]);
+                parts.extend(g.values.iter().map(bits));
+            }
+        }
     }
     hex(&sha256(parts.join(" ").as_bytes()))
 }
@@ -65,7 +72,7 @@ fn data_files_read_as_python_reads_them() {
         }
         n += 1;
     }
-    assert!(n >= 700, "only {n} files");
+    assert!(n >= 800, "only {n} files");
     assert!(
         bad.is_empty(),
         "{} of {n} differ:\n{}",

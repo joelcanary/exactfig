@@ -190,7 +190,7 @@ def _load(gen, inp, base):
 
 # ------------------------------------------------------------------------------------------------ 3. draw
 
-def _draw(body: dict, pal, w: int, h: int, base: str, inputs: list, alts: list | None = None):
+def _draw(body: dict, pal, w: int, h: int, base: str, inputs: list, alts: list | None = None, scale: int = 1):
     """Draw one generator; append its input's description to `inputs` and, after it has drawn (and so after its data
     have passed their checks), its alternative text to `alts`."""
     gen = registry.get(body["generator"])
@@ -198,6 +198,10 @@ def _draw(body: dict, pal, w: int, h: int, base: str, inputs: list, alts: list |
     if gen.data:
         data, info = _load(gen, body["input"], base)
         inputs.append(info)
+        if gen.kind == "animation" and isinstance(data, dataio.Frames):
+            # anim.frames has no `frames` parameter: its count is the file's, known only now. It was checked after
+            # every frame had been drawn (1000 frames of 1024×1024 took gigabytes first)
+            _pixel_budget(len(data.grids), w, h, scale)
         out = gen.fn(str(body["seed"]), pal, w, h, body["params"], data)
     else:
         out = gen.fn(str(body["seed"]), pal, w, h, body["params"])
@@ -278,13 +282,18 @@ def output_name(name, kind: str) -> str:
     return name
 
 
+def _pixel_budget(frames: int, w: int, h: int, k: int):
+    if w * h * k * k * frames > MAX_ANIMATION_PIXELS:
+        raise ValueError(f"{frames} frames of {w * k}×{h * k} is more than {MAX_ANIMATION_PIXELS} pixels in all: "
+                         "use fewer frames, a smaller size or a smaller scale")
+
+
 def _budget(gen, r, w, h):
     """Refuse an animation or simulation that would be too large BEFORE computing it, not after."""
     p, k = r["params"], r["scale"]
     frames = p.get("frames")
-    if gen.kind == "animation" and isinstance(frames, int) and w * h * k * k * frames > MAX_ANIMATION_PIXELS:
-        raise ValueError(f"{frames} frames of {w * k}×{h * k} is more than {MAX_ANIMATION_PIXELS} pixels in all: "
-                         "use fewer frames, a smaller size or a smaller scale")
+    if gen.kind == "animation" and isinstance(frames, int):
+        _pixel_budget(frames, w, h, k)
     every = p.get("every")
     if isinstance(frames, int) and isinstance(every, int) and w * h * frames * every > MAX_SIMULATION_WORK:
         raise ValueError(f"{w}×{h} cells for {frames}×{every} steps is more than {MAX_SIMULATION_WORK} cell-steps "
@@ -326,7 +335,7 @@ def render(recipe: dict, base: str = ".", container: str | None = None) -> Rende
     _budget(gen, r, w, h)
     inputs: list = []
     alts: list = []
-    out = _compose(r, pal, w, h, base, inputs, alts) if gen.name == "compose" else _draw(r, pal, w, h, base, inputs, alts)
+    out = _compose(r, pal, w, h, base, inputs, alts) if gen.name == "compose" else _draw(r, pal, w, h, base, inputs, alts, r["scale"])
     inputs = inputs or None
     alt = alts[0] if len(alts) == 1 else " ".join(f"Layer {i}: {a}" for i, a in enumerate(alts, 1))
     if gen.kind == "animation":

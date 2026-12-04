@@ -13,6 +13,8 @@ use std::collections::HashMap;
 
 pub const MAX_BYTES: u64 = 64 * 1024 * 1024;
 pub const MAX_CELLS: u64 = 4096 * 4096;
+/// Frames of a `frames` file.
+pub const MAX_FRAMES: usize = 1000;
 pub const MAX_POINTS: usize = 200_000;
 pub const MAX_DIGITS: usize = 4000;
 pub const MAX_JSON_DEPTH: usize = 64;
@@ -62,6 +64,8 @@ pub struct Points {
 pub enum Data {
     Grid(Grid),
     Points(Points),
+    /// A sequence of grids of one shape (`io.Frames`; the file's other keys are metadata, not read here).
+    Frames(Vec<Grid>),
 }
 
 /// The formats a shape of data can be read from (`io.FORMATS`), for the shapes ported so far.
@@ -69,6 +73,7 @@ pub fn formats(shape: &str) -> &'static [&'static str] {
     match shape {
         "grid" => &GRID_FORMATS,
         "points" => &POINT_FORMATS,
+        "frames" => &["json"],
         _ => &[],
     }
 }
@@ -116,6 +121,7 @@ pub fn load_bytes(path: &str, raw: &[u8], shape: &str, fmt: &str) -> Result<Data
         ("grid", "json") => read_grid_json(path, raw).map(Data::Grid),
         ("points", "csv") => read_points_csv(path, raw).map(Data::Points),
         ("points", "json") => read_points_json(path, raw).map(Data::Points),
+        ("frames", "json") => read_frames_json(path, raw).map(Data::Frames),
         _ => Err(format!(
             "{path}: {} cannot hold {shape} data (use one of {})",
             crate::json::py_str_repr(fmt),
@@ -763,6 +769,48 @@ pub fn read_grid_json(path: &str, raw: &[u8]) -> Result<Grid, String> {
         out.push(r.iter().map(|v| json_num(v, path)).collect::<Result<Vec<_>, _>>()?);
     }
     check_grid(out, path)
+}
+
+/// `io.read_frames_json`: equal-shaped grids from {"frames": [[[…], …], …]}.
+pub fn read_frames_json(path: &str, raw: &[u8]) -> Result<Vec<Grid>, String> {
+    let obj = read_json(path, raw)?;
+    let frames = match (&obj, obj.get("frames")) {
+        (Json::Obj(_), Some(Json::Arr(f))) if !f.is_empty() => f,
+        _ => return Err(format!("{path}: expected {{\"frames\": [[[…], …], …]}}")),
+    };
+    if frames.len() > MAX_FRAMES {
+        return Err(format!(
+            "{path}: {} frames is more than the limit of {MAX_FRAMES}",
+            frames.len()
+        ));
+    }
+    let mut grids: Vec<Grid> = Vec::with_capacity(frames.len());
+    for (k, rows) in frames.iter().enumerate() {
+        let rows = match rows {
+            Json::Arr(rs) if rs.iter().all(|r| matches!(r, Json::Arr(_))) => rs,
+            _ => return Err(format!("{path}: frame {k} is not a list of rows")),
+        };
+        let at = format!("{path} frame {k}");
+        let mut out = Vec::with_capacity(rows.len());
+        for r in rows {
+            let Json::Arr(r) = r else { unreachable!() };
+            out.push(r.iter().map(|v| json_num(v, &at)).collect::<Result<Vec<_>, _>>()?);
+        }
+        let g = check_grid(out, &at)?;
+        if let Some(g0) = grids.first() {
+            if (g.width, g.height) != (g0.width, g0.height) {
+                return Err(format!(
+                    "{path}: frame {k} is {}×{}, frame 0 is {}×{}",
+                    g.width, g.height, g0.width, g0.height
+                ));
+            }
+        }
+        grids.push(g);
+    }
+    if grids.iter().map(|g| (g.width * g.height) as u64).sum::<u64>() > MAX_CELLS {
+        return Err(format!("{path}: more than {MAX_CELLS} cells in all"));
+    }
+    Ok(grids)
 }
 
 pub fn read_points_json(path: &str, raw: &[u8]) -> Result<Points, String> {

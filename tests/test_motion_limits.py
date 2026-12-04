@@ -1,5 +1,8 @@
 """The animated generators on what they must refuse, found while porting them to Rust: each case below crashed with
 IndexError, filled the memory, ran for hours, or was accepted when it should not be."""
+import json
+import os
+import tempfile
 import time
 import unittest
 
@@ -48,6 +51,23 @@ class Limits(unittest.TestCase):
                      "anim.wave", (40, 20), scene="two-sources", separation=30.0, frames=2, every=1)
         # on the border rows is still allowed, as before
         self.assertEqual(run("anim.wave", (40, 20), scene="two-sources", separation=19.0, frames=2, every=1).frames, 2)
+
+    def test_frames_budget_before_drawing(self):
+        # anim.frames takes its frame count from the file, so the pixel budget was only checked after every frame had
+        # been drawn: 1000 frames of 1024×1024 took gigabytes before the refusal
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "many.json"), "w", encoding="utf-8") as fh:
+                json.dump({"frames": [[[0, 1]], [[1, 0]]] * 500}, fh)
+            t = time.monotonic()
+            with self.assertRaises(ValueError) as cm:
+                render.render({"generator": "anim.frames", "seed": 1, "palette": "sci", "size": [1024, 1024],
+                               "input": {"path": "many.json"}}, d)
+            self.assertEqual(str(cm.exception), "1000 frames of 1024×1024 is more than 64000000 pixels in all: use "
+                                                "fewer frames, a smaller size or a smaller scale")
+            self.assertLess(time.monotonic() - t, 2)
+            out = render.render({"generator": "anim.frames", "seed": 1, "palette": "sci", "size": [8, 8],
+                                 "input": {"path": "many.json"}}, d)
+            self.assertEqual((out.frames, out.duration_ms), (1000, 100000))
 
     def test_output_must_be_a_file_name(self):
         for out in (3, [], ["a.gif"], True):

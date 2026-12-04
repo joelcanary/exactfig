@@ -37,8 +37,8 @@ fn animation_recipes_match_python() {
         }
         n += 1;
     }
-    assert_eq!(n, 264);
-    assert!(ok >= 80, "only {ok} recipes rendered");
+    assert_eq!(n, 384);
+    assert!(ok >= 120, "only {ok} recipes rendered");
     assert!(
         bad.is_empty(),
         "{} of {n} differ:\n{}",
