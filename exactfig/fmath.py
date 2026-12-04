@@ -308,7 +308,10 @@ def pow(x: float, y: float) -> float:
     if y == 0.0:
         return 1.0
     if y == 0.5:
-        return sqrt(x)
+        # the same rules as below: a negative x (−inf included) is not real, and ±0 ** 0.5 = +0 (C99 Annex F)
+        if x < 0.0:
+            raise ValueError(f"fmath: {x!r} ** {y!r} is not real")
+        return sqrt(x) if x != 0.0 else 0.0
     if float(y).is_integer() and abs(y) <= 64:
         n = int(abs(y))
         acc, b = 1.0, x

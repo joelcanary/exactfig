@@ -458,13 +458,11 @@ pub fn pow(x: f64, y: f64) -> Result<f64, DomainError> {
         return Ok(1.0);
     }
     if y == 0.5 {
-        // Parity with the Python oracle, which calls math.sqrt here: a negative x (−inf and the negative
-        // subnormals included) raises "math domain error", and −0.0 gives −0.0. Both differ from C99 Annex F
-        // (pow(−0, 0.5) = +0, pow(−inf, 0.5) = +inf); found by this port, to be fixed in both languages together.
+        // the same rules as below: a negative x (−inf included) is not real, and ±0 ** 0.5 = +0 (C99 Annex F)
         if x < 0.0 {
-            return Err(DomainError("math domain error".into()));
+            return Err(DomainError(format!("fmath: {} ** {} is not real", py_repr(x), py_repr(y))));
         }
-        return Ok(sqrt(x));
+        return Ok(if x != 0.0 { sqrt(x) } else { 0.0 });
     }
     if y.is_finite() && y.fract() == 0.0 && y.abs() <= 64.0 {
         let mut n = y.abs() as u32;

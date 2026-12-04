@@ -57,6 +57,7 @@ jobs:
       - name: The fixtures are what the Python oracle writes today
         run: |
           python rust/tests/make_fmath_fixture.py
+          python rust/tests/make_rng_fixture.py
           git diff --exit-code -- rust/tests/fixtures
       - name: Rust reproduces the Python package bit for bit
         working-directory: rust

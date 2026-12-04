@@ -765,7 +765,7 @@ prueba lo impone. Ver [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): capas, invar
 exactfig se está portando a Rust en este mismo repositorio (`rust/`), módulo a módulo, hasta que sea solo Rust. Un módulo
 cuenta como portado cuando reproduce el de Python bit a bit: el paquete de Python escribe los casos (entradas y salidas como
 patrones de bits IEEE 754, imágenes como bytes) y los tests de Rust se comparan con ellos, en Linux, macOS y Windows en la
-CI. Portado hasta ahora: `fmath` (7.124 casos, todos idénticos). El paquete de Python sigue siendo la referencia hasta que el
+CI. Portado hasta ahora: `fmath` (7.124 casos, todos idénticos), `sha256` y `rng` (1.102 casos, secuencia a secuencia). El paquete de Python sigue siendo la referencia hasta que el
 de Rust reproduzca la galería entera.
 
 ```sh

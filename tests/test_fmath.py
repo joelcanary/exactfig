@@ -141,6 +141,11 @@ class ExactFacts(unittest.TestCase):
         self.assertEqual(F.pow(1e-200, -2.0), inf)              # 1e-400 underflows to 0 before the division
         self.assertEqual(F.pow(-1e-200, -3.0), -inf)
         self.assertEqual(F.pow(1e200, -2.0), 0.0)
+        # the exponent 0.5 follows the same rules (found by the Rust port: it used to call math.sqrt directly)
+        self.assertEqual(math.copysign(1.0, F.pow(-0.0, 0.5)), 1.0)            # +0, as C99 Annex F
+        for x in (-4.0, -inf, -5e-324):
+            with self.assertRaisesRegex(ValueError, "is not real"):
+                F.pow(x, 0.5)
 
     def test_domain_errors_are_explicit(self):
         with self.assertRaises(ValueError):

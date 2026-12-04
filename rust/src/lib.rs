@@ -7,5 +7,9 @@
 //! Ported so far:
 //!
 //! - [`fmath`]: portable floating-point maths (fdlibm with basic arithmetic only), the base of every generator.
+//! - [`sha256`]: SHA-256 without dependencies (seeds now, provenance hashes later).
+//! - [`rng`]: deterministic randomness, xorshift32 seeded by SHA-256, stream for stream.
 
 pub mod fmath;
+pub mod rng;
+pub mod sha256;

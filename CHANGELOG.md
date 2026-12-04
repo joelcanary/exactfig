@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: `fmath.pow` with the exponent 0.5** now follows the rules it states for every other exponent: a negative base,
+  −inf included, raises "is not real" (it raised the generic `math domain error` of `math.sqrt`), and `pow(-0.0, 0.5)`
+  is +0 as C99 Annex F says (it was −0.0). Found by the Rust port. No picture changed; the gallery was recorded again
+  because `fmath.py` is part of every generator's code hash.
+- **Rust port:** `sha256` (FIPS 180-4, no dependencies) and `rng` (xorshift32 seeded by SHA-256), identical to
+  Python's `hashlib` and `exactfig.rng` on 1,102 cases, stream for stream.
+
 ## 0.18.0 (2026-12-04)
 
 - **New generator `data.rank`: lower bounds for the rank of the congruent-number curves, checked first.** The new format
