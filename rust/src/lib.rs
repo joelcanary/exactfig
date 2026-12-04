@@ -16,11 +16,13 @@
 //! - [`json`]: a JSON reader that gives the values `json.loads` gives (NaN and ±Infinity included, key order kept).
 //! - [`dither`]: a scalar field onto a palette ramp, ordered (Bayer) or by error diffusion.
 //! - [`registry`]: the closed parameter schemas of the ported generators, with Python's messages.
+//! - [`bigint`]: integers of any size (+, −, ×, floor division, decimal), as Python's `int`.
 //! - [`field`]: scalar fields on the pixel grid (marching-squares contours so far).
 //! - [`forge`]: the pixel-art generators (stone, terrain and cave tiles, critters, gems, L-system trees, skies, Julia)
-//!   and the pictures of classical mathematics (domain colouring, logistic map, Ulam spiral, times-table circle, Fourier).
+//!   and the pictures of classical mathematics (domain colouring, logistic map, Ulam spiral, times-table circle, Fourier, the sandpile identity).
 //! - [`render`]: recipe → normal form → canvas → PNG and content hash, as `exactfig record` does for these generators.
 
+pub mod bigint;
 pub mod canvas;
 pub mod dither;
 pub mod field;

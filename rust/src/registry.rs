@@ -317,7 +317,7 @@ pub const BG_RAMPS: [&str; 17] = [
 ];
 
 /// The generators of the Python package that the Rust port does not have yet (so the message can say so).
-pub const NOT_PORTED: [&str; 29] = [
+pub const NOT_PORTED: [&str; 28] = [
     "data.field",
     "data.scatter",
     "anim.life",
@@ -343,7 +343,6 @@ pub const NOT_PORTED: [&str; 29] = [
     "data.bits",
     "data.bounds",
     "data.enclosures",
-    "math.sandpile",
     "anim.epicycles",
     "anim.frames",
     "music.piece",
@@ -559,6 +558,20 @@ pub fn all() -> Vec<Generator> {
             size: (320, 200),
             max_size: 2048,
             draw: forge::mathviz::fourier,
+        },
+        Generator {
+            name: "math.sandpile",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("n", P::int(64, 1, forge::sandpile::MAX_N)),
+                ("order", P::text("", 400)),
+                ("ramp", P::str("seq", d)),
+                ("background", P::str("ink", bg)),
+            ],
+            size: (256, 256),
+            max_size: 2048,
+            draw: forge::sandpile::sandpile,
         },
     ]
 }

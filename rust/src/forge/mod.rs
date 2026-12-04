@@ -3,6 +3,7 @@
 pub mod flora;
 pub mod icons;
 pub mod mathviz;
+pub mod sandpile;
 pub mod skies;
 pub mod sprites;
 pub mod tiles;

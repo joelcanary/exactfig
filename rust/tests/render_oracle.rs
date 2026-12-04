@@ -101,8 +101,8 @@ fn errors_say_what_python_says() {
         "scale must be an integer 1..16 (nearest neighbour)"
     );
     assert_eq!(
-        bad(r#"{"generator": "math.sandpile", "seed": 1}"#),
-        "generator 'math.sandpile' is not ported to Rust yet"
+        bad(r#"{"generator": "data.field", "seed": 1}"#),
+        "generator 'data.field' is not ported to Rust yet"
     );
     let star = render::render(
         &json::parse(r#"{"generator": "forge.sky.gradient", "seed": 1, "params": {"star_gap": 0.5}}"#).unwrap(),
@@ -145,5 +145,5 @@ fn random_recipes_match_python() {
         assert_eq!(got, want, "{rec}");
         n += 1;
     }
-    assert_eq!(n, 620);
+    assert_eq!(n, 680);
 }

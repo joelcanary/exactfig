@@ -18,13 +18,15 @@ from exactfig import registry, render  # noqa: E402
 
 PORTED = ["forge.tile.stone", "forge.tile.terrain", "forge.tile.cave", "forge.sprite.critters", "forge.icon.gem",
           "forge.flora.tree", "forge.sky.gradient", "forge.fractal.julia",
-          "math.domain", "math.logistic", "math.ulam", "math.modmult", "math.fourier"]
+          "math.domain", "math.logistic", "math.ulam", "math.modmult", "math.fourier", "math.sandpile"]
 PER_GENERATOR = 40
 PER_MATH = 60
 SCI_RAMPS = ("seq", "div", "grey", "ink", "paper", "mark", "cyc", "all", "cat")
 # upper bounds kept small so the fixture is written in seconds; the full ranges are the schema's, checked on the edges
 CAP = {"iterations": 6, "max_iter": 160, "count": 6, "cell": 24, "cols": 3, "steps": 8, "cells": 12,
        "warmup": 300, "samples": 300, "n": 600}
+# math.sandpile: small grids (n is also the side), and orders: the right one, a wrong one, or not an integer
+SANDPILE_ORDERS = {1: "4", 2: "192", 3: "100352", 4: "557568000"}
 # strings for int(): what Python accepts (spaces, a sign, underscores between digits, leading zeros) and what it refuses
 ODD_INTS = ["", " 7 ", "+3", "0_1_2", "007", "1__0", "_1", "1_", "-3", "0", "2001", "a", "\x1c3", "\t5\n", "\x0b4\x0c",
             "\r6", "3.0", "1e2", "99999999999999999999"]
@@ -107,6 +109,9 @@ def recipe(r, gname):
         for name, p in gen.params.items():
             if p.kind == "str" and "seq" in p.choices and name in params and r.below(8):
                 params[name] = r.pick(SCI_RAMPS + ("",) if "" in p.choices else SCI_RAMPS)
+    if gname == "math.sandpile":
+        n = params["n"] = 1 + r.below(12) if r.below(10) else 14 + r.below(3)
+        params["order"] = r.pick(["", "", SANDPILE_ORDERS.get(n, ""), " 1_92 ", "100353", "-4", "x", "9" * 120])
     if gname == "forge.sprite.critters":
         cell, cols, count = (params.get(k, gen.params[k].default) for k in ("cell", "cols", "count"))
         size = [cell * cols, cell * (-(-count // cols))]

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Rust port: `math.sandpile`, with exact big integers.** `bigint` gives what Python's `int` gives for +, −, ×,
+  floor division and `str()` (Knuth's long division, no dependencies), checked on 2,000 random operations up to 300
+  digits, among them the edges of long division, and on the order of the sandpile group for n = 1..14 (a number of
+  103 digits for n = 14). The order a recipe states is read with Python's `int()` rules and compared exactly, and the
+  message of a wrong order is the same, digit for digit. The identity of the 160 × 160 group takes 3.3 s in Rust and
+  55.6 s in Python. The random recipes are now 680.
+
 - **Fixed: a `pair` parameter accepted `null` everywhere, and five generators crashed on it.** `math.logistic` (`r`,
   `x`), `math.domain` (`centre`) and `anim.lorenz` (`start`) unpacked it and raised TypeError. `null` is now accepted
   only where it is the default and means something (the `c` of `forge.fractal.julia`, the `range` of the data

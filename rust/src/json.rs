@@ -423,6 +423,25 @@ impl Parser<'_> {
 /// digits with single underscores between them. Ok(None) when the value is valid but does not fit an i64; Err with
 /// Python's message when it is not an integer literal.
 pub fn py_int(s: &str) -> Result<Option<i64>, String> {
+    let (neg, digits) = py_int_digits(s)?;
+    let mut v: Option<i64> = Some(0);
+    for c in digits.bytes() {
+        let d = (c - b'0') as i64;
+        v = v
+            .and_then(|x| x.checked_mul(10))
+            .and_then(|x| if neg { x.checked_sub(d) } else { x.checked_add(d) });
+    }
+    Ok(v)
+}
+
+/// Python's `int(s)` as an integer of any size.
+pub fn py_int_big(s: &str) -> Result<crate::bigint::BigInt, String> {
+    let (neg, digits) = py_int_digits(s)?;
+    Ok(crate::bigint::BigInt::from_decimal(neg, &digits))
+}
+
+/// The sign and the decimal digits (underscores removed) of a literal that Python's `int()` accepts, or its message.
+fn py_int_digits(s: &str) -> Result<(bool, String), String> {
     let bad = || format!("invalid literal for int() with base 10: {}", py_str_repr(s));
     let t = s.trim_matches(|c| matches!(c, ' ' | '\t' | '\n' | '\x0b' | '\x0c' | '\r'));
     let (neg, body) = match t.as_bytes().first() {
@@ -434,7 +453,7 @@ pub fn py_int(s: &str) -> Result<Option<i64>, String> {
     if b.is_empty() || !b[0].is_ascii_digit() || !b[b.len() - 1].is_ascii_digit() {
         return Err(bad());
     }
-    let mut v: Option<i64> = Some(0);
+    let mut digits = String::with_capacity(b.len());
     let mut prev_us = false;
     for &c in b {
         if c == b'_' {
@@ -448,10 +467,7 @@ pub fn py_int(s: &str) -> Result<Option<i64>, String> {
         if !c.is_ascii_digit() {
             return Err(bad());
         }
-        let d = (c - b'0') as i64;
-        v = v
-            .and_then(|x| x.checked_mul(10))
-            .and_then(|x| if neg { x.checked_sub(d) } else { x.checked_add(d) });
+        digits.push(c as char);
     }
-    Ok(v)
+    Ok((neg, digits))
 }

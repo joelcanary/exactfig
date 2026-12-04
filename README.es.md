@@ -770,10 +770,11 @@ secuencia), `png` (con su propio deflate e inflate; cada PNG de la galería da l
 ficheros fabricados o dañados dan los mismos píxeles o el mismo error que en Python), `palette` (OKLab en los dos
 sentidos, las tres paletas incluidas reconstruidas hasta el hexadecimal, el color más cercano: 2.320 casos), y `pxmath` y
 `canvas` (ruido, Worley, autómatas, fractales, curvas, tramado, disco de Poisson, todas las primitivas de dibujo, el
-sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Trece
+sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Catorce
 generadores ya van de la receta al PNG: `render` con los esquemas cerrados de `registry`, los ocho de `forge.*`
-(baldosas de piedra, terreno y cueva, bichos, gemas, árboles, cielos, Julia) y cinco de `math.*` (`domain`, `logistic`,
-`ulam`, `modmult`, `fourier`): sus 23 piezas de la galería dan los píxeles del manifiesto, y 620 recetas al azar, un
+(baldosas de piedra, terreno y cueva, bichos, gemas, árboles, cielos, Julia) y seis de `math.*` (`domain`, `logistic`,
+`ulam`, `modmult`, `fourier`, y `sandpile` con el orden exacto de su grupo, sobre enteros de cualquier tamaño de
+`bigint`): sus 24 piezas de la galería dan los píxeles del manifiesto, y 680 recetas al azar, un
 tercio de ellas inválidas a propósito, dan los mismos píxeles o el mismo mensaje de error que Python. Rust va de 3 a 50
 veces más rápido en la galería y unas 100 veces en un coloreado de dominio grande
 (`cargo run --release --example render -- receta.json salida.png`). Los bytes del
