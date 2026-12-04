@@ -67,11 +67,19 @@ fn ported_gallery_recipes_match_the_manifest() {
             path.display()
         );
         seen.insert(gen.clone());
+        // the generators of a figure's layers are exercised too (draw.annotate only appears as a layer)
+        if let Some(Json::Arr(layers)) = recipe.get("layers") {
+            for layer in layers {
+                if let Some(Json::Str(g)) = layer.get("generator") {
+                    seen.insert(g.clone());
+                }
+            }
+        }
         checked += 1;
     }
     // every ported generator is exercised by the gallery
     assert_eq!(seen.len(), ported.len(), "generators with a gallery recipe: {seen:?}");
-    assert!(checked >= 14, "only {checked} recipes checked");
+    assert!(checked >= 31, "only {checked} recipes checked");
 }
 
 #[test]

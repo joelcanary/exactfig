@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **Rust port: `draw.annotate` and `compose`.** Annotations (lines, polylines, polygons, rectangles, circles, markers,
+  arrows, text in the 3×5 font and scale bars, in pixels or unit coordinates) and figures of up to 16 layers of any
+  ported image generator, data included, stacked over, under or as a mask. 320 random recipes (shapes on, across and far
+  off the canvas, one to four layers, a third with a defect) give the same pixels or the same message as Python, and so
+  did 19,200 more on three other seeds. The two figures of the gallery give the pixels of the manifest, 15 to 20 times
+  faster than Python.
+- **Fixed: annotations that ran for hours, and recipes that crashed or were half read.** Found by the port:
+  - one shape could take hours or all the memory: the schema allows coordinates of 10⁴, multiplied by the size in unit
+    coordinates, and a filled disc, rectangle or polygon, a circle, a line or a large text listed every one of its
+    points (up to 10¹⁴) before the canvas clipped them. Each primitive now computes only the part on the canvas, with
+    the same pixels: Bresenham's lines and the midpoint circle by their closed forms, checked against the loops they
+    replace (every circle up to radius 1,500 in the tests, and radii up to 2·10⁷), so a shape costs at most the canvas;
+  - a layer was drawn at the figure's size even past its own generator's limit (a 2048×2048 cave tile where `forge.*`
+    stops at 512); it is now refused;
+  - an `input` given to `compose` itself was ignored without a word; it is now refused;
+  - TypeError instead of a message for a generator name, a shape type or `params` that is not a string or an object (a
+    list is unhashable, a number is not iterable), and a `params` string was read as a list of parameter names;
+  - `ı` and `ſ` were accepted in annotation text because they upper-case to `I` and `S`; text is ASCII, as everywhere.
+  No picture of the gallery changed.
+
 - **Rust port: `data.field` and `data.scatter`, with the data readers.** `dataio` reads grids and point sets from CSV,
   PGM (P2 and P5), NPY (formats 1 to 3) and JSON to the same doubles as Python and refuses what Python refuses, with the
   same message; `scatter` triangulates with exact predicates (a floating-point filter first, big integers when it cannot

@@ -1,5 +1,6 @@
 //! The pixel-art generators of `exactfig/forge/`, ported one file at a time.
 
+pub mod annotate;
 pub mod datavis;
 pub mod flora;
 pub mod icons;

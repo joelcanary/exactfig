@@ -42,6 +42,7 @@ pub enum Kind {
     Bool,
     StrList,
     Pair,
+    Shapes,
 }
 
 impl Kind {
@@ -54,6 +55,7 @@ impl Kind {
             Kind::Bool => "bool",
             Kind::StrList => "strlist",
             Kind::Pair => "pair",
+            Kind::Shapes => "shapes",
         }
     }
 }
@@ -150,6 +152,18 @@ impl P {
         }
     }
 
+    /// Annotation shapes (`draw.annotate`): at most `maxlen` of them, checked by `check_shapes`.
+    pub fn shapes(maxlen: usize) -> P {
+        P {
+            kind: Kind::Shapes,
+            default: Json::Arr(vec![]),
+            lo: None,
+            hi: None,
+            choices: vec![],
+            maxlen,
+        }
+    }
+
     fn in_range(&self, x: f64) -> bool {
         self.lo.unwrap().f() <= x && x <= self.hi.unwrap().f()
     }
@@ -164,6 +178,10 @@ impl P {
 
     /// `v` converted to this parameter's kind (ints accepted for floats), or the message of Python's ValueError.
     pub fn check(&self, name: &str, v: &Json) -> Result<Json, String> {
+        if self.kind == Kind::Shapes {
+            check_shapes(name, v, self.maxlen)?;
+            return Ok(v.clone());
+        }
         let mut bad = format!(
             "param {}: {} is not a valid {}",
             py_str_repr(name),
@@ -199,6 +217,7 @@ impl P {
                 }
                 _ => false,
             },
+            Kind::Shapes => unreachable!("checked above"),
             Kind::Pair => match v {
                 // None only where it means something (julia's c); elsewhere it reached the generator as a crash
                 Json::Null => matches!(self.default, Json::Null),
@@ -263,6 +282,8 @@ pub type DataDrawFn = fn(&str, &Arc<Palette>, usize, usize, &Params, &Data) -> R
 #[derive(Clone, Copy)]
 pub enum Draw {
     Plain(DrawFn),
+    /// `compose`: the layers of the recipe, drawn and stacked by `render`.
+    Compose,
     Data(&'static str, DataDrawFn),
 }
 
@@ -281,7 +302,7 @@ impl Generator {
     pub fn data(&self) -> Option<&'static str> {
         match self.draw {
             Draw::Data(shape, _) => Some(shape),
-            Draw::Plain(_) => None,
+            Draw::Plain(_) | Draw::Compose => None,
         }
     }
 
@@ -335,13 +356,11 @@ pub const BG_RAMPS: [&str; 17] = [
 ];
 
 /// The generators of the Python package that the Rust port does not have yet (so the message can say so).
-pub const NOT_PORTED: [&str; 26] = [
+pub const NOT_PORTED: [&str; 24] = [
     "anim.life",
     "anim.wave",
     "anim.lorenz",
     "anim.diffuse",
-    "compose",
-    "draw.annotate",
     "data.image",
     "data.catalog",
     "data.dependent",
@@ -363,6 +382,124 @@ pub const NOT_PORTED: [&str; 26] = [
     "anim.frames",
     "music.piece",
 ];
+
+/// The kind of a generator that is not ported yet ("image", "animation" or "midi"), so that a layer naming one is
+/// refused as Python refuses it.
+pub fn not_ported_kind(name: &str) -> Option<&'static str> {
+    if !NOT_PORTED.contains(&name) {
+        return None;
+    }
+    Some(if name.starts_with("anim.") {
+        "animation"
+    } else if name.starts_with("music.") {
+        "midi"
+    } else {
+        "image"
+    })
+}
+
+/// The shape types of `draw.annotate` and how many points each takes (`registry.SHAPE_TYPES`).
+const SHAPE_TYPES: [(&str, usize, usize); 9] = [
+    ("line", 2, 2),
+    ("polyline", 2, 64),
+    ("polygon", 3, 64),
+    ("rect", 2, 2),
+    ("circle", 1, 1),
+    ("marker", 1, 64),
+    ("arrow", 2, 2),
+    ("text", 1, 1),
+    ("scalebar", 1, 1),
+];
+const SHAPE_KEYS: [&str; 7] = ["type", "points", "r", "text", "ramp", "fill", "units"];
+
+/// A JSON number (not a bool) with |x| ≤ lim, or in [0, lim] when `nonneg`.
+fn small_number(v: &Json, lim: f64, nonneg: bool) -> bool {
+    let x = match v {
+        Json::Int(t) => match t.parse::<i64>() {
+            Ok(i) => i as f64,
+            Err(_) => return false,
+        },
+        Json::Float(x) => *x,
+        _ => return false,
+    };
+    if nonneg {
+        0.0 <= x && x <= lim
+    } else {
+        x.abs() <= lim
+    }
+}
+
+/// `registry._check_shapes`: at most `maxlen` shapes, each with a known type, the right number of points (at most 64),
+/// numbers within ±10⁴ and short ASCII text in the built-in font. Nothing here can hold an image.
+fn check_shapes(name: &str, v: &Json, maxlen: usize) -> Result<(), String> {
+    let name = py_str_repr(name);
+    let shapes = match v {
+        Json::Arr(s) if s.len() <= maxlen => s,
+        _ => return Err(format!("param {name}: a list of at most {maxlen} shapes")),
+    };
+    let list = |v: &[&str]| {
+        let mut v = v.to_vec();
+        v.sort();
+        format!("[{}]", v.iter().map(|s| py_str_repr(s)).collect::<Vec<_>>().join(", "))
+    };
+    for (k, s) in shapes.iter().enumerate() {
+        let at = format!("param {name}, shape {k}");
+        let kind = match s {
+            Json::Obj(kv) if kv.iter().all(|(key, _)| SHAPE_KEYS.contains(&key.as_str())) => match s.get("type") {
+                Some(Json::Str(t)) => SHAPE_TYPES.iter().find(|(n, _, _)| n == t),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(&(t, lo, hi)) = kind else {
+            let types: Vec<&str> = SHAPE_TYPES.iter().map(|x| x.0).collect();
+            return Err(format!(
+                "{at}: keys among {}, type one of {}",
+                list(&SHAPE_KEYS),
+                list(&types)
+            ));
+        };
+        let points_ok = match s.get("points") {
+            Some(Json::Arr(q)) => {
+                (lo..=hi).contains(&q.len())
+                    && q.iter().all(|xy| match xy {
+                        Json::Arr(c) => c.len() == 2 && c.iter().all(|x| small_number(x, 1e4, false)),
+                        _ => false,
+                    })
+            }
+            _ => false,
+        };
+        if !points_ok {
+            return Err(format!("{at}: {t} takes {lo}..{hi} points [x, y] with |x|, |y| ≤ 10⁴"));
+        }
+        if s.get("r").is_some_and(|r| !small_number(r, 1e4, true)) {
+            return Err(format!("{at}: r must be a number in [0, 10⁴]"));
+        }
+        let text_ok = match s.get("text") {
+            None => true,
+            Some(Json::Str(t)) => t.chars().count() <= 48 && t.chars().all(forge::annotate::in_font),
+            Some(_) => false,
+        };
+        if !text_ok {
+            return Err(format!(
+                "{at}: text is at most 48 characters of the built-in font (A-Z, 0-9, punctuation)"
+            ));
+        }
+        let ramp_ok = match s.get("ramp") {
+            None => true,
+            Some(Json::Str(r)) => DATA_RAMPS.contains(&r.as_str()),
+            Some(_) => false,
+        };
+        let fill_ok = matches!(s.get("fill"), None | Some(Json::Bool(_)));
+        let units_ok = matches!(s.get("units").map(|u| u.as_str()), None | Some(Some("pixel" | "unit")));
+        if !(ramp_ok && fill_ok && units_ok) {
+            return Err(format!(
+                "{at}: ramp one of the palette ramps, fill true/false, units pixel or unit"
+            ));
+        }
+    }
+    Ok(())
+}
 
 /// Parameters shared by the data generators (`registry._data_params`), in schema order.
 fn data_params() -> Vec<(&'static str, P)> {
@@ -516,6 +653,24 @@ pub fn all() -> Vec<Generator> {
             size: (48, 48),
             max_size: 512,
             draw: Draw::Plain(forge::skies::julia),
+        },
+        Generator {
+            name: "compose",
+            version: "1",
+            kind: "image",
+            params: vec![],
+            size: (256, 256),
+            max_size: 2048,
+            draw: Draw::Compose,
+        },
+        Generator {
+            name: "draw.annotate",
+            version: "1",
+            kind: "image",
+            params: vec![("shapes", P::shapes(64))],
+            size: (256, 256),
+            max_size: 2048,
+            draw: Draw::Plain(forge::annotate::annotate),
         },
         Generator {
             name: "math.domain",

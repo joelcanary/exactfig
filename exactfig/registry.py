@@ -81,7 +81,8 @@ def _check_shapes(name: str, v, maxlen: int):
         raise ValueError(f"param {name!r}: a list of at most {maxlen} shapes")
     for k, s in enumerate(v):
         where = f"param {name!r}, shape {k}"
-        if not isinstance(s, dict) or set(s) - SHAPE_KEYS or s.get("type") not in SHAPE_TYPES:
+        if (not isinstance(s, dict) or set(s) - SHAPE_KEYS or not isinstance(s.get("type"), str)
+                or s["type"] not in SHAPE_TYPES):     # a list as the type raised TypeError (unhashable)
             raise ValueError(f"{where}: keys among {sorted(SHAPE_KEYS)}, type one of {sorted(SHAPE_TYPES)}")
         lo, hi = SHAPE_TYPES[s["type"]]
         pts = s.get("points")
@@ -93,7 +94,7 @@ def _check_shapes(name: str, v, maxlen: int):
         if isinstance(r, bool) or not isinstance(r, (int, float)) or not 0 <= r <= 1e4:
             raise ValueError(f"{where}: r must be a number in [0, 10⁴]")
         t = s.get("text", "")
-        if not isinstance(t, str) or len(t) > 48 or any(ch.upper() not in FONT for ch in t):
+        if not isinstance(t, str) or len(t) > 48 or not t.isascii() or any(ch.upper() not in FONT for ch in t):
             raise ValueError(f"{where}: text is at most 48 characters of the built-in font (A-Z, 0-9, punctuation)")
         if s.get("ramp", "ink") not in DATA_RAMPS or not isinstance(s.get("fill", False), bool) \
                 or s.get("units", "pixel") not in ("pixel", "unit"):
@@ -118,6 +119,8 @@ class Generator:
 
     def resolve(self, given: dict) -> dict:
         """Check the given parameters against the schema and return all of them, defaults filled in."""
+        if not isinstance(given, dict):              # set() of a number raised TypeError; of a string, took its letters
+            raise ValueError(f"{self.name}: params must be an object")
         unknown = set(given) - set(self.params)
         if unknown:
             raise ValueError(f"{self.name}: unknown params {sorted(unknown)} (known: {sorted(self.params)})")
@@ -655,6 +658,6 @@ def all_generators() -> dict[str, Generator]:
 def get(name: str) -> Generator:
     """The generator called `name`; ValueError listing the known names if there is none."""
     reg = all_generators()
-    if name not in reg:
+    if not isinstance(name, str) or name not in reg:     # a list raised TypeError (unhashable)
         raise ValueError(f"unknown generator {name!r} (known: {', '.join(reg)})")
     return reg[name]

@@ -266,6 +266,211 @@ def write_data():
     print(f"{path}: {len(lines)} recipes, {bad} refused")
 
 
+# ------------------------------------------------------------------------------------------------ layers
+
+SHAPE_TYPES = {"line": (2, 2), "polyline": (2, 64), "polygon": (3, 64), "rect": (2, 2), "circle": (1, 1),
+               "marker": (1, 64), "arrow": (2, 2), "text": (1, 1), "scalebar": (1, 1)}
+FONT_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz .,:-+/()=%'!?<>_*#"
+LAYER_GENS = ["draw.annotate", "draw.annotate", "forge.tile.stone", "math.ulam", "math.modmult", "math.logistic",
+              "data.field", "data.scatter"]
+PER_ANNOTATE = 170
+PER_COMPOSE = 150
+
+
+def coord(r, extent, unit):
+    """A coordinate: on the canvas or near it, a half, a float, or far away (up to the schema's 10⁴)."""
+    k = r.below(10)
+    if unit:
+        if k == 0:
+            return r.pick([-10000, 10000, -37.5, 5000.25])
+        return round(-0.4 + 1.8 * r.unit(), r.pick([0, 1, 3, 6]))
+    if k == 0:
+        return r.pick([-10000, 10000, -9999.5, 7321])
+    if k < 3:
+        return r.below(extent + 40) - 20 + 0.5
+    if k < 5:
+        return round(-20 + (extent + 40) * r.unit(), 3)
+    return r.below(extent + 40) - 20
+
+
+def shape(r, w, h, ramps):
+    t = r.pick(sorted(SHAPE_TYPES))
+    lo, hi = SHAPE_TYPES[t]
+    unit = r.below(5) == 0
+    n = lo if lo == hi else lo + r.below(min(hi, lo + 8) - lo + 1)
+    s = {"type": t, "points": [[coord(r, w, unit), coord(r, h, unit)] for _ in range(n)]}
+    if unit:
+        s["units"] = "unit"
+    elif r.below(8) == 0:
+        s["units"] = "pixel"
+    if r.below(3):
+        s["r"] = r.pick([0, 1, 2, 3, 5, 8, 13, 0.5, 2.5, 7.25, 30]) if r.below(12) else r.pick([10000, 9999.5, 400])
+        if unit and t in ("circle", "scalebar") and r.below(2):
+            s["r"] = round(r.unit(), 3)
+    if t in ("text", "scalebar") or r.below(10) == 0:
+        size = r.below(13) if r.below(10) else 48
+        s["text"] = "".join(r.pick(FONT_CHARS) for _ in range(size))
+    if r.below(3):
+        s["ramp"] = r.pick(ramps)
+    if r.below(3):
+        s["fill"] = r.below(2) == 1
+    return s
+
+
+def bad_shapes(r, shapes):
+    """One defect in a list of shapes."""
+    k = r.below(16)
+    if k == 0:
+        return r.pick(["x", None, {"type": "line"}, 3])
+    if k == 1:
+        return shapes + [{"type": "line", "points": [[0, 0], [1, 1]]}] * 65
+    if not shapes:
+        shapes = [{"type": "circle", "points": [[3, 3]], "r": 2}]
+    s = dict(shapes[r.below(len(shapes))])
+    if k == 2:
+        s["type"] = r.pick([[], "square", None, 3, "Line"])
+    elif k == 3:
+        s["colour"] = 1
+    elif k == 4:
+        lo, hi = SHAPE_TYPES[s["type"]]
+        s["points"] = [[1, 1]] * r.pick([lo - 1, hi + 1, 0])
+    elif k == 5:
+        s["points"] = [r.pick([[10001, 0], [0, -10000.5], [True, 1], ["1", 2], [1], [1, 2, 3], 5, None])]
+        s["points"] += [[0, 0]] * (SHAPE_TYPES[s["type"]][0] - 1)
+    elif k == 6:
+        s["points"] = r.pick([None, "0,0", {}])
+    elif k == 7:
+        s["r"] = r.pick([-1, 10000.5, True, "2", None, [1]])
+    elif k == 8:
+        s["text"] = r.pick(["\u0131", "\u017f", "caf\u00e9", "A" * 49, "TAB\t", 3, None, "~", "[x]"])
+    elif k == 9:
+        s["ramp"] = r.pick(["nope", "", None, 3, "seq "])
+    elif k == 10:
+        s["fill"] = r.pick([1, 0, "true", None])
+    elif k == 11:
+        s["units"] = r.pick(["cm", "Unit", None, 1])
+    elif k == 12:
+        s = r.pick([[], "circle", None, 7])
+    elif k == 13:
+        s["ramp"] = r.pick(["sea", "stone", "seq", "paper"])     # valid, but maybe not in this palette
+    elif k == 14:
+        s["points"] = [[float("nan"), 0]] + [[0, 0]] * (SHAPE_TYPES[s["type"]][0] - 1)
+    else:
+        s["r"] = float("inf")
+    i = r.below(len(shapes))
+    return shapes[:i] + [s] + shapes[i + 1:]
+
+
+def annotate_recipe(r):
+    size = [1 + r.below(64), 1 + r.below(64)] if r.below(8) else r.pick([[1, 1], [1, 40], [200, 3]])
+    sci = r.below(4) != 0
+    ramps = list(SCI_RAMPS) if sci else ["ink", "bone", "sea", "ember", "moss", "sun", "dusk", "grey"]
+    shapes = [shape(r, size[0], size[1], ramps) for _ in range(r.below(9))]
+    if r.below(5) == 0:
+        shapes = bad_shapes(r, shapes)
+    rec = {"generator": "draw.annotate", "seed": r.pick(["a", r.below(1000), "fig"]), "size": size,
+           "params": {"shapes": shapes}}
+    if sci:
+        rec["palette"] = "sci"
+    if r.below(3) == 0:
+        rec["scale"] = 1 + r.below(3)
+    return rec
+
+
+def layer_params(r, gname):
+    gen = registry.get(gname)
+    params = {}
+    for name, p in gen.params.items():
+        if p.kind == "str" and "grey" in p.choices and "seq" not in p.choices:
+            params[name] = r.pick(["grey", "ink", "all"])          # the ramps of mf32 that the sci palette also has
+        elif p.kind != "shapes" and r.below(10) < 6:
+            params[name] = value(r, name, p)
+            if p.kind == "str" and "seq" in p.choices:
+                params[name] = r.pick(SCI_RAMPS + ("",) if "" in p.choices else SCI_RAMPS)
+    return params
+
+
+def compose_recipe(r, shas):
+    w, h = 1 + r.below(48), 1 + r.below(48)
+    layers = []
+    for _ in range(1 + r.below(4)):
+        g = r.pick(LAYER_GENS)
+        if g == "draw.annotate":
+            layer = {"generator": g, "params": {"shapes": [shape(r, w, h, list(SCI_RAMPS)) for _ in range(1 + r.below(5))]}}
+        elif g.startswith("data."):
+            d = data_recipe(r, g, shas)
+            layer = {"generator": g, "params": layer_params(r, g)}
+            if r.below(20):
+                layer["input"] = d["input"] if isinstance(d.get("input"), dict) else {"path": "field.csv"}
+        else:
+            layer = {"generator": g, "params": layer_params(r, g)}
+        if r.below(3):
+            layer["blend"] = r.pick(["over", "over", "under", "mask"])
+        if r.below(4) == 0:
+            layer["seed"] = r.pick([f"l-{r.below(100)}", r.below(10 ** 6), "ñ"])
+        layers.append(layer)
+    rec = {"generator": "compose", "seed": r.pick(["fig", r.below(10 ** 9), "ñandú"]), "palette": "sci",
+           "size": [w, h], "layers": layers}
+    if r.below(4) == 0:
+        rec["scale"] = 1 + r.below(2)
+    if r.below(5) == 0:                               # one defect, of one kind
+        k = r.below(14)
+        if k == 0:
+            rec["layers"] = r.pick([[], None, "x", [{"generator": "draw.annotate"}] * 17])
+        elif k == 1:
+            del rec["layers"]
+        elif k == 2:
+            layers[r.below(len(layers))] = r.pick([[], "draw.annotate", None])
+        elif k == 3:
+            layers[r.below(len(layers))][r.pick(["palette", "size", "scale", "output", "colour"])] = 1
+        elif k == 4:
+            layers[r.below(len(layers))]["generator"] = r.pick(["anim.life", "music.piece", "compose", "anim.frames",
+                                                                "anim.epicycles"])
+        elif k == 5:
+            layers[r.below(len(layers))]["blend"] = r.pick(["add", "", [], None, "Over"])
+        elif k == 6:
+            layers[r.below(len(layers))]["seed"] = r.pick(["x" * 65, 1.5, None, True])
+        elif k == 7:
+            layers[r.below(len(layers))]["params"] = r.pick([5, "ab", [["x"]], None, {"colour": 1}])
+        elif k == 8:
+            layers[r.below(len(layers))]["input"] = {"path": "field.csv"}
+        elif k == 9:
+            rec["input"] = r.pick([{"path": "field.csv"}, [], None])
+        elif k == 10:
+            rec["params"] = r.pick([{"x": 1}, {}, 5, None])
+        elif k == 11:
+            layers.append({"generator": r.pick(["forge.icon.gem", "forge.tile.stone"])})
+            rec["size"] = r.pick([[513, 4], [4, 600], [512, 2]])
+        elif k == 12:
+            rec["size"] = r.pick([[2049, 4], [0, 4], [4]])
+        else:
+            del rec["seed"]
+    return rec
+
+
+def write_layers():
+    r = SplitMix(0x5EED_0009)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        files = data_files(SplitMix(0x5EED_0006))                 # the files of write_data(), already on disk
+        shas = {name: hashlib.sha256(raw).hexdigest() for name, raw in files.items()}
+        lines = []
+        for k in range(PER_ANNOTATE + PER_COMPOSE):
+            rec = annotate_recipe(r) if k < PER_ANNOTATE else compose_recipe(r, shas)
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            res = outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+    finally:
+        os.chdir(here)
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_layers.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    bad = sum(1 for x in lines if "\terr:" in x)
+    print(f"{path}: {len(lines)} recipes, {bad} refused")
+
+
 def main():
     r = SplitMix(0x5EED_0005)
     lines = []
@@ -282,6 +487,7 @@ def main():
     bad = sum(1 for x in lines if "\terr:" in x)
     print(f"{path}: {len(lines)} recipes, {bad} refused")
     write_data()
+    write_layers()
 
 
 if __name__ == "__main__":

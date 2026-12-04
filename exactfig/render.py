@@ -130,6 +130,8 @@ def normalize(recipe: dict, base: str | None = None) -> dict:
     gen = registry.get(recipe.get("generator", ""))
     seed = _seed(recipe.get("seed"))
     if gen.name == "compose":
+        if "input" in recipe:                         # it was ignored
+            raise ValueError("compose does not take an input file (give it to the layer that reads it)")
         out = {"generator": "compose", "seed": seed, "params": gen.resolve(recipe.get("params", {})),
                "layers": _layers(recipe.get("layers"), base, seed)}
     else:
@@ -147,6 +149,11 @@ def normalize(recipe: dict, base: str | None = None) -> dict:
         if isinstance(scale, bool) or not isinstance(scale, int) or not 1 <= scale <= 16:
             raise ValueError("scale must be an integer 1..16 (nearest neighbour)")
         out.update(palette=pal, size=size, scale=scale)
+        for k, layer in enumerate(out.get("layers", ())):     # a layer drew past its own generator's limit
+            cap = registry.get(layer["generator"]).max_size
+            if max(size) > cap:
+                raise ValueError(f"layer {k}: {layer['generator']} draws at most {cap}x{cap}, the figure is "
+                                 f"{size[0]}x{size[1]}")
     else:
         for k in ("palette", "size", "scale"):
             if k in recipe:

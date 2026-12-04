@@ -3,8 +3,9 @@
 //! Same stages and same messages as Python: normalize (closed schema, every default filled in), draw, scale by an
 //! integer, then the PNG bytes and the canonical content hash (SHA-256 of the pixels, as `verify --strict` compares).
 //! Data generators read their input file from `base` (the manifest folder when recording), after checking it against
-//! its pinned SHA-256. Recipes with layers belong to `compose`, not ported yet.
+//! its pinned SHA-256. A `compose` recipe stacks image layers, each a recipe without palette, size or scale.
 
+use crate::canvas::Canvas;
 use crate::dataio;
 use crate::json::{py_str_repr, Json};
 use crate::palette::{self, Palette, Ramps};
@@ -36,7 +37,24 @@ pub struct Normal {
     pub size: (usize, usize),
     pub scale: usize,
     pub input: Option<Input>,
+    /// The layers of a `compose` recipe (empty for every other generator).
+    pub layers: Vec<Layer>,
 }
+
+/// A layer of a `compose` recipe in normal form: a generator with its seed, parameters and input, and how it covers
+/// the layers below.
+#[derive(Debug, Clone)]
+pub struct Layer {
+    pub generator: String,
+    pub seed: String,
+    pub params: Params,
+    pub input: Option<Input>,
+    pub blend: String,
+}
+
+pub const LAYER_KEYS: [&str; 5] = ["generator", "seed", "params", "input", "blend"];
+pub const BLENDS: [&str; 3] = ["over", "under", "mask"];
+pub const MAX_LAYERS: usize = 16;
 
 /// The data file of a recipe in normal form: a relative path under the base folder, its format and its SHA-256.
 #[derive(Debug, Clone, PartialEq)]
@@ -192,6 +210,76 @@ pub struct Rendered {
     pub height: usize,
 }
 
+/// `render._body`: the parameters and the input file of a recipe or a layer, in normal form.
+fn body(gen: &Generator, recipe: &Json, base: Option<&str>) -> Result<(Params, Option<Input>), String> {
+    let empty = Json::Obj(vec![]);
+    let params = gen.resolve(recipe.get("params").unwrap_or(&empty))?;
+    let input = match gen.data() {
+        Some(shape) => Some(input_of(gen, shape, recipe.get("input"), base)?),
+        None if recipe.get("input").is_some() => return Err(format!("{} does not take an input file", gen.name)),
+        None => None,
+    };
+    Ok((params, input))
+}
+
+/// `render._layers`: the layers of a `compose` recipe, checked in order, each in normal form.
+fn layers_of(layers: Option<&Json>, base: Option<&str>, parent_seed: Option<&Json>) -> Result<Vec<Layer>, String> {
+    let list = match layers {
+        Some(Json::Arr(v)) if (1..=MAX_LAYERS).contains(&v.len()) => v,
+        _ => {
+            return Err(format!(
+                "compose needs \"layers\": a list of 1..{MAX_LAYERS} layer recipes"
+            ))
+        }
+    };
+    let mut out = Vec::with_capacity(list.len());
+    for (k, layer) in list.iter().enumerate() {
+        let keys_ok = match layer {
+            Json::Obj(kv) => kv.iter().all(|(key, _)| LAYER_KEYS.contains(&key.as_str())),
+            _ => false,
+        };
+        if !keys_ok {
+            let mut keys = LAYER_KEYS.to_vec();
+            keys.sort();
+            let keys = keys.iter().map(|s| py_str_repr(s)).collect::<Vec<_>>().join(", ");
+            return Err(format!(
+                "layer {k}: keys must be among [{keys}] (palette, size and scale come from the parent)"
+            ));
+        }
+        let name = match layer.get("generator") {
+            None => "",
+            Some(Json::Str(name)) => name.as_str(),
+            Some(other) => return Err(format!("unknown generator {}", other.py_repr())),
+        };
+        let not_image = || format!("layer {k}: {name} is not an image generator");
+        let gen = match registry::get(name) {
+            Ok(gen) => gen,
+            Err(e) => match registry::not_ported_kind(name) {
+                Some(kind) if kind != "image" => return Err(not_image()),
+                _ => return Err(e),
+            },
+        };
+        if gen.kind != "image" || gen.name == "compose" {
+            return Err(not_image());
+        }
+        let blend = match layer.get("blend") {
+            None => "over",
+            Some(Json::Str(b)) if BLENDS.contains(&b.as_str()) => b.as_str(),
+            Some(_) => return Err(format!("layer {k}: blend must be one of {}", BLENDS.join(", "))),
+        };
+        let seed = seed_text(layer.get("seed").or(parent_seed))?;
+        let (params, input) = body(&gen, layer, base)?;
+        out.push(Layer {
+            generator: gen.name.to_string(),
+            seed,
+            params,
+            input,
+            blend: blend.to_string(),
+        });
+    }
+    Ok(out)
+}
+
 fn seed_text(seed: Option<&Json>) -> Result<String, String> {
     let bad = || "seed must be a string or integer (at most 64 characters)".to_string();
     let s = match seed {
@@ -287,15 +375,19 @@ pub fn normalize(recipe: &Json, base: Option<&str>) -> Result<Normal, String> {
         Some(other) => return Err(format!("unknown generator {}", other.py_repr())),
     };
     let seed = seed_text(recipe.get("seed"))?;
-    if recipe.get("layers").is_some() {
-        return Err(format!("{} does not take layers (use the compose generator)", gen.name));
-    }
-    let empty = Json::Obj(vec![]);
-    let params = gen.resolve(recipe.get("params").unwrap_or(&empty))?;
-    let input = match gen.data() {
-        Some(shape) => Some(input_of(&gen, shape, recipe.get("input"), base)?),
-        None if recipe.get("input").is_some() => return Err(format!("{} does not take an input file", gen.name)),
-        None => None,
+    let (params, input, layers) = if gen.name == "compose" {
+        if recipe.get("input").is_some() {
+            return Err("compose does not take an input file (give it to the layer that reads it)".into());
+        }
+        let empty = Json::Obj(vec![]);
+        let params = gen.resolve(recipe.get("params").unwrap_or(&empty))?;
+        (params, None, layers_of(recipe.get("layers"), base, recipe.get("seed"))?)
+    } else {
+        if recipe.get("layers").is_some() {
+            return Err(format!("{} does not take layers (use the compose generator)", gen.name));
+        }
+        let (params, input) = body(&gen, recipe, base)?;
+        (params, input, vec![])
     };
     let pal = recipe
         .get("palette")
@@ -325,6 +417,16 @@ pub fn normalize(recipe: &Json, base: Option<&str>) -> Result<Normal, String> {
         },
         Some(_) => return Err("scale must be an integer 1..16 (nearest neighbour)".into()),
     };
+    for (k, layer) in layers.iter().enumerate() {
+        // a layer drew past its own generator's limit (forge.* stop at 512)
+        let cap = registry::get(&layer.generator)?.max_size;
+        if size.0.max(size.1) > cap {
+            return Err(format!(
+                "layer {k}: {} draws at most {cap}x{cap}, the figure is {}x{}",
+                layer.generator, size.0, size.1
+            ));
+        }
+    }
     Ok(Normal {
         generator: gen.name.to_string(),
         seed,
@@ -333,7 +435,53 @@ pub fn normalize(recipe: &Json, base: Option<&str>) -> Result<Normal, String> {
         size,
         scale,
         input,
+        layers,
     })
+}
+
+/// `render._draw`: one generator drawn at w × h, its input file read from `base` first.
+#[allow(clippy::too_many_arguments)]
+fn draw_one(
+    gen: &Generator,
+    seed: &str,
+    params: &Params,
+    input: Option<&Input>,
+    pal: &Arc<Palette>,
+    w: usize,
+    h: usize,
+    base: &str,
+) -> Result<Canvas, String> {
+    let out = match gen.draw {
+        Draw::Plain(draw) => draw(seed, pal, w, h, params)?,
+        Draw::Data(shape, draw) => {
+            let data = load_input(input.expect("normalize gave the input"), shape, base)?;
+            draw(seed, pal, w, h, params, &data)?
+        }
+        Draw::Compose => unreachable!("a layer is never compose"),
+    };
+    if (out.w, out.h) != (w, h) {
+        return Err(format!("{} drew {}x{}, asked {}x{}", gen.name, out.w, out.h, w, h));
+    }
+    Ok(out)
+}
+
+/// `render._compose`: the layers stacked in order. `over`: the layer's opaque pixels cover what is below; `under`: they
+/// only fill what is still transparent; `mask`: what is below survives only where the layer is opaque.
+fn compose(layers: &[Layer], pal: &Arc<Palette>, w: usize, h: usize, base: &str) -> Result<Canvas, String> {
+    let mut out = Canvas::new(w, h, Arc::clone(pal)).map_err(|e| e.0)?;
+    for layer in layers {
+        let gen = registry::get(&layer.generator)?;
+        let top = draw_one(&gen, &layer.seed, &layer.params, layer.input.as_ref(), pal, w, h, base)?;
+        for (o, &c) in out.px.iter_mut().zip(&top.px) {
+            match layer.blend.as_str() {
+                "over" if c.is_some() => *o = c,
+                "under" if o.is_none() => *o = c,
+                "mask" if c.is_none() => *o = None,
+                _ => {}
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// Draw a recipe and encode it: the PNG bytes and the canonical content hash. Input files are read from `base`.
@@ -343,15 +491,9 @@ pub fn render(recipe: &Json, base: &str) -> Result<Rendered, String> {
     let pal = Arc::new(palette_of(&n.palette)?);
     let (w, h) = n.size;
     let out = match gen.draw {
-        Draw::Plain(draw) => draw(&n.seed, &pal, w, h, &n.params)?,
-        Draw::Data(shape, draw) => {
-            let data = load_input(n.input.as_ref().expect("normalize gave the input"), shape, base)?;
-            draw(&n.seed, &pal, w, h, &n.params, &data)?
-        }
+        Draw::Compose => compose(&n.layers, &pal, w, h, base)?,
+        _ => draw_one(&gen, &n.seed, &n.params, n.input.as_ref(), &pal, w, h, base)?,
     };
-    if (out.w, out.h) != (w, h) {
-        return Err(format!("{} drew {}x{}, asked {}x{}", gen.name, out.w, out.h, w, h));
-    }
     let cv = out.scaled(n.scale).map_err(|e| e.0)?;
     let content_sha256 = png::pixels_sha256(cv.w as u32, cv.h as u32, &cv.to_rgba());
     let png = cv.to_png().map_err(|e| e.0)?;
