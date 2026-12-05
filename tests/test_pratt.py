@@ -5,6 +5,8 @@
 - no composite below 700 can be certified: every witness g, with the true factorisation of n - 1, is refused
   (Carmichael 561 included, where Fermat's test alone passes for every g coprime to it);
 - each way of spoiling a certificate is refused for its own reason;
+- the modular powers have a budget for the whole file, counted as documented (e·w² for an e-bit exponent modulo a
+  w-word number), and a recipe's prime is quoted with ascii() in the refusal;
 - the tree: one leaf per path down to 2, each parent midway between its first and last child."""
 import json
 import os
@@ -144,7 +146,7 @@ class Refusals(Tmp):
             ("97 5 2^4 3\n3 2 2\n2\n", params(), "multiply to 48"),
             ("97 5 2^5 3 3\n3 2 2\n2\n", params(), "listed twice"),
             ("97 5 2^5 3\n3 2 2\n5 2 2^2\n2\n", params(), "p = 5) is not used"),
-            ("97 5 2^5 3\n3 2 2\n2\n", params(prime="89"), "the recipe states 89"),
+            ("97 5 2^5 3\n3 2 2\n2\n", params(prime="89"), "the recipe states '89'"),
             ("97 5 2^5 3\n3 2 2\n2\n", params(primes=4), "3 lines"),
             ("97 97 2^5 3\n3 2 2\n2\n", params(), "not between 1 and p − 1"),
             ("91 2 2 3^2 5\n5 2 2^2\n3 2 2\n2\n", params(), "Fermat fails"),           # 91 = 7·13
@@ -158,6 +160,32 @@ class Refusals(Tmp):
             with self.assertRaises((ValueError, io.DataError), msg=body) as cm:
                 PR.check(self.nodes(body), p)
             self.assertIn(words, str(cm.exception), body)
+
+
+class Budget(Tmp):
+    def test_the_powers_cost_bits_times_words_squared_for_the_whole_file(self):
+        nodes = io.load(os.path.join(GALLERY, "data", "pratt-m127.txt"), "primes", "pratt").nodes
+        cost = 0
+        for n, _, fac in nodes:                                  # the root has 127 bits: 2 words, the rest 1
+            if n != 2:
+                w = 2 if n.bit_length() > 64 else 1
+                cost += sum(e.bit_length() * w * w for e in [n - 1] + [(n - 1) // q for q, _ in fac])
+        keep = PR.MAX_CHECK_WORK
+        try:
+            PR.MAX_CHECK_WORK = cost
+            PR.check(nodes, params())                            # exactly enough
+            PR.MAX_CHECK_WORK = cost - 1
+            with self.assertRaises(ValueError) as cm:
+                PR.check(nodes, params())
+            self.assertIn(f"more than {cost - 1} steps of modular arithmetic", str(cm.exception))
+        finally:
+            PR.MAX_CHECK_WORK = keep
+        PR.check(nodes, params())
+
+    def test_the_recipe_prime_is_quoted_with_ascii(self):
+        with self.assertRaises(ValueError) as cm:
+            PR.check(self.nodes("97 5 2^5 3\n3 2 2\n2\n"), params(prime="1\n2\u00e9"))
+        self.assertTrue(str(cm.exception).endswith(r"the recipe states '1\n2\xe9'"), str(cm.exception))
 
 
 class Tree(Tmp):

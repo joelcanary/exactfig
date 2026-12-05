@@ -11,7 +11,7 @@ use crate::bigint::BigInt;
 use crate::json::{self, Json, ParseError};
 use crate::pystr::{py_ascii, py_float, split_ws, splitlines, strip};
 use crate::rational::Rational;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 pub const MAX_BYTES: u64 = 64 * 1024 * 1024;
 pub const MAX_CELLS: u64 = 4096 * 4096;
@@ -93,7 +93,12 @@ pub enum Data {
     Colorings(Vec<Vec<u8>>),
     /// Congruent-number curves in file order: (n, [(x, y), …]) in exact fractions (`io.Curves`).
     Curves(Vec<Curve>),
+    /// A Pratt certificate in file order (`io.Pratt`).
+    Primes(Vec<PrattLine>),
 }
+
+/// A line of a `pratt` file: the prime p, its witness g (0 on the line of 2) and the factors (q, e) of p − 1.
+pub type PrattLine = (BigInt, BigInt, Vec<(BigInt, BigInt)>);
 
 /// A curve of an `ecpoints` file: n and its points (x, y).
 pub type Curve = (Rational, Vec<(Rational, Rational)>);
@@ -125,6 +130,7 @@ pub fn formats(shape: &str) -> &'static [&'static str] {
         "triangles" => &["triangles"],
         "colorings" => &["coloring"],
         "curves" => &["ecpoints"],
+        "primes" => &["pratt"],
         _ => &[],
     }
 }
@@ -179,6 +185,7 @@ pub fn load_bytes(path: &str, raw: &[u8], shape: &str, fmt: &str) -> Result<Data
         ("triangles", "triangles") => read_triangles(path, raw).map(Data::Triangles),
         ("colorings", "coloring") => read_coloring(path, raw).map(Data::Colorings),
         ("curves", "ecpoints") => read_ecpoints(path, raw).map(Data::Curves),
+        ("primes", "pratt") => read_pratt(path, raw).map(Data::Primes),
         _ => Err(format!(
             "{path}: {} cannot hold {shape} data (use one of {})",
             crate::json::py_str_repr(fmt),
@@ -404,6 +411,77 @@ pub fn read_ecpoints(path: &str, raw: &[u8]) -> Result<Vec<Curve>, String> {
     }
     if out.is_empty() {
         return Err(format!("{path}: no curve"));
+    }
+    Ok(out)
+}
+
+/// `io._natural`: ASCII digits, at most MAX_DIGITS of them.
+fn natural(tok: &str, at: &str, what: &str) -> Result<BigInt, String> {
+    if !digits(tok) || tok.len() > MAX_DIGITS {
+        let head: String = tok.chars().take(40).collect();
+        return Err(format!(
+            "{at}: {what} {} is not a natural number of at most {MAX_DIGITS} digits",
+            py_ascii(&head)
+        ));
+    }
+    Ok(BigInt::from_decimal(false, tok))
+}
+
+/// `io.read_pratt`: one prime per line, `p g q1^e1 q2^e2 …` (the factors of p − 1), `2` alone; the first line is the
+/// root.
+pub fn read_pratt(path: &str, raw: &[u8]) -> Result<Vec<PrattLine>, String> {
+    let text = text(raw, path)?;
+    let mut out: Vec<PrattLine> = Vec::new();
+    let mut seen: BTreeMap<BigInt, usize> = BTreeMap::new();
+    let two = BigInt::from_i64(2);
+    for (k, raw_line) in splitlines(&text).into_iter().enumerate() {
+        let line = strip(raw_line);
+        if line.is_empty() || line.starts_with(['#', '!']) {
+            continue;
+        }
+        let at = format!("{path}, line {}", k + 1);
+        let toks = split_ws(line);
+        let p = natural(toks[0], &at, "the prime")?;
+        if let Some(first) = seen.get(&p) {
+            return Err(format!("{at}: {p} already has a line (line {first})"));
+        }
+        seen.insert(p.clone(), k + 1);
+        if p == two {
+            if toks.len() != 1 {
+                return Err(format!("{at}: the line of 2 is just '2' (2 needs no witness)"));
+            }
+            out.push((p, BigInt::zero(), Vec::new()));
+            continue;
+        }
+        if toks.len() < 3 {
+            return Err(format!(
+                "{at}: a line is 'p g q1^e1 …': the prime, a witness and the factors of p − 1"
+            ));
+        }
+        let g = natural(toks[1], &at, "the witness")?;
+        let mut fac = Vec::new();
+        for t in &toks[2..] {
+            let (q, e) = match t.split_once('^') {
+                Some((q, e)) => (q, Some(e)),
+                None => (*t, None),
+            };
+            let q = natural(q, &at, "the factor")?;
+            let e = match e {
+                Some(e) => natural(e, &at, "the exponent")?,
+                None => BigInt::from_i64(1),
+            };
+            fac.push((q, e));
+        }
+        if fac.len() > 4096 {
+            return Err(format!("{at}: more than 4096 factors"));
+        }
+        out.push((p, g, fac));
+        if out.len() > MAX_TERMS {
+            return Err(format!("{path}: more than {MAX_TERMS} lines"));
+        }
+    }
+    if out.is_empty() {
+        return Err(format!("{path}: no prime"));
     }
     Ok(out)
 }

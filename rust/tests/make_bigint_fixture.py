@@ -2,7 +2,8 @@
 (signed, 0 to 300 digits, with the edges of long division: powers of 2**32 and their neighbours, one-limb divisors,
 exact quotients), the order of the sandpile group of the n x n grid for n = 1..14 (exactfig.forge.sandpile), and
 float(a), a / b, a.bit_length(), the ones of a and a >> k, floats written as the hex of their 64 bits: quotients that
-overflow, that are subnormal or round to 0, and ties (data.sequence and data.bits use them).
+overflow, that are subnormal or round to 0, and ties (data.sequence and data.bits use them), and pow(g, e, n) for
+g, e >= 0 and n >= 1 (data.pratt uses it).
 rust/tests/bigint_oracle.rs must agree on every line.
 
 Run from the repository root:  python rust/tests/make_bigint_fixture.py
@@ -98,6 +99,29 @@ def real_lines(r):
 
 
 REAL_CASES = 600
+POW_CASES = 300
+
+
+def pow_lines(r):
+    """pow(g, e, n): g up to 150 digits, e up to 60, n up to 120; e = 0, g = 0, g a multiple of n, n = 1, n around a
+    power of 2**32, and exponents that are powers of 2 or one less."""
+    def digits(k):
+        return int("".join(str(r.below(10)) for _ in range(r.below(k + 1))) or "0")
+
+    out = []
+    for _ in range(POW_CASES):
+        g, e, n = digits(150), digits(60), digits(120) or 1
+        k = r.below(8)
+        if k == 0:
+            e = 0
+        elif k == 1:
+            g = 0 if r.below(2) else n * (1 + r.below(5))
+        elif k == 2:
+            n = 1 if r.below(3) == 0 else (1 << (32 * (1 + r.below(6)))) + r.below(5) - 2
+        elif k == 3:
+            e = (1 << r.below(200)) - r.below(2)
+        out.append(f"pow {g} {e} {n} {pow(g, e, n)}")
+    return out
 
 
 def main():
@@ -115,10 +139,11 @@ def main():
     for n in range(1, sandpile.MAX_N_ORDER + 1):
         lines.append(f"order {n} {sandpile.group_order(n)}")
     lines += real_lines(SplitMix(0xB16_F10A7))
+    lines += pow_lines(SplitMix(0xB16_9077))
     path = os.path.join(ROOT, "rust", "tests", "fixtures", "bigint.txt")
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
-    print(f"{path}: {CASES} operations, {sandpile.MAX_N_ORDER} group orders, {REAL_CASES + 13} float cases")
+    print(f"{path}: {CASES} operations, {sandpile.MAX_N_ORDER} group orders, {REAL_CASES + 13} float cases, {POW_CASES} powers")
 
 
 if __name__ == "__main__":

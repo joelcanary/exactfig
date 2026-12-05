@@ -1,5 +1,6 @@
 //! fixtures/bigint.txt: Python's int for +, −, ×, //, % and str() on random big integers, the order of the
-//! sandpile group for n = 1..14, and float(a), a / b, bit_length, the ones and >> (floats as the hex of their bits).
+//! sandpile group for n = 1..14, float(a), a / b, bit_length, the ones and >> (floats as the hex of their bits), and
+//! pow(g, e, n).
 //! BigInt and forge::sandpile::group_order must give the same on every line.
 
 use exactfig::bigint::BigInt;
@@ -12,7 +13,7 @@ fn big(s: &str) -> BigInt {
 
 #[test]
 fn bigint_matches_python_int() {
-    let (mut ops, mut orders, mut reals) = (0, 0, 0);
+    let (mut ops, mut orders, mut reals, mut pows) = (0, 0, 0, 0);
     let bits = |v: Option<f64>| v.map_or("overflow".to_string(), |f| format!("{:016x}", f.to_bits()));
     for line in include_str!("fixtures/bigint.txt").lines() {
         let f: Vec<&str> = line.split(' ').collect();
@@ -36,6 +37,12 @@ fn bigint_matches_python_int() {
                 f[7]
             );
             reals += 1;
+            continue;
+        }
+        if f[0] == "pow" {
+            let got = big(f[1]).pow_mod(&big(f[2]), &big(f[3]));
+            assert_eq!(got.to_string(), f[4], "pow({}, {}, {})", f[1], f[2], f[3]);
+            pows += 1;
             continue;
         }
         if f[0] == "order" {
@@ -62,7 +69,7 @@ fn bigint_matches_python_int() {
         assert_eq!(a.cmp(&b), want, "{} <=> {}", f[0], f[1]);
         ops += 1;
     }
-    assert_eq!((ops, orders, reals), (2000, 14, 613));
+    assert_eq!((ops, orders, reals, pows), (2000, 14, 613, 300));
 }
 
 #[test]

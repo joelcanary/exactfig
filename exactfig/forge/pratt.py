@@ -16,8 +16,11 @@ exponentiations per line. exactfig does only the checking, in exact integer arit
   prime         the first line proves this number (empty = any), compared as an exact integer
   primes        the file has this many lines (0 = any)
 
-A refusal names the line and the condition that fails. A composite number has no certificate at all (no g has order
-n − 1), so no file can make exactfig draw one: Carmichael numbers such as 561 included.
+A refusal names the line and the condition that fails. The modular powers have a budget for the whole file,
+MAX_CHECK_WORK steps (a step is one product of two 64-bit words: a power with an e-bit exponent modulo a w-word number
+counts e·w², spent before it is taken), about a minute of Python: a 4000-digit power alone takes seconds, and a line
+may list hundreds of factors. A composite number has no certificate at all (no g has order n − 1), so no file can make
+exactfig draw one: Carmichael numbers such as 561 included.
 
 The tree: the prime on top, below each node the primes of its p − 1 from smallest to largest, down to the leaves 2. A
 prime that divides several p − 1 is drawn under each of them. The disc of a node grows with the number of bits of its
@@ -29,6 +32,17 @@ from .. import fmath as fm
 from ..pixel.canvas import Canvas
 
 MAX_TREE = 8192          # nodes of the drawn tree (a prime under several parents is drawn under each)
+MAX_CHECK_WORK = 5 * 10 ** 9   # steps of the modular powers, for the whole file (about a minute of Python)
+
+
+def _power(g: int, e: int, n: int, left: list[int]) -> int:
+    """g^e mod n, after taking its cost (e·w², w = 64-bit words of n) from the budget left[0]."""
+    w = (n.bit_length() + 63) // 64
+    left[0] -= e.bit_length() * w * w
+    if left[0] < 0:
+        raise ValueError(f"checking the certificate takes more than {MAX_CHECK_WORK} steps of modular arithmetic; "
+                         f"draw a smaller certificate")
+    return pow(g, e, n)
 
 
 def check(nodes, p) -> dict:
@@ -36,11 +50,12 @@ def check(nodes, p) -> dict:
     for k, (q, g, fac) in enumerate(nodes, 1):
         lines[q] = (k, g, fac)
     root = nodes[0][0]
+    left = [MAX_CHECK_WORK]
     if p["prime"]:
         want = p["prime"].strip()
         if not (want.isdigit() and want.isascii()) or int(want) != root:
             shown = str(root) if len(str(root)) <= 60 else str(root)[:28] + "…" + str(root)[-28:]
-            raise ValueError(f"the certificate is for {shown}, the recipe states {want[:60]}")
+            raise ValueError(f"the certificate is for {shown}, the recipe states {ascii(want[:60])}")
     if p["primes"] and len(nodes) != p["primes"]:
         raise ValueError(f"{len(nodes)} lines in the certificate, the recipe states {p['primes']}")
     for n, (k, g, fac) in lines.items():
@@ -64,11 +79,12 @@ def check(nodes, p) -> dict:
             raise ValueError(f"{where}: the factors multiply to {prod}, not p − 1 = {n - 1}")
         if not 1 <= g < n:
             raise ValueError(f"{where}: the witness g = {g} is not between 1 and p − 1")
-        if pow(g, n - 1, n) != 1:
-            raise ValueError(f"{where}: g^(p−1) mod p = {pow(g, n - 1, n)}, not 1 (Fermat fails: p is not prime, "
+        fermat = _power(g, n - 1, n, left)
+        if fermat != 1:
+            raise ValueError(f"{where}: g^(p−1) mod p = {fermat}, not 1 (Fermat fails: p is not prime, "
                              f"or g is wrong)")
         for q in sorted(qs):
-            if pow(g, (n - 1) // q, n) == 1:
+            if _power(g, (n - 1) // q, n, left) == 1:
                 raise ValueError(f"{where}: g^((p−1)/{q}) mod p = 1: the order of g = {g} is not p − 1")
             if q != 2 and q not in lines:
                 raise ValueError(f"{where}: the factor {q} has no line of its own (each factor > 2 needs its proof)")

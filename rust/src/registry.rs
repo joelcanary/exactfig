@@ -369,11 +369,10 @@ pub const BG_RAMPS: [&str; 17] = [
 ];
 
 /// The generators of the Python package that the Rust port does not have yet (so the message can say so).
-pub const NOT_PORTED: [&str; 10] = [
+pub const NOT_PORTED: [&str; 9] = [
     "data.image",
     "data.catalog",
     "data.instances",
-    "data.pratt",
     "data.circuit",
     "data.circuit_refutation",
     "data.refutation",
@@ -875,6 +874,21 @@ pub fn all() -> Vec<Generator> {
             size: (320, 320),
             max_size: 2048,
             draw: Draw::Data("curves", forge::rank::rank),
+        },
+        Generator {
+            name: "data.pratt",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("prime", P::text("", 4000)),
+                ("primes", P::int(0, 0, 100_000)),
+                ("ramp", P::str("seq", &DATA_RAMPS)),
+                ("edge_ramp", P::str("grey", &DATA_RAMPS)),
+                ("background", P::str("ink", &nodata_ramps())),
+            ],
+            size: (256, 160),
+            max_size: 2048,
+            draw: Draw::Data("primes", forge::pratt::pratt),
         },
         Generator {
             name: "data.sequence",

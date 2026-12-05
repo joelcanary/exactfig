@@ -39,7 +39,7 @@ EXT = {"csv": [".csv", ".csv", ".tsv", ".txt", ".CSV", ".Txt"], "pgm": [".pgm", 
 ODD_NAMES = ["data", "data.dat", ".csv", "..json", "a..csv", "a.b.npy", "tabla-ñ.csv", "x.json.bak", "x.", "dató.json"]
 PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40,
        "frames-json": 90, "boards": 90, "boards3d": 90, "bfile": 90, "triangles": 90,
-       "coloring": 90, "ecpoints": 90}
+       "coloring": 90, "ecpoints": 90, "pratt": 90}
 RATIONAL_ODD = ["--3", "-3/-4", "+3", "3/", "/3", "1_0", "3/4/5", "--", "1/0", "-0/0", "0/7", "-0", "1.5", "\u0663",
                 "\uff15/2", "7" * 4001, "1/" + "3" * 3998, "6" * 4000, "3\u00b2", "\u22122"]
 BFILE_ODD = ["--2", "+3", "1.0", "1e3", "0x5", "\u0663", "1_0", "-", "007", "-0", "9" * 19, "-" + "9" * 18, "9" * 4001,
@@ -453,6 +453,37 @@ def ecpoints_file(r):
     return encode(r, end.join(out) + (end if r.below(3) else ""))
 
 
+PRATT_ODD = ["-3", "+3", "3.0", "٣", "５", "1_0", "3^", "^2", "3^^2", "3^2^1", "3^-1", "7" * 4001, "2²",
+             "0", "0^1", "007", "3^0", "1" + "0" * 3999, "x", "^", "3^" + "9" * 4001]
+
+
+def pratt_file(r):
+    """Pratt certificates (of 7, 23, 127 and 1013): `p g q1^e1 …` lines and `2` alone; now and then a damaged token, a
+    second line for a prime, a witness on the line of 2, a line without factors, or 4096 and 4097 factors."""
+    end = r.pick(LINE_ENDS)
+    certs = [["7 3 2 3", "3 2 2", "2"], ["23 5 2 11", "11 2 2 5", "5 2 2^2", "2"],
+             ["1013 3 2^2 11 23", "23 5 2 11", "11 2 2 5", "5 2 2^2", "2"], ["127 3 2 3^2 7", "7 3 2 3", "3 2 2", "2"]]
+    out = []
+    if r.below(3):
+        out.append(r.pick(["# p g q1^e1 ...", "#", "! pratt"]))
+    lines = list(r.pick(certs)) if r.below(12) else []
+    k = r.below(10)
+    if k == 0 and lines:
+        lines.append(r.pick(lines))
+    elif k == 1:
+        lines.append(r.pick(["2 1", "7", "7 3", "2 0 2", "0002"]))
+    elif k == 2:
+        lines.append("8193 5 " + " ".join(["2"] * r.pick([4096, 4097])))
+    for line in lines:
+        t = line.split()
+        if r.below(8) == 0:
+            t[r.below(len(t))] = r.pick(PRATT_ODD)
+        out.append(r.pick([" ", "	", "  ", "　"]).join(t))
+        if r.below(8) == 0:
+            out.append(r.pick(["", "  ", "# note"]))
+    return encode(r, end.join(out) + (end if r.below(3) else ""))
+
+
 def coloring_file(r):
     """Colourings: digits, or numbers separated by spaces or commas; now and then a bad token, a large colour, a line of
     commas, a long line or a long number."""
@@ -493,6 +524,12 @@ def case(r, kind, i):
             raw = mutate(r, raw)
         fmt = r.pick(["ecpoints"] * 6 + ["", "triangles", "csv"])
         return "curves", fmt, f"e{i:03d}{r.pick(['.ecpoints', '.txt'])}", raw
+    if kind == "pratt":
+        raw = pratt_file(r)
+        if r.below(6) == 0:
+            raw = mutate(r, raw)
+        fmt = r.pick(["pratt"] * 6 + ["", "csv", "triangles"])
+        return "primes", fmt, f"p{i:03d}{r.pick(['.txt', '.pratt', '.cert'])}", raw
     if kind == "coloring":
         raw = coloring_file(r)
         if r.below(6) == 0:
@@ -550,6 +587,8 @@ def canonical(d):
         parts = ["triangles", str(len(d.triangles))] + [",".join(map(str, t)) for t in d.triangles]
     elif isinstance(d, io.Curves):
         parts = ["curves", str(len(d.curves))] + [f"{n}:" + ",".join(f"{x};{y}" for x, y in pts) for n, pts in d.curves]
+    elif isinstance(d, io.Pratt):
+        parts = ["primes", str(len(d.nodes))] + [f"{p}:{g}:" + ",".join(f"{q}^{e}" for q, e in fac) for p, g, fac in d.nodes]
     elif isinstance(d, io.Colorings):
         parts = ["colorings", str(len(d.colorings))] + [".".join(map(str, c)) for c in d.colorings]
     elif isinstance(d, io.Boxes):

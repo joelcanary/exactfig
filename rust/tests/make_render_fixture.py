@@ -1382,6 +1382,261 @@ def write_layers():
     bad = sum(1 for x in lines if "\terr:" in x)
     print(f"{path}: {len(lines)} recipes, {bad} refused")
 
+# ------------------------------------------------------------------------------------------------ Pratt certificates
+
+PRATT_FILES = ["p-gal.txt", "p-small.txt", "p-mid.txt", "p-wide.txt", "p-deep.txt", "p-big.txt", "p-2e64.txt",
+               "p-two.txt", "p-three.txt", "p-561.txt", "p-prod.txt", "p-over.txt", "p-order.txt", "p-fermat.txt",
+               "p-miss.txt", "p-extra.txt", "p-dup.txt", "p-low.txt", "p-wit.txt", "p-one.txt", "p-zero.txt",
+               "p-bad.txt"]
+PRATT_FAKE = ["p-fib.txt", "p-fib-ok.txt", "p-unsorted.txt"]
+PRATT_GOOD = PRATT_FILES[:9]
+PER_PRATT = 300
+PER_PRATT_PARTS = 240
+
+
+def small_factors(n):
+    """{q: e} of n by trial division (n is at most about 10^12 here)."""
+    out, d = {}, 2
+    while d * d <= n:
+        while n % d == 0:
+            out[d] = out.get(d, 0) + 1
+            n //= d
+        d += 1
+    if n > 1:
+        out[n] = out.get(n, 0) + 1
+    return out
+
+
+def probable_prime(n):
+    """Miller-Rabin with the first 13 primes as bases (a certificate checks the result anyway)."""
+    if n < 2:
+        return False
+    for p in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41):
+        if n % p == 0:
+            return n == p
+    d, s = n - 1, 0
+    while d % 2 == 0:
+        d //= 2
+        s += 1
+    for a in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41):
+        x = pow(a, d, n)
+        if x in (1, n - 1):
+            continue
+        for _ in range(s - 1):
+            x = x * x % n
+            if x == n - 1:
+                break
+        else:
+            return False
+    return True
+
+
+def certificate(p, known):
+    """The lines of a certificate of the prime p, root first, each prime once; known[n] = {q: e} of n - 1 where trial
+    division would take too long."""
+    lines, done = [], set()
+
+    def go(n):
+        if n in done:
+            return
+        done.add(n)
+        if n == 2:
+            lines.append("2")
+            return
+        fac = known.get(n) or small_factors(n - 1)
+        g = next(g for g in range(2, n) if pow(g, n - 1, n) == 1 and all(pow(g, (n - 1) // q, n) != 1 for q in fac))
+        lines.append(f"{n} {g} " + " ".join(f"{q}^{e}" if e > 1 else str(q) for q, e in sorted(fac.items())))
+        for q in sorted(fac):
+            go(q)
+
+    go(p)
+    return lines
+
+
+def primorial_prime(r, top):
+    """(p, {q: e} of p - 1) with p = c·(the primes up to top) + 1 prime, c even and small."""
+    qs = [q for q in range(2, top + 1) if all(q % d for d in range(2, q))]
+    prim = 1
+    for q in qs:
+        prim *= q
+    c = 2 + 2 * r.below(50)
+    while not probable_prime(c * prim + 1):
+        c += 2
+    fac = small_factors(c)
+    for q in qs:
+        fac[q] = fac.get(q, 0) + 1
+    return c * prim + 1, fac
+
+
+def pratt_files(r):
+    """name -> bytes of the certificate files: the gallery's (2^127 - 1), certificates of primes found here (a random one
+    below 10^6 and one near 10^11, a wide one whose p - 1 has the primes up to 113, a chain 30 deep where each prime
+    divides the next one minus 1, one of about 150 digits, one just above 2^64), 2 and 3 alone, and broken ones: a
+    Carmichael number, products that miss or overshoot p - 1, a witness of the wrong order, Fermat failing, a factor
+    without its line, a line nobody uses, a repeated factor, a factor 1, a witness = p, p = 1, an exponent 0 and a
+    line of 2 with a witness. PRATT_FAKE are trees for pratt.tree alone (they are no certificates): a DAG that shares
+    each prime between two parents, past MAX_TREE and below it, and factors listed out of order."""
+    def text(lines, head="# p g q1^e1 ..."):
+        return (head + "\n" + "".join(t + "\n" for t in lines)).encode()
+
+    with open(os.path.join(ROOT, "gallery", "data", "pratt-m127.txt"), "rb") as fh:
+        gal = fh.read()
+    small = r.pick([n for n in range(100000 + r.below(800000), 1000000) if probable_prime(n)][:50])
+    mid = 10 ** 11 + r.below(10 ** 10)
+    while not probable_prime(mid):
+        mid += 1
+    wide, wide_fac = primorial_prime(r, 113)
+    big, big_fac = primorial_prime(r, 349)
+    known = {wide: wide_fac, big: big_fac}
+    deep = 3
+    for _ in range(30):
+        k = 2
+        while not probable_prime(k * deep + 1):
+            k += 2
+        fac = small_factors(k)
+        fac[deep] = fac.get(deep, 0) + 1
+        deep = k * deep + 1
+        known[deep] = fac
+    k = 17
+    while not probable_prime(k * (1 << 60) + 1):
+        k += 2
+    e64 = k * (1 << 60) + 1
+    known[e64] = {2: 60, **small_factors(k)}
+    fib = [f"{1000 + i} 1 {1000 + i - 1} {1000 + i - 2}" for i in range(2, 19)][::-1] + ["1001 1 2", "1000 1 2"]
+    fib_ok = [f"{1000 + i} 1 {1000 + i - 1} {1000 + i - 2}" for i in range(2, 13)][::-1] + ["1001 1 2", "1000 1 2"]
+    return {
+        "p-gal.txt": gal, "p-small.txt": text(certificate(small, {})), "p-mid.txt": text(certificate(mid, {})),
+        "p-wide.txt": text(certificate(wide, known)), "p-deep.txt": text(certificate(deep, known)),
+        "p-big.txt": text(certificate(big, known)), "p-2e64.txt": text(certificate(e64, known)),
+        "p-two.txt": text(["2"]), "p-three.txt": text(["3 2 2", "2"]),
+        "p-561.txt": text(["561 2 2^4 5 7", "7 3 2 3", "5 2 2^2", "3 2 2", "2"]),
+        "p-prod.txt": text(["23 5 2 7", "7 3 2 3", "3 2 2", "2"]),
+        "p-over.txt": text(["23 5 2^5 11", "11 2 2 5", "5 2 2^2", "2"]),
+        "p-order.txt": text(["7 2 2 3", "3 2 2", "2"]), "p-fermat.txt": text(["21 2 2^2 5", "5 2 2^2", "2"]),
+        "p-miss.txt": text(["23 5 2 11", "2"]), "p-extra.txt": text(["7 3 2 3", "3 2 2", "2", "5 2 2^2"]),
+        "p-dup.txt": text(["7 3 2 3 3", "3 2 2", "2"]), "p-low.txt": text(["7 3 1 2 3", "3 2 2", "2"]),
+        "p-wit.txt": text(["7 7 2 3", "3 2 2", "2"]), "p-one.txt": text(["1 1 2", "2"]),
+        "p-zero.txt": text(["7 3 2^0 2 3", "3 2 2", "2"]), "p-bad.txt": text(["7 3 2 3", "3 2 2", "2 1"]),
+        "p-fib.txt": text(fib), "p-fib-ok.txt": text(fib_ok),
+        "p-unsorted.txt": text(["1013 3 23 2^2 11", "23 5 11 2", "11 2 5 2", "5 2 2^2", "2"]),
+    }
+
+
+def pratt_recipe(r, shas, roots):
+    rec = recipe(r, "data.pratt")
+    p = rec["params"]
+    if r.below(12) == 0:
+        path = r.pick(TRI_FILES[:2] + ["e-small.ecpoints"])
+    elif r.below(3):                                    # mostly the files that hold a certificate
+        path = r.pick(PRATT_GOOD)
+    else:
+        path = r.pick(PRATT_FILES)
+    root, count = roots.get(path, ("7", 3))
+    k = r.below(12)
+    p["prime"] = ("" if k < 7 else root if k < 9 else
+                  r.pick([f" {root}\t", "0" + root, str(int(root) + 1), "x", "٣", "1\n2", "9" * 70, "-" + root]))
+    k = r.below(10)
+    p["primes"] = 0 if k < 7 else count if k < 9 else r.pick([1, 2, 100000])
+    if r.below(10):
+        rec["size"] = r.pick([[256, 160], [320, 200], [640, 400], [120, 80], [900, 300], [200, 700],
+                              [100 + r.below(700), 60 + r.below(500)]])
+        rec["scale"] = 1
+    inp = {"path": path, "sha256": shas[path]}
+    if r.below(16):
+        inp["format"] = "pratt"
+    elif r.below(2):
+        inp["format"] = r.pick(["csv", "triangles", "ecpoints", ""])
+    if r.below(15) == 0:
+        inp["sha256"] = shas[r.pick(PRATT_FILES)]
+    if "input" not in rec or r.below(12):
+        rec["input"] = inp
+    return rec
+
+
+def pratt_part(r, truth, costs):
+    """A line of fixtures/pratt_parts.txt: pratt.check of a file with a budget for the modular powers (near what the
+    file costs, so the budget runs out at each power in turn), or pratt.tree of a file."""
+    from exactfig.forge import pratt
+
+    if r.below(3) == 0:
+        name = r.pick(PRATT_GOOD + PRATT_FAKE)
+        try:
+            out, edges, leaves = pratt.tree(truth[name])
+            text = ";".join(f"{n},{d},{x2}" for n, d, x2 in out) + "|" + ";".join(f"{a},{b}" for a, b in edges)
+            res = "ok:" + hashlib.sha256(f"{text}|{leaves}".encode()).hexdigest()
+        except ValueError as ex:
+            res = "err:" + str(ex)
+        return f"tree\t{name}\t{res}"
+    name = r.pick(PRATT_GOOD + ["p-561.txt", "p-order.txt", "p-fermat.txt", "p-miss.txt", "p-extra.txt"])
+    steps = costs[name]
+    k = r.below(5)
+    if k == 0 or not steps:
+        budget = r.pick([0, 1, 5 * 10 ** 9, 10 ** 30])
+    elif k == 1:
+        budget = steps[-1] + r.below(3) - 1
+    else:
+        budget = r.pick(steps) + r.below(3) - 1
+    keep = pratt.MAX_CHECK_WORK
+    pratt.MAX_CHECK_WORK = budget
+    try:
+        pratt.check(truth[name], {"prime": "", "primes": 0})
+        res = "ok"
+    except ValueError as ex:
+        res = "err:" + str(ex)
+    finally:
+        pratt.MAX_CHECK_WORK = keep
+    return f"check\t{budget}\t{name}\t{res}"
+
+
+def pratt_costs(nodes):
+    """The budget spent after each modular power of pratt.check, in its order (lines in file order, Fermat then the
+    factors by increasing value), up to the first refusal."""
+    out, total = [], 0
+    for n, g, fac in nodes:
+        if n <= 2 or not 1 <= g < n:
+            continue
+        w = (n.bit_length() + 63) // 64
+        for e in [n - 1] + [(n - 1) // q for q in sorted({q for q, _ in fac if q >= 2})]:
+            total += e.bit_length() * w * w
+            out.append(total)
+    return out
+
+
+def write_pratts():
+    r = SplitMix(0x5EED_0012)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        shas, truth, roots = {}, {}, {}
+        for name, raw in pratt_files(r).items():
+            path = os.path.join(DATA_BASE, name)
+            with open(path, "wb") as fh:
+                fh.write(raw)
+            shas[name] = hashlib.sha256(raw).hexdigest()
+            if name != "p-bad.txt":
+                truth[name] = dataio.read_pratt(path).nodes
+                roots[name] = (str(truth[name][0][0]), len(truth[name]))
+        for name in TRI_FILES[:2] + ["e-small.ecpoints"]:
+            with open(os.path.join(DATA_BASE, name), "rb") as fh:
+                shas[name] = hashlib.sha256(fh.read()).hexdigest()
+        lines = []
+        for _ in range(PER_PRATT):
+            rec = pratt_recipe(r, shas, roots)
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            res = outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+        costs = {name: pratt_costs(nodes) for name, nodes in truth.items()}
+        parts = [pratt_part(r, truth, costs) for _ in range(PER_PRATT_PARTS)]
+    finally:
+        os.chdir(here)
+    for fname, rows in (("render_pratt.txt", lines), ("pratt_parts.txt", parts)):
+        path = os.path.join(ROOT, "rust", "tests", "fixtures", fname)
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("\n".join(rows) + "\n")
+        bad = sum(1 for x in rows if "\terr:" in x)
+        print(f"{path}: {len(rows)} lines, {bad} refused")
+
 
 def main():
     r = SplitMix(0x5EED_0005)
@@ -1406,6 +1661,7 @@ def main():
     write_sequences()
     write_tricol()
     write_ranks()
+    write_pratts()
 
 
 if __name__ == "__main__":

@@ -5671,7 +5671,7 @@
    "generator": {
     "name": "data.pratt",
     "version": "1",
-    "code_sha256": "063ed494d520c4578b7c843f3f0c14abde83ddbc4a91e4188cda90d939af9608"
+    "code_sha256": "a11e3648b5b321a49a79685a8d7de5e5c8fcff41d90f68a2d5edef6397a8a5be"
    },
    "tool": {
     "name": "exactfig",
@@ -7626,5 +7626,5 @@
    ]
   }
  },
- "manifest_sha256": "2f768e7d6cb7cfc738335b5ec26e48dcd4f15cb6b1c002e000e2969c0dc04df3"
+ "manifest_sha256": "5d547d5dd801e479f16c5cae488389d97c9e2aa426fed98d46d9226619958e7b"
 }

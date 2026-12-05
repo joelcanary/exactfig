@@ -55,6 +55,13 @@ fn canonical(d: &Data) -> String {
                 format!("{n}:{}", p.join(","))
             }));
         }
+        Data::Primes(lines) => {
+            parts = vec!["primes".into(), lines.len().to_string()];
+            parts.extend(lines.iter().map(|(p, g, fac)| {
+                let f: Vec<String> = fac.iter().map(|(q, e)| format!("{q}^{e}")).collect();
+                format!("{p}:{g}:{}", f.join(","))
+            }));
+        }
         Data::Colorings(cols) => {
             parts = vec!["colorings".into(), cols.len().to_string()];
             parts.extend(

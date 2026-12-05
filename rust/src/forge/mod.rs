@@ -10,6 +10,7 @@ pub mod flora;
 pub mod icons;
 pub mod mathviz;
 pub mod motion;
+pub mod pratt;
 pub mod rank;
 pub mod sandpile;
 pub mod sequence;

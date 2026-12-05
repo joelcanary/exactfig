@@ -321,6 +321,22 @@ impl BigInt {
         r as u32
     }
 
+    /// Python's `pow(self, e, m)` for self ≥ 0, e ≥ 0 and m ≥ 1: square and multiply from the top bit of e, each
+    /// product reduced modulo m with Knuth's division.
+    pub fn pow_mod(&self, e: &BigInt, m: &BigInt) -> BigInt {
+        debug_assert!(!self.neg && !e.neg && !m.neg && !m.mag.is_empty());
+        let red = |v: &[u32]| divmod_mag(v, &m.mag).1;
+        let base = red(&self.mag);
+        let mut acc = red(&[1]);
+        for i in (0..e.bit_length()).rev() {
+            acc = red(&mul_mag(&acc, &acc));
+            if (e.mag[i / 32] >> (i % 32)) & 1 == 1 {
+                acc = red(&mul_mag(&acc, &base));
+            }
+        }
+        BigInt::make(false, acc)
+    }
+
     /// Python's `math.isqrt(self)` for self ≥ 0: Newton's iteration from above.
     pub fn isqrt(&self) -> BigInt {
         debug_assert!(!self.neg);

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Rust port: `data.pratt`**, with the `pratt` reader of `dataio` and modular powers in the Rust `bigint`. The gallery
+  picture comes out with the same pixels, 6 times faster than Python; 300 random recipes and 90 random or damaged files
+  give the same result or message as Python, and so do 240 checks with a budget that runs out at each power in turn and
+  trees of shared primes past `MAX_TREE`; so did 2,700 recipes, 2,700 checks and trees and 9,000 files more on three
+  other seeds. The tree is walked without recursion, in Python's order.
+
+- **Fixed: checking a Pratt certificate had no limit.** Each line takes a modular power per factor of p − 1, a
+  4000-digit power alone takes seconds and a line may list hundreds of factors, so a certificate of a 2000-digit prime
+  with 631 factors kept Python busy for 8 minutes (474 s); a 4000-digit one would take about two hours by the same
+  count. The powers now have a budget for the whole file, 5·10^9 products of 64-bit words (a power with an e-bit
+  exponent modulo a w-word number counts e·w², taken before it is computed), about a minute: that file is refused after
+  50 s, in Python and in Rust, with a message. The prime a recipe states is quoted with `ascii()` in the refusal, as a
+  text parameter may hold a line break.
+
 - **Rust port: `data.rank`**, with the `ecpoints` reader of `dataio`, the addition of points on y² = x³ − n²x in exact
   fractions and the search for witnesses (a sign, or an odd prime modulo which a coordinate is not a square). The
   gallery picture comes out with the same pixels, 7 times faster than Python; 400 random recipes and 90 random or

@@ -1,0 +1,240 @@
+check	772	p-2e64.txt	err:checking the certificate takes more than 772 steps of modular arithmetic; draw a smaller certificate
+check	25	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+tree	p-big.txt	ok:c565ef63f0eb23a2bbe137389e974eca44939d9499682276cd80df3339d22444
+tree	p-three.txt	ok:660c131c9a74bd84de36e2eba6b44e28cabfea1afabef927e5a14e13323f98ff
+check	127	p-small.txt	err:checking the certificate takes more than 127 steps of modular arithmetic; draw a smaller certificate
+tree	p-unsorted.txt	ok:960ce3ecadd4130fdd78f954658ef01ce17c205fa942200abb18747d503632b0
+tree	p-2e64.txt	ok:57f5a83927bc9b071fecf445895f0edda471f5afee8c30bb73118cc10e4c1e07
+check	32	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+check	6545	p-gal.txt	err:checking the certificate takes more than 6545 steps of modular arithmetic; draw a smaller certificate
+tree	p-deep.txt	ok:de8c0fbac0a1f3cd136ebbe114f58663e04b732083c8719f71c7e3803549c8e9
+check	43594	p-wide.txt	err:checking the certificate takes more than 43594 steps of modular arithmetic; draw a smaller certificate
+check	5000000000	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+tree	p-mid.txt	ok:0fc02cd4c6edcf536732fe3763e52cb076639f14614fdef96cbde4625a855888
+check	2	p-three.txt	err:checking the certificate takes more than 2 steps of modular arithmetic; draw a smaller certificate
+check	0	p-gal.txt	err:checking the certificate takes more than 0 steps of modular arithmetic; draw a smaller certificate
+check	1440	p-deep.txt	err:checking the certificate takes more than 1440 steps of modular arithmetic; draw a smaller certificate
+check	783	p-2e64.txt	err:checking the certificate takes more than 783 steps of modular arithmetic; draw a smaller certificate
+check	774	p-2e64.txt	err:checking the certificate takes more than 774 steps of modular arithmetic; draw a smaller certificate
+tree	p-deep.txt	ok:de8c0fbac0a1f3cd136ebbe114f58663e04b732083c8719f71c7e3803549c8e9
+check	15	p-fermat.txt	err:line 1 (p = 21): g^(p−1) mod p = 4, not 1 (Fermat fails: p is not prime, or g is wrong)
+check	26	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+tree	p-gal.txt	ok:77fdf8b7fa02da7ac9e4955c24d587d8ce3a9776b6d88dfc848f77c670fc6916
+tree	p-fib-ok.txt	ok:dffe04196dc0fc3167f5494528aa753ee159445485fbafe81ca1fef13e7cb7fc
+check	340	p-mid.txt	err:checking the certificate takes more than 340 steps of modular arithmetic; draw a smaller certificate
+tree	p-two.txt	ok:6a60d4f671b12bdaceb71e39dc928c7f40c31d1ae4dbe2b376667113abc4a7ea
+check	1	p-miss.txt	err:checking the certificate takes more than 1 steps of modular arithmetic; draw a smaller certificate
+check	17	p-fermat.txt	err:line 1 (p = 21): g^(p−1) mod p = 4, not 1 (Fermat fails: p is not prime, or g is wrong)
+check	12	p-miss.txt	err:line 1 (p = 23): the factor 11 has no line of its own (each factor > 2 needs its proof)
+check	11727	p-deep.txt	err:checking the certificate takes more than 11727 steps of modular arithmetic; draw a smaller certificate
+check	516	p-2e64.txt	err:checking the certificate takes more than 516 steps of modular arithmetic; draw a smaller certificate
+check	784	p-2e64.txt	ok
+check	1000000000000000000000000000000	p-deep.txt	ok
+check	155	p-small.txt	err:checking the certificate takes more than 155 steps of modular arithmetic; draw a smaller certificate
+check	5000000000	p-extra.txt	err:line 4 (p = 5) is not used by the certificate of the first line
+tree	p-gal.txt	ok:77fdf8b7fa02da7ac9e4955c24d587d8ce3a9776b6d88dfc848f77c670fc6916
+tree	p-unsorted.txt	ok:960ce3ecadd4130fdd78f954658ef01ce17c205fa942200abb18747d503632b0
+check	6846	p-gal.txt	ok
+check	151	p-small.txt	err:checking the certificate takes more than 151 steps of modular arithmetic; draw a smaller certificate
+check	43531	p-wide.txt	err:checking the certificate takes more than 43531 steps of modular arithmetic; draw a smaller certificate
+check	3	p-three.txt	ok
+tree	p-small.txt	ok:b6e118d461014714ca7635faadad7aed961dfb924cd00e8f5a0f9f33b8552ab6
+tree	p-2e64.txt	ok:57f5a83927bc9b071fecf445895f0edda471f5afee8c30bb73118cc10e4c1e07
+check	2127079	p-big.txt	ok
+check	1000000000000000000000000000000	p-2e64.txt	ok
+tree	p-unsorted.txt	ok:960ce3ecadd4130fdd78f954658ef01ce17c205fa942200abb18747d503632b0
+check	1000000000000000000000000000000	p-miss.txt	err:line 1 (p = 23): the factor 11 has no line of its own (each factor > 2 needs its proof)
+check	0	p-two.txt	ok
+tree	p-2e64.txt	ok:57f5a83927bc9b071fecf445895f0edda471f5afee8c30bb73118cc10e4c1e07
+check	6846	p-gal.txt	ok
+tree	p-fib.txt	err:the tree has more than 8192 nodes; draw a smaller certificate
+tree	p-fib.txt	err:the tree has more than 8192 nodes; draw a smaller certificate
+tree	p-wide.txt	ok:8bdddef46dad50b3489a6566a3af80b4bb3c631d036748f1b83ee08058f11294
+tree	p-two.txt	ok:6a60d4f671b12bdaceb71e39dc928c7f40c31d1ae4dbe2b376667113abc4a7ea
+check	2126917	p-big.txt	err:checking the certificate takes more than 2126917 steps of modular arithmetic; draw a smaller certificate
+check	6	p-order.txt	err:line 1 (p = 7): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+check	6799	p-gal.txt	err:checking the certificate takes more than 6799 steps of modular arithmetic; draw a smaller certificate
+check	760	p-2e64.txt	err:checking the certificate takes more than 760 steps of modular arithmetic; draw a smaller certificate
+tree	p-fib.txt	err:the tree has more than 8192 nodes; draw a smaller certificate
+check	3	p-three.txt	ok
+check	6846	p-gal.txt	ok
+check	6844	p-gal.txt	err:checking the certificate takes more than 6844 steps of modular arithmetic; draw a smaller certificate
+check	0	p-mid.txt	err:checking the certificate takes more than 0 steps of modular arithmetic; draw a smaller certificate
+check	6493	p-deep.txt	err:checking the certificate takes more than 6493 steps of modular arithmetic; draw a smaller certificate
+tree	p-mid.txt	ok:0fc02cd4c6edcf536732fe3763e52cb076639f14614fdef96cbde4625a855888
+tree	p-fib-ok.txt	ok:dffe04196dc0fc3167f5494528aa753ee159445485fbafe81ca1fef13e7cb7fc
+tree	p-wide.txt	ok:8bdddef46dad50b3489a6566a3af80b4bb3c631d036748f1b83ee08058f11294
+tree	p-three.txt	ok:660c131c9a74bd84de36e2eba6b44e28cabfea1afabef927e5a14e13323f98ff
+check	6820	p-gal.txt	err:checking the certificate takes more than 6820 steps of modular arithmetic; draw a smaller certificate
+tree	p-fib-ok.txt	ok:dffe04196dc0fc3167f5494528aa753ee159445485fbafe81ca1fef13e7cb7fc
+check	1	p-deep.txt	err:checking the certificate takes more than 1 steps of modular arithmetic; draw a smaller certificate
+check	0	p-wide.txt	err:checking the certificate takes more than 0 steps of modular arithmetic; draw a smaller certificate
+check	10	p-order.txt	err:line 1 (p = 7): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+tree	p-three.txt	ok:660c131c9a74bd84de36e2eba6b44e28cabfea1afabef927e5a14e13323f98ff
+tree	p-wide.txt	ok:8bdddef46dad50b3489a6566a3af80b4bb3c631d036748f1b83ee08058f11294
+check	6845	p-gal.txt	ok
+check	3	p-order.txt	err:checking the certificate takes more than 3 steps of modular arithmetic; draw a smaller certificate
+tree	p-wide.txt	ok:8bdddef46dad50b3489a6566a3af80b4bb3c631d036748f1b83ee08058f11294
+check	259	p-2e64.txt	err:checking the certificate takes more than 259 steps of modular arithmetic; draw a smaller certificate
+check	119	p-small.txt	err:checking the certificate takes more than 119 steps of modular arithmetic; draw a smaller certificate
+check	4910	p-deep.txt	err:checking the certificate takes more than 4910 steps of modular arithmetic; draw a smaller certificate
+check	0	p-561.txt	err:checking the certificate takes more than 0 steps of modular arithmetic; draw a smaller certificate
+tree	p-three.txt	ok:660c131c9a74bd84de36e2eba6b44e28cabfea1afabef927e5a14e13323f98ff
+check	2127078	p-big.txt	ok
+check	6798	p-gal.txt	err:checking the certificate takes more than 6798 steps of modular arithmetic; draw a smaller certificate
+check	6846	p-gal.txt	ok
+tree	p-small.txt	ok:b6e118d461014714ca7635faadad7aed961dfb924cd00e8f5a0f9f33b8552ab6
+tree	p-two.txt	ok:6a60d4f671b12bdaceb71e39dc928c7f40c31d1ae4dbe2b376667113abc4a7ea
+tree	p-fib-ok.txt	ok:dffe04196dc0fc3167f5494528aa753ee159445485fbafe81ca1fef13e7cb7fc
+tree	p-three.txt	ok:660c131c9a74bd84de36e2eba6b44e28cabfea1afabef927e5a14e13323f98ff
+tree	p-2e64.txt	ok:57f5a83927bc9b071fecf445895f0edda471f5afee8c30bb73118cc10e4c1e07
+check	6802	p-gal.txt	err:checking the certificate takes more than 6802 steps of modular arithmetic; draw a smaller certificate
+check	1	p-order.txt	err:checking the certificate takes more than 1 steps of modular arithmetic; draw a smaller certificate
+check	2126310	p-big.txt	err:checking the certificate takes more than 2126310 steps of modular arithmetic; draw a smaller certificate
+check	43661	p-wide.txt	err:checking the certificate takes more than 43661 steps of modular arithmetic; draw a smaller certificate
+check	3480	p-gal.txt	err:checking the certificate takes more than 3480 steps of modular arithmetic; draw a smaller certificate
+tree	p-fib.txt	err:the tree has more than 8192 nodes; draw a smaller certificate
+tree	p-deep.txt	ok:de8c0fbac0a1f3cd136ebbe114f58663e04b732083c8719f71c7e3803549c8e9
+check	6	p-fermat.txt	err:line 1 (p = 21): g^(p−1) mod p = 4, not 1 (Fermat fails: p is not prime, or g is wrong)
+check	25	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+tree	p-fib-ok.txt	ok:dffe04196dc0fc3167f5494528aa753ee159445485fbafe81ca1fef13e7cb7fc
+tree	p-gal.txt	ok:77fdf8b7fa02da7ac9e4955c24d587d8ce3a9776b6d88dfc848f77c670fc6916
+check	6845	p-gal.txt	ok
+check	5000000000	p-2e64.txt	ok
+tree	p-two.txt	ok:6a60d4f671b12bdaceb71e39dc928c7f40c31d1ae4dbe2b376667113abc4a7ea
+check	1000000000000000000000000000000	p-two.txt	ok
+tree	p-three.txt	ok:660c131c9a74bd84de36e2eba6b44e28cabfea1afabef927e5a14e13323f98ff
+check	0	p-deep.txt	err:checking the certificate takes more than 0 steps of modular arithmetic; draw a smaller certificate
+check	21123	p-wide.txt	err:checking the certificate takes more than 21123 steps of modular arithmetic; draw a smaller certificate
+tree	p-deep.txt	ok:de8c0fbac0a1f3cd136ebbe114f58663e04b732083c8719f71c7e3803549c8e9
+tree	p-gal.txt	ok:77fdf8b7fa02da7ac9e4955c24d587d8ce3a9776b6d88dfc848f77c670fc6916
+tree	p-mid.txt	ok:0fc02cd4c6edcf536732fe3763e52cb076639f14614fdef96cbde4625a855888
+tree	p-fib-ok.txt	ok:dffe04196dc0fc3167f5494528aa753ee159445485fbafe81ca1fef13e7cb7fc
+check	16	p-extra.txt	err:line 4 (p = 5) is not used by the certificate of the first line
+tree	p-wide.txt	ok:8bdddef46dad50b3489a6566a3af80b4bb3c631d036748f1b83ee08058f11294
+check	8	p-miss.txt	err:checking the certificate takes more than 8 steps of modular arithmetic; draw a smaller certificate
+tree	p-2e64.txt	ok:57f5a83927bc9b071fecf445895f0edda471f5afee8c30bb73118cc10e4c1e07
+check	11	p-order.txt	err:line 1 (p = 7): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+tree	p-unsorted.txt	ok:960ce3ecadd4130fdd78f954658ef01ce17c205fa942200abb18747d503632b0
+check	4	p-three.txt	ok
+check	10	p-miss.txt	err:checking the certificate takes more than 10 steps of modular arithmetic; draw a smaller certificate
+check	8	p-fermat.txt	err:line 1 (p = 21): g^(p−1) mod p = 4, not 1 (Fermat fails: p is not prime, or g is wrong)
+check	48	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+check	5000000000	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+tree	p-two.txt	ok:6a60d4f671b12bdaceb71e39dc928c7f40c31d1ae4dbe2b376667113abc4a7ea
+check	2126595	p-big.txt	err:checking the certificate takes more than 2126595 steps of modular arithmetic; draw a smaller certificate
+tree	p-three.txt	ok:660c131c9a74bd84de36e2eba6b44e28cabfea1afabef927e5a14e13323f98ff
+check	2	p-three.txt	err:checking the certificate takes more than 2 steps of modular arithmetic; draw a smaller certificate
+check	516	p-2e64.txt	err:checking the certificate takes more than 516 steps of modular arithmetic; draw a smaller certificate
+check	43330	p-wide.txt	err:checking the certificate takes more than 43330 steps of modular arithmetic; draw a smaller certificate
+check	5000000000	p-extra.txt	err:line 4 (p = 5) is not used by the certificate of the first line
+tree	p-deep.txt	ok:de8c0fbac0a1f3cd136ebbe114f58663e04b732083c8719f71c7e3803549c8e9
+check	0	p-two.txt	ok
+check	5000000000	p-mid.txt	ok
+check	2	p-three.txt	err:checking the certificate takes more than 2 steps of modular arithmetic; draw a smaller certificate
+check	779	p-2e64.txt	err:checking the certificate takes more than 779 steps of modular arithmetic; draw a smaller certificate
+check	1	p-fermat.txt	err:checking the certificate takes more than 1 steps of modular arithmetic; draw a smaller certificate
+check	11	p-order.txt	err:line 1 (p = 7): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+check	13	p-extra.txt	err:checking the certificate takes more than 13 steps of modular arithmetic; draw a smaller certificate
+check	1	p-two.txt	ok
+check	1319935	p-big.txt	err:checking the certificate takes more than 1319935 steps of modular arithmetic; draw a smaller certificate
+check	5000000000	p-small.txt	ok
+check	43488	p-wide.txt	err:checking the certificate takes more than 43488 steps of modular arithmetic; draw a smaller certificate
+tree	p-wide.txt	ok:8bdddef46dad50b3489a6566a3af80b4bb3c631d036748f1b83ee08058f11294
+tree	p-gal.txt	ok:77fdf8b7fa02da7ac9e4955c24d587d8ce3a9776b6d88dfc848f77c670fc6916
+check	411	p-mid.txt	err:checking the certificate takes more than 411 steps of modular arithmetic; draw a smaller certificate
+check	43401	p-wide.txt	err:checking the certificate takes more than 43401 steps of modular arithmetic; draw a smaller certificate
+tree	p-unsorted.txt	ok:960ce3ecadd4130fdd78f954658ef01ce17c205fa942200abb18747d503632b0
+check	12	p-miss.txt	err:line 1 (p = 23): the factor 11 has no line of its own (each factor > 2 needs its proof)
+check	1000000000000000000000000000000	p-miss.txt	err:line 1 (p = 23): the factor 11 has no line of its own (each factor > 2 needs its proof)
+check	48	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+check	783	p-2e64.txt	err:checking the certificate takes more than 783 steps of modular arithmetic; draw a smaller certificate
+check	37	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+tree	p-deep.txt	ok:de8c0fbac0a1f3cd136ebbe114f58663e04b732083c8719f71c7e3803549c8e9
+tree	p-small.txt	ok:b6e118d461014714ca7635faadad7aed961dfb924cd00e8f5a0f9f33b8552ab6
+check	8	p-miss.txt	err:checking the certificate takes more than 8 steps of modular arithmetic; draw a smaller certificate
+check	253	p-mid.txt	err:checking the certificate takes more than 253 steps of modular arithmetic; draw a smaller certificate
+check	16	p-fermat.txt	err:line 1 (p = 21): g^(p−1) mod p = 4, not 1 (Fermat fails: p is not prime, or g is wrong)
+tree	p-deep.txt	ok:de8c0fbac0a1f3cd136ebbe114f58663e04b732083c8719f71c7e3803549c8e9
+check	16	p-extra.txt	err:line 4 (p = 5) is not used by the certificate of the first line
+check	1	p-wide.txt	err:checking the certificate takes more than 1 steps of modular arithmetic; draw a smaller certificate
+tree	p-deep.txt	ok:de8c0fbac0a1f3cd136ebbe114f58663e04b732083c8719f71c7e3803549c8e9
+check	46	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+check	2126196	p-big.txt	err:checking the certificate takes more than 2126196 steps of modular arithmetic; draw a smaller certificate
+check	49	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+tree	p-wide.txt	ok:8bdddef46dad50b3489a6566a3af80b4bb3c631d036748f1b83ee08058f11294
+check	43357	p-wide.txt	err:checking the certificate takes more than 43357 steps of modular arithmetic; draw a smaller certificate
+check	11	p-order.txt	err:line 1 (p = 7): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+check	12	p-miss.txt	err:line 1 (p = 23): the factor 11 has no line of its own (each factor > 2 needs its proof)
+tree	p-fib.txt	err:the tree has more than 8192 nodes; draw a smaller certificate
+check	5000000000	p-mid.txt	ok
+tree	p-unsorted.txt	ok:960ce3ecadd4130fdd78f954658ef01ce17c205fa942200abb18747d503632b0
+tree	p-big.txt	ok:c565ef63f0eb23a2bbe137389e974eca44939d9499682276cd80df3339d22444
+check	117	p-mid.txt	err:checking the certificate takes more than 117 steps of modular arithmetic; draw a smaller certificate
+check	10	p-561.txt	err:checking the certificate takes more than 10 steps of modular arithmetic; draw a smaller certificate
+check	5000000000	p-two.txt	ok
+check	119	p-small.txt	err:checking the certificate takes more than 119 steps of modular arithmetic; draw a smaller certificate
+check	43557	p-wide.txt	err:checking the certificate takes more than 43557 steps of modular arithmetic; draw a smaller certificate
+check	155	p-small.txt	err:checking the certificate takes more than 155 steps of modular arithmetic; draw a smaller certificate
+check	12	p-fermat.txt	err:line 1 (p = 21): g^(p−1) mod p = 4, not 1 (Fermat fails: p is not prime, or g is wrong)
+check	571968	p-big.txt	err:checking the certificate takes more than 571968 steps of modular arithmetic; draw a smaller certificate
+check	1000000000000000000000000000000	p-deep.txt	ok
+check	6455	p-gal.txt	err:checking the certificate takes more than 6455 steps of modular arithmetic; draw a smaller certificate
+check	16	p-extra.txt	err:line 4 (p = 5) is not used by the certificate of the first line
+tree	p-fib.txt	err:the tree has more than 8192 nodes; draw a smaller certificate
+check	6846	p-gal.txt	ok
+check	5000000000	p-wide.txt	ok
+check	16	p-fermat.txt	err:line 1 (p = 21): g^(p−1) mod p = 4, not 1 (Fermat fails: p is not prime, or g is wrong)
+check	43645	p-wide.txt	err:checking the certificate takes more than 43645 steps of modular arithmetic; draw a smaller certificate
+check	33	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+check	775	p-2e64.txt	err:checking the certificate takes more than 775 steps of modular arithmetic; draw a smaller certificate
+tree	p-fib-ok.txt	ok:dffe04196dc0fc3167f5494528aa753ee159445485fbafe81ca1fef13e7cb7fc
+tree	p-mid.txt	ok:0fc02cd4c6edcf536732fe3763e52cb076639f14614fdef96cbde4625a855888
+tree	p-two.txt	ok:6a60d4f671b12bdaceb71e39dc928c7f40c31d1ae4dbe2b376667113abc4a7ea
+tree	p-big.txt	ok:c565ef63f0eb23a2bbe137389e974eca44939d9499682276cd80df3339d22444
+check	17	p-fermat.txt	err:line 1 (p = 21): g^(p−1) mod p = 4, not 1 (Fermat fails: p is not prime, or g is wrong)
+check	43624	p-wide.txt	err:checking the certificate takes more than 43624 steps of modular arithmetic; draw a smaller certificate
+check	20	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+check	2127077	p-big.txt	err:checking the certificate takes more than 2127077 steps of modular arithmetic; draw a smaller certificate
+check	769	p-2e64.txt	err:checking the certificate takes more than 769 steps of modular arithmetic; draw a smaller certificate
+check	5	p-miss.txt	err:checking the certificate takes more than 5 steps of modular arithmetic; draw a smaller certificate
+check	1000000000000000000000000000000	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+check	0	p-two.txt	ok
+tree	p-fib.txt	err:the tree has more than 8192 nodes; draw a smaller certificate
+check	1000000000000000000000000000000	p-deep.txt	ok
+tree	p-fib-ok.txt	ok:dffe04196dc0fc3167f5494528aa753ee159445485fbafe81ca1fef13e7cb7fc
+check	1446	p-deep.txt	err:checking the certificate takes more than 1446 steps of modular arithmetic; draw a smaller certificate
+tree	p-fib.txt	err:the tree has more than 8192 nodes; draw a smaller certificate
+check	33	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+check	5000000000	p-gal.txt	ok
+check	1	p-fermat.txt	err:checking the certificate takes more than 1 steps of modular arithmetic; draw a smaller certificate
+check	5000000000	p-two.txt	ok
+check	3	p-three.txt	ok
+check	17	p-fermat.txt	err:line 1 (p = 21): g^(p−1) mod p = 4, not 1 (Fermat fails: p is not prime, or g is wrong)
+tree	p-mid.txt	ok:0fc02cd4c6edcf536732fe3763e52cb076639f14614fdef96cbde4625a855888
+check	5	p-order.txt	err:line 1 (p = 7): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+tree	p-gal.txt	ok:77fdf8b7fa02da7ac9e4955c24d587d8ce3a9776b6d88dfc848f77c670fc6916
+check	3	p-three.txt	ok
+tree	p-unsorted.txt	ok:960ce3ecadd4130fdd78f954658ef01ce17c205fa942200abb18747d503632b0
+check	0	p-extra.txt	err:checking the certificate takes more than 0 steps of modular arithmetic; draw a smaller certificate
+check	212	p-mid.txt	err:checking the certificate takes more than 212 steps of modular arithmetic; draw a smaller certificate
+check	11	p-561.txt	err:checking the certificate takes more than 11 steps of modular arithmetic; draw a smaller certificate
+check	49	p-561.txt	err:line 1 (p = 561): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+tree	p-unsorted.txt	ok:960ce3ecadd4130fdd78f954658ef01ce17c205fa942200abb18747d503632b0
+check	4	p-order.txt	err:checking the certificate takes more than 4 steps of modular arithmetic; draw a smaller certificate
+tree	p-fib-ok.txt	ok:dffe04196dc0fc3167f5494528aa753ee159445485fbafe81ca1fef13e7cb7fc
+check	6368	p-gal.txt	err:checking the certificate takes more than 6368 steps of modular arithmetic; draw a smaller certificate
+check	2	p-three.txt	err:checking the certificate takes more than 2 steps of modular arithmetic; draw a smaller certificate
+check	43569	p-wide.txt	err:checking the certificate takes more than 43569 steps of modular arithmetic; draw a smaller certificate
+check	16	p-fermat.txt	err:line 1 (p = 21): g^(p−1) mod p = 4, not 1 (Fermat fails: p is not prime, or g is wrong)
+check	9	p-order.txt	err:line 1 (p = 7): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+tree	p-deep.txt	ok:de8c0fbac0a1f3cd136ebbe114f58663e04b732083c8719f71c7e3803549c8e9
+check	6	p-order.txt	err:line 1 (p = 7): g^((p−1)/2) mod p = 1: the order of g = 2 is not p − 1
+check	11	p-miss.txt	err:line 1 (p = 23): the factor 11 has no line of its own (each factor > 2 needs its proof)
+tree	p-gal.txt	ok:77fdf8b7fa02da7ac9e4955c24d587d8ce3a9776b6d88dfc848f77c670fc6916
+check	18	p-fermat.txt	err:line 1 (p = 21): g^(p−1) mod p = 4, not 1 (Fermat fails: p is not prime, or g is wrong)
+tree	p-fib-ok.txt	ok:dffe04196dc0fc3167f5494528aa753ee159445485fbafe81ca1fef13e7cb7fc
+check	5000000000	p-two.txt	ok
+tree	p-unsorted.txt	ok:960ce3ecadd4130fdd78f954658ef01ce17c205fa942200abb18747d503632b0
+tree	p-2e64.txt	ok:57f5a83927bc9b071fecf445895f0edda471f5afee8c30bb73118cc10e4c1e07
+check	93	p-small.txt	err:checking the certificate takes more than 93 steps of modular arithmetic; draw a smaller certificate
