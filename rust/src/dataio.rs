@@ -95,6 +95,9 @@ pub enum Data {
     Curves(Vec<Curve>),
     /// A Pratt certificate in file order (`io.Pratt`).
     Primes(Vec<PrattLine>),
+    /// Cell patterns in file order, each its live cells (x, y), sorted, its box moved to start at (0, 0)
+    /// (`io.Catalog`).
+    Patterns(Vec<Vec<(usize, usize)>>),
 }
 
 /// A line of a `pratt` file: the prime p, its witness g (0 on the line of 2) and the factors (q, e) of p − 1.
@@ -131,6 +134,7 @@ pub fn formats(shape: &str) -> &'static [&'static str] {
         "colorings" => &["coloring"],
         "curves" => &["ecpoints"],
         "primes" => &["pratt"],
+        "patterns" => &["catalog"],
         _ => &[],
     }
 }
@@ -186,6 +190,7 @@ pub fn load_bytes(path: &str, raw: &[u8], shape: &str, fmt: &str) -> Result<Data
         ("colorings", "coloring") => read_coloring(path, raw).map(Data::Colorings),
         ("curves", "ecpoints") => read_ecpoints(path, raw).map(Data::Curves),
         ("primes", "pratt") => read_pratt(path, raw).map(Data::Primes),
+        ("patterns", "catalog") => read_catalog(path, raw).map(Data::Patterns),
         _ => Err(format!(
             "{path}: {} cannot hold {shape} data (use one of {})",
             crate::json::py_str_repr(fmt),
@@ -221,6 +226,69 @@ fn sizes(head: &str, parts: usize) -> Option<Vec<usize>> {
         return None;
     }
     Some(groups.iter().map(|g| side(g)).collect())
+}
+
+/// `io.read_catalog`: one pattern per line, `[WxH:] row row …`, `O`/`*` alive, `.` dead; a declared WxH must match the
+/// rows. `#` or `!` starts a comment.
+pub fn read_catalog(path: &str, raw: &[u8]) -> Result<Vec<Vec<(usize, usize)>>, String> {
+    let text = text(raw, path)?;
+    let mut out = Vec::new();
+    for (k, raw_line) in splitlines(&text).into_iter().enumerate() {
+        let mut line = strip(raw_line);
+        if line.is_empty() || line.starts_with(['#', '!']) {
+            continue;
+        }
+        let at = format!("{path}, line {}", k + 1);
+        let mut head = None;
+        if let Some(colon) = line.find(':') {
+            let h = strip(&line[..colon]);
+            line = strip(&line[colon + 1..]);
+            let Some(wh) = sizes(h, 2) else {
+                return Err(format!("{at}: {} before ':' must be WxH", py_ascii(h)));
+            };
+            head = Some((wh[0], wh[1]));
+        }
+        let rows = split_ws(line);
+        if rows.is_empty() || rows.iter().any(|r| r.chars().any(|c| !matches!(c, 'O' | '*' | '.'))) {
+            return Err(format!("{at}: rows must be made of 'O', '*' and '.' only"));
+        }
+        if rows.len() > MAX_PATTERN_SIDE
+            || rows.iter().any(|r| r.len() > MAX_PATTERN_SIDE)
+            || head.is_some_and(|(w, h): (usize, usize)| w.max(h) > MAX_PATTERN_SIDE)
+        {
+            return Err(format!("{at}: a pattern side is longer than {MAX_PATTERN_SIDE}"));
+        }
+        if let Some((w, h)) = head {
+            if rows.len() != h || rows.iter().any(|r| r.len() != w) {
+                return Err(format!("{at}: the rows do not form the declared {w}x{h} box"));
+            }
+        }
+        let cells: Vec<(usize, usize)> = rows
+            .iter()
+            .enumerate()
+            .flat_map(|(y, r)| {
+                r.bytes()
+                    .enumerate()
+                    .filter(|&(_, c)| c != b'.')
+                    .map(move |(x, _)| (x, y))
+            })
+            .collect();
+        if cells.is_empty() {
+            return Err(format!("{at}: a pattern with no live cell"));
+        }
+        let x0 = cells.iter().map(|c| c.0).min().unwrap_or(0);
+        let y0 = cells.iter().map(|c| c.1).min().unwrap_or(0);
+        let mut cells: Vec<(usize, usize)> = cells.iter().map(|&(x, y)| (x - x0, y - y0)).collect();
+        cells.sort_unstable();
+        out.push(cells);
+        if out.len() > MAX_PATTERNS {
+            return Err(format!("{path}: more than {MAX_PATTERNS} patterns"));
+        }
+    }
+    if out.is_empty() {
+        return Err(format!("{path}: no pattern"));
+    }
+    Ok(out)
 }
 
 /// `io.read_boards`: one board per line, `WxH: row row …`, `O`/`*` a point, `.` empty; `#` or `!` starts a comment.

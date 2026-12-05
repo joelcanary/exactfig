@@ -28,7 +28,7 @@
 //!   the pictures of classical mathematics (domain colouring, logistic map, Ulam spiral, times-table circle, Fourier,
 //!   the sandpile identity), the data generators (a gridded field, scattered samples, boards of k-dependent cells and boxes of cubes, the terms of b-files as bars or in binary, right
 //!   triangles with rational sides, colourings of 1..n, lower bounds for the rank of congruent-number curves,
-//!   Pratt certificates of primality)
+//!   Pratt certificates of primality, catalogues of cell patterns)
 //!   and the animations (Life-like
 //!   automata, waves, the Lorenz attractor, heat on a grid, epicycles, sequences of grids, a box of cubes turning).
 //! - [`anim`]: the GIF and APNG writers and readers (LZW included), with the frame hash of the animations.

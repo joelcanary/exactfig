@@ -1,0 +1,4 @@
+# catalogue
+5x2: OO.OO OO.OO
+6x2: OO..OO OO..OO
+OO..OO. OO..O.O .....O.

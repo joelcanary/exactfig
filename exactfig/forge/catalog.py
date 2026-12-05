@@ -18,15 +18,21 @@ recipe states, and refuses to draw (ValueError naming the first pattern that fai
 
 Patterns are simulated on the infinite plane (only the live cells and their neighbours are stored), so no board edge
 decides anything. Rules with B0 are refused: under them the empty background itself changes, and "a finite pattern that
-does not change" means something else.
+does not change" means something else. The simulation has a budget for the whole catalogue, MAX_SIM_WORK
+cell-generations (a generation of n live cells counts n + 1, taken before it is simulated), about a minute of Python: a
+pattern may grow without end under some rules, and a file may list 100,000 patterns of period up to 1000.
 """
 from __future__ import annotations
+
+import re
 
 from .. import fmath as fm
 from ..pixel.canvas import Canvas
 from .motion import parse_rule
 
 MAX_ISLANDS = 9          # set partitions of 9 islands: 21147 (Bell number), each checked in a few generations
+MAX_SIM_WORK = 2 * 10 ** 7   # cell-generations for the whole catalogue (about a minute of Python)
+_SHIFT = re.compile(r"([+-]?[0-9]+),([+-]?[0-9]+)")
 
 
 def step(cells: set, birth, survive) -> set:
@@ -41,25 +47,39 @@ def step(cells: set, birth, survive) -> set:
     return {c for c, n in near.items() if (n in survive if c in cells else n in birth)}
 
 
-def returns_after(cells, rule, generations: int) -> list[bool]:
-    """[after 1 generation the pattern is itself?, after 2?, …] for 1..generations."""
+def _spend(cells, left):
+    """Take the cost of one generation of `cells` (its live cells + 1) from the budget left[0], if there is one."""
+    if left is None:
+        return
+    left[0] -= len(cells) + 1
+    if left[0] < 0:
+        raise ValueError(f"checking the catalogue takes more than {MAX_SIM_WORK} cell-generations of simulation; "
+                         f"check fewer or smaller patterns, or a shorter period")
+
+
+def returns_after(cells, rule, generations: int, left=None) -> list[bool]:
+    """[after 1 generation the pattern is itself?, after 2?, …] for 1..generations; each generation is paid from the
+    budget `left` ([cell-generations left]) if one is given."""
     birth, survive = rule
     start = set(cells)
     now, out = start, []
     for _ in range(generations):
+        _spend(now, left)
         now = step(now, birth, survive)
         out.append(now == start)
     return out
 
 
-def translations(cells, rule, generations: int) -> list:
-    """[(dx, dy) if generation g is the pattern moved by (dx, dy), else None] for g = 1..generations."""
+def translations(cells, rule, generations: int, left=None) -> list:
+    """[(dx, dy) if generation g is the pattern moved by (dx, dy), else None] for g = 1..generations (budget as in
+    returns_after)."""
     birth, survive = rule
     start = sorted(cells)
     x0, y0 = min(x for x, _ in start), min(y for _, y in start)
     norm = [(x - x0, y - y0) for x, y in start]
     now, out = set(cells), []
     for _ in range(generations):
+        _spend(now, left)
         now = step(now, birth, survive)
         if len(now) != len(norm) or not now:
             out.append(None)
@@ -70,10 +90,12 @@ def translations(cells, rule, generations: int) -> list:
 
 
 def parse_shift(text: str) -> tuple[int, int]:
-    try:
-        dx, dy = (int(t) for t in text.replace(" ", "").split(","))
-    except ValueError:
-        raise ValueError(f"shift {text!r}: write dx,dy, e.g. 1,1 (y grows downwards)") from None
+    """dx,dy in ASCII digits, an optional sign each, spaces anywhere. Not int(): it takes every Unicode digit, and the
+    Unicode version of the Python that runs decides which ones (U+10D41, a Garay one, is 1 from Unicode 16 on)."""
+    m = _SHIFT.fullmatch(text.replace(" ", ""))
+    if not m:
+        raise ValueError(f"shift {ascii(text)}: write dx,dy, e.g. 1,1 (y grows downwards)")
+    dx, dy = int(m.group(1)), int(m.group(2))
     if (dx, dy) == (0, 0):
         raise ValueError("shift 0,0 is an oscillator, not a ship: use check oscillator")
     return dx, dy
@@ -112,8 +134,9 @@ def _partitions(items: list):
         yield [[first]] + part
 
 
-def is_pseudo(cells, rule) -> bool:
-    """True if the islands of a still life split into two or more groups that are each still on their own."""
+def is_pseudo(cells, rule, left=None) -> bool:
+    """True if the islands of a still life split into two or more groups that are each still on their own (budget as
+    in returns_after)."""
     comps = islands(cells)
     if len(comps) < 2:
         return False
@@ -122,7 +145,7 @@ def is_pseudo(cells, rule) -> bool:
     for part in _partitions(list(range(len(comps)))):
         if len(part) < 2:
             continue
-        if all(returns_after([c for i in group for c in comps[i]], rule, 1)[0] for group in part):
+        if all(returns_after([c for i in group for c in comps[i]], rule, 1, left)[0] for group in part):
             return True
     return False
 
@@ -146,25 +169,25 @@ def check(patterns, p) -> dict:
     rule = parse_rule(p["rule"])
     if p["check"] != "none" and 0 in rule[0]:
         raise ValueError(f"rule {p['rule']}: B0 rules are refused (the empty background is not still)")
-    seen = {}
+    seen, left = {}, [MAX_SIM_WORK]
     for k, cells in enumerate(patterns):
         where = f"pattern {k + 1}"
         if p["population"] and len(cells) != p["population"]:
             raise ValueError(f"{where}: {len(cells)} live cells, the recipe states {p['population']}")
         if p["check"] == "still":
-            if not returns_after(cells, rule, 1)[0]:
+            if not returns_after(cells, rule, 1, left)[0]:
                 raise ValueError(f"{where}: changes after one generation of {p['rule']}, not a still life")
-            if p["strict"] and is_pseudo(cells, rule):
+            if p["strict"] and is_pseudo(cells, rule, left):
                 raise ValueError(f"{where}: a pseudo still life (its islands split into still groups), not strict")
         elif p["check"] == "oscillator":
-            back = returns_after(cells, rule, p["period"])
+            back = returns_after(cells, rule, p["period"], left)
             if not back[-1] or any(back[:-1]):
                 first = next((g + 1 for g, b in enumerate(back) if b), None)
                 raise ValueError(f"{where}: not of period {p['period']} under {p['rule']}"
                                  + (f" (it returns after {first})" if first else " (it does not return)"))
         elif p["check"] == "ship":
             want = parse_shift(p["shift"])
-            moves = translations(cells, rule, p["period"])
+            moves = translations(cells, rule, p["period"], left)
             early = next((g + 1 for g, m in enumerate(moves[:-1]) if m is not None), None)
             if moves[-1] != want or early:
                 got = (f"after {p['period']} it is moved by {moves[-1]}" if moves[-1] is not None

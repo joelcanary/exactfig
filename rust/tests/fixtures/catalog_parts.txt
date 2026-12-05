@@ -1,0 +1,241 @@
+const	20000000	9
+check	25	k-gliders.txt	B3/S23	oscillator	4	1,1	0	0	0	1	err:pattern 1: not of period 4 under B3/S23 (it does not return)
+check	38	k-blocks9.txt	B3/S23	still	1	1,1	0	0	0	1	ok
+check	15	k-osc2.txt	B36/S23	oscillator	2	1,1	0	0	0	0	err:checking the catalogue takes more than 15 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	38	k-blocks9.txt	B3/S23	still	2	1,1	0	0	0	1	ok
+check	1	k-pseudo.txt	B3/S23	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 1 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	789	k-move.txt	B368/S245	still	1	-1,1	1	0	0	1	err:checking the catalogue takes more than 789 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	21	k-still6.txt	B3/S23	still	1	1,1	0	0	0	0	err:checking the catalogue takes more than 21 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	170	k-move.txt	B368/S245	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 170 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	25	k-gliders.txt	B3/S23	ship	30	1,1	0	0	0	1	err:checking the catalogue takes more than 25 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	2	k-s0.txt	B3/S0	still	1	+1,+1	1	0	0	1	err:checking the catalogue takes more than 2 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	3	k-osc2.txt	B3/S23	still	2	1,1	0	0	0	1	err:checking the catalogue takes more than 3 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	55	k-penta.txt	B3/S23	oscillator	15	1,1	0	0	0	1	err:checking the catalogue takes more than 55 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	8	k-pseudo.txt	B3/S0	still	1	1,1	1	0	0	0	err:checking the catalogue takes more than 8 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	69	k-still.txt	B3/S23	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 69 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	232	k-grow.txt	B1/S1	oscillator	18	1,1,1	0	0	0	1	err:checking the catalogue takes more than 232 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	9	k-s0.txt	B3/S0	still	1	1,1	0	0	0	0	ok
+check	7	k-glider.txt	B3/S23	still	4	1,1	0	0	0	1	err:pattern 1: changes after one generation of B3/S23, not a still life
+check	1	k-still6.txt	B3/S23	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 1 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	5	k-grow.txt	B36/S23	oscillator	14	1,1	1	0	0	1	err:checking the catalogue takes more than 5 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	3	k-s0.txt	B3/S0	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 3 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	9	k-osc2.txt	B3/S23	oscillator	2	1,1	1	0	0	1	err:checking the catalogue takes more than 9 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	227	k-pulsar.txt	B3/S23	oscillator	4	1,1	1	0	0	1	err:checking the catalogue takes more than 227 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	25	k-gliders.txt	B3/S23	ship	4	007,7	0	0	0	0	err:pattern 1: not a ship of period 4 moving by (7, 7) under B3/S23: after 4 it is moved by (1, 1)
+check	30	k-osc2.txt	B3/S23	oscillator	2	1,1	0	0	0	1	err:checking the catalogue takes more than 30 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	20000000	k-still6.txt	B3/S23	still	1	-1,1	1	0	0	0	ok
+check	9	k-osc2.txt	B3/S23	oscillator	2	1_0,1	0	0	0	1	err:checking the catalogue takes more than 9 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	3	k-grow.txt	B1/S1	oscillator	1	1,1	0	0	0	1	err:pattern 1: not of period 1 under B1/S1 (it does not return)
+check	88	k-grow.txt	B1/S1	oscillator	19	٣,1	0	0	0	1	err:checking the catalogue takes more than 88 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	4	k-s0.txt	B3/S0	still	1	1,1	0	0	0	0	err:checking the catalogue takes more than 4 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	39	k-still6.txt	B3/S23	still	5	1,1	1	0	0	1	ok
+check	2	k-osc2.txt	B3/S23	oscillator	2	1,1	0	0	0	1	err:checking the catalogue takes more than 2 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	0	k-pulsar.txt	B3/S23	oscillator	30	1,1	1	0	0	1	err:checking the catalogue takes more than 0 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	37	k-blocks9.txt	B3/S23	still	1	1,1	0	0	0	1	ok
+check	0	k-glider.txt	B03/S23	ship	4	1,1	0	0	0	1	err:rule B03/S23: B0 rules are refused (the empty background is not still)
+check	13	k-gliders.txt	B3/S23	ship	3	1,1	1	0	0	1	err:checking the catalogue takes more than 13 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	194	k-ships.txt	B3/S23	ship	30	-2,0	0	0	0	1	err:checking the catalogue takes more than 194 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	8	k-s0.txt	B3/S0	oscillator	1	1,1	0	0	0	0	ok
+check	52	k-blocks13.txt	B3/S23	still	3	1,1	1	0	0	1	err:checking the catalogue takes more than 52 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	20000000	k-blocks9.txt	B3/S23	still	3	1,1	1	0	0	1	err:pattern 1: a pseudo still life (its islands split into still groups), not strict
+check	156	k-penta.txt	B3/S23	oscillator	15	1,1	0	0	0	1	err:checking the catalogue takes more than 156 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	24	k-gliders.txt	B3/S23	oscillator	4	1,1	0	0	0	1	err:pattern 1: not of period 4 under B3/S23 (it does not return)
+check	1000000000000000	k-still6.txt	B03/S23	still	1	1,1	1	0	0	0	err:rule B03/S23: B0 rules are refused (the empty background is not still)
+check	18	k-glider.txt	B3/S23	ship	4	1,1	0	0	0	1	err:checking the catalogue takes more than 18 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	0	k-glider.txt	B3/S23	ship	4	x	0	0	0	1	err:shift 'x': write dx,dy, e.g. 1,1 (y grows downwards)
+check	5	k-glider.txt	B3/S23	still	4	1,1	1	0	0	1	err:checking the catalogue takes more than 5 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	40	k-ships.txt	B368/S245	ship	4	-2,0	0	0	0	1	err:checking the catalogue takes more than 40 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	164	k-move.txt	B368/S245	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 164 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	224	k-move.txt	B368/S245	oscillator	1	1,1	0	0	0	1	err:checking the catalogue takes more than 224 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	52	k-blocks13.txt	B3/S23	still	15	1,1	1	0	0	1	err:checking the catalogue takes more than 52 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	35	k-gliders.txt	B3/S23	ship	4	1,1	1	0	0	1	err:checking the catalogue takes more than 35 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	1000000000000000	k-blocks13.txt	B3/S23	still	1	1_0,1	1	0	0	1	err:strict check: 13 islands, more than 9
+check	5	k-glider.txt	B3/S23	ship	4	0,-2	1	0	0	1	err:checking the catalogue takes more than 5 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	3	k-osc2.txt	B3/S23	ship	2	1,1	1	0	0	1	err:checking the catalogue takes more than 3 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	292	k-penta.txt	B3/S23	oscillator	15	1_0,1	0	0	0	0	err:checking the catalogue takes more than 292 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	8	k-glider.txt	B3/S0	ship	4	1,1	0	0	0	1	err:checking the catalogue takes more than 8 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	107	k-pulsar.txt	B3/S23	oscillator	3	1,1	0	0	0	1	err:checking the catalogue takes more than 107 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	2	k-osc2.txt	B3/S23	oscillator	2	1,1	0	0	0	1	err:checking the catalogue takes more than 2 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	13	k-grow.txt	B36/S23	oscillator	27	1,1	0	0	0	1	err:checking the catalogue takes more than 13 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	15	k-still6.txt	B3/S23	oscillator	1	1,1	1	0	0	0	err:checking the catalogue takes more than 15 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	178	k-pulsar.txt	B3/S23	oscillator	3	1,1	1	0	0	0	err:checking the catalogue takes more than 178 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	1	k-move.txt	B368/S245	still	30	1,1	0	0	0	1	err:checking the catalogue takes more than 1 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	38	k-blocks9.txt	B2/S	still	1	1,1	0	0	0	1	err:pattern 1: changes after one generation of B2/S, not a still life
+check	60	k-move.txt	B368/S245	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 60 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	734	k-move.txt	B368/S245	oscillator	1	1,1	1	0	0	1	err:checking the catalogue takes more than 734 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	6	k-glider.txt	B3/S23	ship	5	1,1	0	0	0	0	err:checking the catalogue takes more than 6 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	3	k-osc2.txt	B368/S245	oscillator	2	1,1	1	0	0	1	err:checking the catalogue takes more than 3 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	7	k-s0.txt	B3/S0	still	1	2,0	1	0	0	0	err:checking the catalogue takes more than 7 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	0	k-blocks9.txt	B3/S23	oscillator	1	1,1	0	0	0	1	err:checking the catalogue takes more than 0 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	46	k-still.txt	B3/S23	still	1	𐵁,1	0	0	0	0	err:checking the catalogue takes more than 46 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	36	k-blocks9.txt	B3/S23	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 36 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	8	k-s0.txt	B3/S0	still	1	-0,+0	0	0	0	1	ok
+check	37	k-osc2.txt	B3/S23	oscillator	2	1,1	0	0	0	1	err:checking the catalogue takes more than 37 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	14	k-move.txt	B36/S23	still	1	1,1	1	0	0	0	err:checking the catalogue takes more than 14 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	20000000	k-glider.txt	B3/S23	ship	15	1,1	0	0	0	1	err:pattern 1: not a ship of period 15 moving by (1, 1) under B3/S23: it is already a translate after 4
+check	168	k-pulsar.txt	B2/S	oscillator	3	1,1	0	0	0	1	err:pattern 1: not of period 3 under B2/S (it does not return)
+check	37	k-blocks9.txt	B3/S23	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 37 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	56	k-penta.txt	B3/S23	oscillator	15	1,1,1	0	0	0	1	err:checking the catalogue takes more than 56 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	17	k-glider.txt	B3/S23	ship	4	1,1	1	0	0	1	err:checking the catalogue takes more than 17 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	63	k-still.txt	B3/S23	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 63 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	32	k-still6.txt	B3/S23	still	1		1	0	0	1	err:checking the catalogue takes more than 32 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	374	k-move.txt	B368/S245	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 374 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	1000000000000000	k-pseudo.txt	B3/S23	still	1	1,1	1	0	0	1	err:pattern 1: a pseudo still life (its islands split into still groups), not strict
+check	5	k-gliders.txt	B36/S23	ship	4	1,1	0	0	0	1	err:checking the catalogue takes more than 5 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	50	k-grow.txt	B1/S1	oscillator	5	1,1	1	0	0	1	err:checking the catalogue takes more than 50 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	37	k-blocks9.txt	B3/S23	still	1	1,1	0	0	0	1	ok
+check	36	k-blocks9.txt	B3/S23	oscillator	1	1,1	1	0	0	0	err:checking the catalogue takes more than 36 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	26	k-still.txt	B3/S23	still	1	٣,1	1	0	0	1	err:checking the catalogue takes more than 26 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	20000000	k-still.txt	B3/S23	still	1	1,1	1	0	0	1	ok
+check	2	k-s0.txt	B368/S245	still	1	1,1	1	0	0	1	err:pattern 1: changes after one generation of B368/S245, not a still life
+check	1145	k-grow.txt	B1/S1	oscillator	30	1,1	0	0	0	1	err:checking the catalogue takes more than 1145 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	31	k-gliders.txt	B3/S23	ship	5	1,1	0	0	0	1	err:pattern 1: not a ship of period 5 moving by (1, 1) under B3/S23: it is already a translate after 4
+check	19	k-pseudo.txt	B3/S23	still	15	1,1	1	0	0	1	err:pattern 1: a pseudo still life (its islands split into still groups), not strict
+check	1	k-penta.txt	B3/S23	oscillator	15	007,7	1	0	0	1	err:checking the catalogue takes more than 1 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	1	k-grow.txt	B368/S245	oscillator	23	1,1	1	0	0	1	err:checking the catalogue takes more than 1 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	12	k-osc2.txt	B3/S23	oscillator	4	1,1	0	0	0	1	err:checking the catalogue takes more than 12 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	689	k-move.txt	B368/S245	still	15	1,1	0	0	0	1	err:checking the catalogue takes more than 689 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	155	k-penta.txt	B3/S23	oscillator	15	0,-2	0	0	0	1	err:checking the catalogue takes more than 155 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	20000000	k-ships.txt	B3/S23	ship	4	0,0	1	0	0	1	err:shift 0,0 is an oscillator, not a ship: use check oscillator
+check	169	k-ships.txt	B3/S23	ship	4	-2,0	0	0	0	1	ok
+check	37	k-blocks9.txt	B368/S245	still	1	1,1	0	0	0	1	err:pattern 1: changes after one generation of B368/S245, not a still life
+check	2	k-still6.txt	B3/S23	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 2 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	6	k-s0.txt	B3/S0	still	1	0,-2	1	0	0	0	err:checking the catalogue takes more than 6 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	52	k-blocks13.txt	B3/S23	still	1	007,7	1	0	0	0	err:checking the catalogue takes more than 52 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	20000000	k-ships.txt	B3/S23	ship	4	-2,0	1	0	0	1	ok
+check	313	k-penta.txt	B3/S23	oscillator	15	 -2 , 0 	0	0	0	1	err:checking the catalogue takes more than 313 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	24	k-glider.txt	B3/S23	ship	4	007,7	1	0	0	0	err:pattern 1: not a ship of period 4 moving by (7, 7) under B3/S23: after 4 it is moved by (1, 1)
+check	1000000000000000	k-pseudo.txt	B3/S0	still	1	1,1	1	0	0	0	err:pattern 1: changes after one generation of B3/S0, not a still life
+check	45	k-move.txt	B368/S245	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 45 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	1	k-pseudo.txt	B3/S23	still	1	1,1	0	0	0	0	err:checking the catalogue takes more than 1 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	0	k-move.txt	B368/S245	ship	1	1,1	1	0	0	0	err:checking the catalogue takes more than 0 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	54	k-blocks13.txt	B2/S	still	1	1,1	1	0	0	0	err:pattern 1: changes after one generation of B2/S, not a still life
+check	39	k-still6.txt	B3/S23	still	1	1,1	1	0	0	1	ok
+check	75	k-blocks9.txt	B3/S23	still	1	1,1	1	0	0	1	err:pattern 1: a pseudo still life (its islands split into still groups), not strict
+check	115	k-osc2.txt	B3/S23	oscillator	30	1,1	1	0	0	1	err:checking the catalogue takes more than 115 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	132	k-gliders.txt	B3/S23	ship	30	1,1	0	0	0	0	err:checking the catalogue takes more than 132 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	28	k-still6.txt	B3/S23	still	1	1,1	0	0	0	0	err:checking the catalogue takes more than 28 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	29	k-still6.txt	B3/S23	oscillator	1	1,1	1	0	0	1	err:checking the catalogue takes more than 29 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	13	k-gliders.txt	B3/S23	ship	4	1,1	0	0	0	1	err:checking the catalogue takes more than 13 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	1	k-still6.txt	B3/S23	still	1	1_0,1	0	0	0	1	err:checking the catalogue takes more than 1 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	1	k-gliders.txt	B3/S23	ship	4	1_0,1	1	0	0	1	err:shift '1_0,1': write dx,dy, e.g. 1,1 (y grows downwards)
+check	28	k-still6.txt	B3/S23	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 28 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	8	k-osc2.txt	B3/S0	oscillator	2	1,1	0	0	0	1	err:pattern 1: not of period 2 under B3/S0 (it does not return)
+check	20000000	k-ships.txt	B3/S23	ship	4	-2,0	1	0	0	1	ok
+check	647	k-move.txt	B368/S245	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 647 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	1	k-pulsar.txt	B3/S23	still	3	1,1	0	0	0	1	err:checking the catalogue takes more than 1 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	8	k-pseudo.txt	B3/S23	still	2	1,1	1	0	0	0	err:checking the catalogue takes more than 8 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	15	k-osc2.txt	B3/S23	oscillator	2	٣,1	0	0	0	1	err:checking the catalogue takes more than 15 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	3	k-osc2.txt	B3/S23	oscillator	3	1,1	0	0	0	1	err:checking the catalogue takes more than 3 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	179	k-move.txt	B368/S245	still	15	1,1	0	0	0	1	err:checking the catalogue takes more than 179 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	4	k-osc2.txt	B3/S23	oscillator	2	1,1	1	0	0	1	err:checking the catalogue takes more than 4 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	8	k-osc2.txt	B36/S23	oscillator	2	1,1	1	0	0	0	err:checking the catalogue takes more than 8 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	14	k-pseudo.txt	B3/S23	still	1	007,7	1	0	0	0	err:checking the catalogue takes more than 14 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	41	k-ships.txt	B2/S	ship	4	-2,0	1	0	0	1	err:checking the catalogue takes more than 41 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	59	k-gliders.txt	B3/S23	ship	15	1,1	1	0	0	1	err:checking the catalogue takes more than 59 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	29	k-still6.txt	B3/S23	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 29 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	2	k-s0.txt	B3/S0	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 2 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	13	k-penta.txt	B3/S23	oscillator	1	1,1	0	0	0	1	err:pattern 1: not of period 1 under B3/S23 (it does not return)
+check	4	k-still.txt	B3/S0	still	1	1,1	1	0	0	0	err:checking the catalogue takes more than 4 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	895	k-pulsar.txt	B3/S23	oscillator	15	1,1	1	0	0	1	err:pattern 1: not of period 15 under B3/S23 (it returns after 3)
+check	1	k-s0.txt	B368/S245	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 1 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	29	k-still6.txt	B3/S23	still	5	1,1	1	0	0	1	err:checking the catalogue takes more than 29 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	269	k-penta.txt	B3/S23	oscillator	15	1,1	0	0	0	1	err:checking the catalogue takes more than 269 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	53	k-blocks13.txt	B3/S23	still	1	1,1	1	0	0	1	err:strict check: 13 islands, more than 9
+check	5	k-osc2.txt	B36/S23	oscillator	2	1,1	1	0	0	0	err:checking the catalogue takes more than 5 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	27	k-pseudo.txt	B3/S23	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 27 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	330	k-penta.txt	B3/S23	ship	15	1,1	0	0	0	1	err:pattern 1: not a ship of period 15 moving by (1, 1) under B3/S23: after 15 it is moved by (0, 0)
+check	195	k-move.txt	B368/S245	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 195 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	13	k-osc2.txt	B3/S23	oscillator	3	1,1	0	0	0	1	err:pattern 1: not of period 3 under B3/S23 (it returns after 2)
+check	0	k-glider.txt	B3/S23	ship	4	-0,+0	0	0	0	1	err:shift 0,0 is an oscillator, not a ship: use check oscillator
+check	1000000000000000	k-blocks9.txt	B3/S23	still	1	1,1	0	0	0	1	ok
+check	75	k-still.txt	B3/S23	oscillator	1	1,1	1	0	0	1	err:checking the catalogue takes more than 75 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	590	k-move.txt	B368/S245	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 590 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	7	k-s0.txt	B3/S0	still	1	1,1	0	0	0	0	err:checking the catalogue takes more than 7 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	1000000000000000	k-pseudo.txt	B3/S23	still	1	1,1	0	0	0	1	ok
+check	328	k-penta.txt	B3/S23	oscillator	15	1,1	0	0	0	1	err:checking the catalogue takes more than 328 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	54	k-blocks13.txt	B3/S23	still	1	99999999999999999999,1	0	0	0	1	ok
+check	6	k-glider.txt	B3/S23	ship	4	1,1	1	0	0	0	err:checking the catalogue takes more than 6 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	1000000000000000	k-move.txt	B36/S23	still	1	1,1	1	0	0	0	err:pattern 1: changes after one generation of B36/S23, not a still life
+check	8	k-s0.txt	B3/S0	still	1	1,1	1	0	0	0	err:checking the catalogue takes more than 8 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	38	k-blocks9.txt	B3/S23	still	1	1,1	0	0	0	1	ok
+check	232	k-grow.txt	B1/S1	oscillator	8	007,7	1	0	0	1	err:checking the catalogue takes more than 232 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	20000000	k-pseudo.txt	B3/S23	still	2	1,1	0	0	0	1	ok
+check	418	k-penta.txt	B368/S245	oscillator	15	1,1	0	0	0	1	err:checking the catalogue takes more than 418 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	20000000	k-pseudo.txt	B3/S23	still	1	1,1	1	0	0	1	err:pattern 1: a pseudo still life (its islands split into still groups), not strict
+check	50	k-pulsar.txt	B3/S23	still	3	1,1	1	0	0	1	err:pattern 1: changes after one generation of B3/S23, not a still life
+check	2	k-ships.txt	B3/S23	ship	4		1	0	0	0	err:shift '': write dx,dy, e.g. 1,1 (y grows downwards)
+check	2	k-s0.txt	B3/S0	ship	1	1,1	1	0	0	1	err:pattern 1: not a ship of period 1 moving by (1, 1) under B3/S0: after 1 it is moved by (0, 0)
+check	17	k-glider.txt	B3/S23	ship	4	1,1	1	0	0	1	err:checking the catalogue takes more than 17 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	20000000	k-s0.txt	B03/S23	still	1	1,1	0	0	0	0	err:rule B03/S23: B0 rules are refused (the empty background is not still)
+check	38	k-still.txt	B3/S23	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 38 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	8	k-still6.txt	B3/S23	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 8 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	74	k-blocks9.txt	B3/S23	still	1	1,1	1	0	0	0	err:checking the catalogue takes more than 74 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	574	k-move.txt	B368/S245	still	3	1,1	1	0	0	1	err:checking the catalogue takes more than 574 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	20	k-pseudo.txt	B3/S23	still	1	1,1	1	0	0	1	err:pattern 1: a pseudo still life (its islands split into still groups), not strict
+check	5	k-gliders.txt	B3/S23	ship	4	1,1	0	0	0	1	err:checking the catalogue takes more than 5 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	9	k-pseudo.txt	B3/S23	still	5	1,1	1	0	0	1	err:checking the catalogue takes more than 9 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	12	k-penta.txt	B3/S23	oscillator	1	1,1	1	0	0	1	err:checking the catalogue takes more than 12 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	0	k-s0.txt	B3/S0	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 0 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	225	k-penta.txt	B3/S23	oscillator	15	x	0	0	0	1	err:checking the catalogue takes more than 225 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	37	k-osc2.txt	B3/S23	oscillator	2	1,1	0	0	0	0	err:checking the catalogue takes more than 37 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	0	k-still6.txt	B3/S0	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 0 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	74	k-blocks9.txt	B3/S23	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 74 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	48	k-still.txt	B3/S23	still	4	1,1	0	0	0	1	err:checking the catalogue takes more than 48 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	20000000	k-gliders.txt	B03/S23	ship	4	1,1	0	0	0	1	err:rule B03/S23: B0 rules are refused (the empty background is not still)
+check	52	k-blocks13.txt	B368/S245	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 52 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	39	k-still6.txt	B3/S23	still	1	1,1,1	1	0	0	0	ok
+check	43	k-blocks9.txt	B3/S23	still	4	1,1	1	0	0	1	err:checking the catalogue takes more than 43 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	20000000	k-gliders.txt	B3/S23	ship	4	-0,+0	1	0	0	0	err:shift 0,0 is an oscillator, not a ship: use check oscillator
+check	1142	k-grow.txt	B1/S1	ship	25	1,1	0	0	0	0	err:checking the catalogue takes more than 1142 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	7	k-grow.txt	B2/S	oscillator	8	1,1	0	0	0	1	err:checking the catalogue takes more than 7 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	53	k-blocks13.txt	B3/S23	still	1	1,1	1	0	0	1	err:strict check: 13 islands, more than 9
+check	9	k-s0.txt	B3/S0	still	30	1,1	1	0	0	1	err:pattern 2: a pseudo still life (its islands split into still groups), not strict
+check	525	k-move.txt	B368/S245	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 525 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	26	k-still.txt	B3/S23	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 26 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	4	k-still.txt	B3/S23	ship	1	1,1	1	0	0	1	err:checking the catalogue takes more than 4 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	151	k-glider.txt	B3/S23	ship	30	1,1	0	0	0	0	err:checking the catalogue takes more than 151 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	330	k-penta.txt	B3/S23	oscillator	15	1,1	1	0	0	1	ok
+check	17	k-grow.txt	B1/S1	oscillator	4	1,1	1	0	0	1	err:checking the catalogue takes more than 17 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	82	k-pulsar.txt	B3/S0	oscillator	3	1,1	1	0	0	0	err:checking the catalogue takes more than 82 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	53	k-blocks13.txt	B3/S23	still	1	-1,1	1	0	0	1	err:strict check: 13 islands, more than 9
+check	48	k-gliders.txt	B3/S23	ship	4	1,1	0	0	0	1	err:pattern 2: not a ship of period 4 moving by (1, 1) under B3/S23: after 4 it is moved by (-1, 1)
+check	20000000	k-glider.txt	B3/S23	ship	4	1,1,1	1	0	0	1	err:shift '1,1,1': write dx,dy, e.g. 1,1 (y grows downwards)
+check	2	k-penta.txt	B3/S23	oscillator	15	1,1	1	0	0	0	err:checking the catalogue takes more than 2 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	0	k-ships.txt	B3/S23	ship	4	 -2 , 0 	0	0	0	0	err:checking the catalogue takes more than 0 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	79	k-still.txt	B3/S23	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 79 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	1000000000000000	k-pulsar.txt	B3/S23	oscillator	4	1,1	0	0	0	1	err:pattern 1: not of period 4 under B3/S23 (it returns after 3)
+check	167	k-ships.txt	B3/S23	ship	4	-2,0	1	0	0	0	err:checking the catalogue takes more than 167 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	19	k-gliders.txt	B3/S23	ship	4	2,0	0	0	0	1	err:checking the catalogue takes more than 19 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	1	k-still.txt	B3/S23	still	1	1,1	1	0	0	0	err:checking the catalogue takes more than 1 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	2	k-grow.txt	B3/S0	oscillator	12	1,1	0	0	0	1	err:checking the catalogue takes more than 2 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	53	k-blocks13.txt	B3/S23	still	1	1,1	0	0	0	0	ok
+check	6	k-still6.txt	B3/S23	still	1	1,1	1	0	0	0	err:checking the catalogue takes more than 6 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	25	k-osc2.txt	B3/S23	oscillator	15	1,1	1	0	0	0	err:checking the catalogue takes more than 25 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	8	k-s0.txt	B3/S0	still	1	1,1	1	0	0	1	err:checking the catalogue takes more than 8 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	2	k-blocks9.txt	B3/S23	still	1	1,1	0	0	0	0	err:checking the catalogue takes more than 2 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	9	k-pseudo.txt	B3/S23	ship	1	1,1	0	0	0	1	err:pattern 1: not a ship of period 1 moving by (1, 1) under B3/S23: after 1 it is moved by (0, 0)
+check	1	k-s0.txt	B36/S23	still	1	1,1	0	0	0	1	err:checking the catalogue takes more than 1 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	2	k-pseudo.txt	B3/S23	still	1	x	0	0	0	1	err:checking the catalogue takes more than 2 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	39	k-osc2.txt	B3/S23	oscillator	2	1,1,1	0	0	0	1	ok
+check	74	k-blocks9.txt	B3/S23	still	1	0,-2	1	0	0	0	err:checking the catalogue takes more than 74 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	20000000	k-grow.txt	B1/S1	oscillator	19		1	0	0	1	err:pattern 1: not of period 19 under B1/S1 (it does not return)
+check	7	k-s0.txt	B3/S0	still	30	1,1	0	0	0	1	err:checking the catalogue takes more than 7 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	20000000	k-osc2.txt	B3/S23	oscillator	2	0,0	1	0	0	0	ok
+check	0	k-penta.txt	B3/S23	oscillator	15	-2,0	0	0	0	1	err:checking the catalogue takes more than 0 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	19	k-pseudo.txt	B3/S23	still	5	1,1	1	0	0	1	err:pattern 1: a pseudo still life (its islands split into still groups), not strict
+check	104	k-grow.txt	B1/S1	ship	24	1,1	1	0	0	1	err:checking the catalogue takes more than 104 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	45	k-ships.txt	B3/S23	ship	4	1,1	1	0	0	1	err:checking the catalogue takes more than 45 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	10	k-pseudo.txt	B3/S23	ship	1	1,1	0	0	0	1	err:pattern 1: not a ship of period 1 moving by (1, 1) under B3/S23: after 1 it is moved by (0, 0)
+check	1000000000000000	k-osc2.txt	B3/S23	ship	2	1,1	1	0	0	1	err:pattern 1: not a ship of period 2 moving by (1, 1) under B3/S23: after 2 it is moved by (0, 0)
+check	54	k-blocks13.txt	B3/S23	still	1	1,1	1	0	0	1	err:strict check: 13 islands, more than 9
+check	2	k-pulsar.txt	B3/S23	oscillator	30	1,1	1	0	0	1	err:checking the catalogue takes more than 2 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	76	k-still.txt	B3/S23	still	1	1,1	0	0	0	0	ok
+check	4	k-still.txt	B3/S23	ship	1	1,1	1	0	0	0	err:checking the catalogue takes more than 4 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	405	k-move.txt	B368/S245	still	1	99999999999999999999,1	0	0	0	0	err:checking the catalogue takes more than 405 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	14	k-gliders.txt	B3/S0	ship	4	1,1	1	0	0	1	err:checking the catalogue takes more than 14 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	20000000	k-pulsar.txt	B3/S23	oscillator	3	0,0	1	0	0	1	ok
+check	2	k-gliders.txt	B3/S23	ship	4	1,1	1	0	0	1	err:checking the catalogue takes more than 2 cell-generations of simulation; check fewer or smaller patterns, or a shorter period
+check	75	k-blocks9.txt	B3/S23	still	1	1,1,1	1	0	0	1	err:pattern 1: a pseudo still life (its islands split into still groups), not strict
+check	96	k-penta.txt	B3/S23	oscillator	4	1,1	0	0	0	1	err:pattern 1: not of period 4 under B3/S23 (it does not return)
+check	31	k-glider.txt	B3/S23	ship	5	1,1	0	0	0	0	err:pattern 1: not a ship of period 5 moving by (1, 1) under B3/S23: it is already a translate after 4

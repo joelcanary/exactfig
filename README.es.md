@@ -290,14 +290,17 @@ que dice la receta:
 | `check: "still"` + `rule` | todo patrón quede igual tras una generación de la regla (simulada en el plano infinito) |
 | `strict: true` | ningún patrón se parta en grupos de sus islas que sean quietos por separado (vidas quietas estrictas, no pseudo) |
 | `check: "oscillator"` + `period` | todo patrón vuelva a sí mismo tras exactamente `period` generaciones, y no antes |
+| `check: "ship"` + `period` + `shift` | todo patrón vuelva desplazado `shift` (`dx,dy`, la y crece hacia abajo) tras exactamente `period` generaciones, y antes no sea nunca una traslación de sí mismo |
 | `population` | todo patrón tenga exactamente ese número de células vivas |
 | `count` | el catálogo tenga exactamente ese número de patrones: el término de la secuencia que ilustra la figura |
 | `distinct` (activado por defecto) | no haya dos patrones iguales salvo giro o reflexión |
 
 El formato es un patrón por línea, con las filas separadas por espacios, `O` o `*` viva y `.` muerta, y opcionalmente
 `WxH:` delante (entonces se comprueba); `#` y `!` empiezan líneas de comentario. En la receta va `"format": "catalog"`
-dentro de `input`. Las reglas con B0 se rechazan para estas comprobaciones: con ellas cambia hasta el fondo vacío. El
-rechazo nombra el primer patrón que falla y por qué, así que un catálogo, una regla o un término equivocados nunca
+dentro de `input`. Las reglas con B0 se rechazan para estas comprobaciones: con ellas cambia hasta el fondo vacío. La
+simulación tiene un presupuesto, 2·10^7 células-generación para todo el catálogo (una generación de n células vivas
+cuenta n + 1), porque con algunas reglas un patrón crece sin fin; pasado ese límite, la figura se rechaza. El rechazo
+nombra el primer patrón que falla y por qué, así que un catálogo, una regla o un término equivocados nunca
 llegan a ser imagen.
 
 Ejemplo en la galería: [las 49 vidas quietas estrictas de 14 células de Move](gallery/still-lifes-a175001.png) (regla
@@ -776,7 +779,7 @@ de GIF y APNG, LZW incluido: 300 animaciones aleatorias dan los bytes GIF y los 
 fabricados o dañados, los mismos fotogramas o el mismo error), `palette` (OKLab en los dos
 sentidos, las tres paletas incluidas reconstruidas hasta el hexadecimal, el color más cercano: 2.320 casos), y `pxmath` y
 `canvas` (ruido, Worley, autómatas, fractales, curvas, tramado, disco de Poisson, todas las primitivas de dibujo, el
-sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Treinta y tres
+sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Treinta y cuatro
 generadores ya van de la receta al PNG o al GIF: `render` con los esquemas cerrados de `registry`, los ocho de `forge.*`
 (baldosas de piedra, terreno y cueva, bichos, gemas, árboles, cielos, Julia), seis de `math.*` (`domain`, `logistic`,
 `ulam`, `modmult`, `fourier`, y `sandpile` con el orden exacto de su grupo, sobre enteros de cualquier tamaño de
@@ -787,12 +790,14 @@ tamaño, redondeados correctamente donde se vuelven píxeles), `data.triangle` y
 de lados racionales y coloraciones de 1..n, comprobados en fracciones exactas y contra sus progresiones o sumas antes de
 dibujarlos), `data.rank` (cotas inferiores del rango de las curvas de los números congruentes: cada suma de los puntos
 con la torsión, comprobada fuera de 2E con su testigo), `data.pratt` (un certificado de primalidad comprobado línea a
-línea, con potencias modulares sobre enteros de cualquier tamaño, y dibujado como árbol), los lectores de `dataio` (CSV, PGM, NPY y JSON,
-secuencias de rejillas, tableros, cajas, b-files, triángulos, coloraciones, puntos de curvas y certificados de Pratt, a los mismos valores y con los
-mismos mensajes: 1.440 ficheros al azar o dañados) y la triangulación de Delaunay exacta de `scatter`, `draw.annotate` con `compose`, que apila cualquiera de
+línea, con potencias modulares sobre enteros de cualquier tamaño, y dibujado como árbol), `data.catalog` (un catálogo
+de patrones de células simulado en el plano infinito antes de dibujarlo: vidas quietas, estrictas o no, osciladores y
+naves), los lectores de `dataio` (CSV, PGM, NPY y JSON,
+secuencias de rejillas, tableros, cajas, b-files, triángulos, coloraciones, puntos de curvas, certificados de Pratt y catálogos de patrones, a los
+mismos valores y con los mismos mensajes: 1.530 ficheros al azar o dañados) y la triangulación de Delaunay exacta de `scatter`, `draw.annotate` con `compose`, que apila cualquiera de
 ellos en capas, y siete animaciones, `anim.life`, `anim.wave`, `anim.lorenz`, `anim.diffuse`, `anim.epicycles`,
 `anim.frames` (rejillas calculadas fuera, por Lean por ejemplo) y `anim.dependent3d`, escritas en GIF (los mismos bytes que Python) o APNG.
-Sus 50 piezas de la galería dan los píxeles del manifiesto, y 3.724 recetas al azar,
+Sus 52 piezas de la galería dan los píxeles del manifiesto, y 4.124 recetas al azar,
 más de un tercio de ellas inválidas a propósito, dan los mismos píxeles o el mismo mensaje de error que Python. Rust va de 3 a 50 veces más rápido en la galería y unas 100 veces en un coloreado de dominio grande
 (`cargo run --release --example render -- receta.json salida.png`, con `--base DIR` para la carpeta de los ficheros de
 entrada). Los bytes del

@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- **Rust port: `data.catalog`**, with the `catalog` reader of `dataio`. The two gallery pictures come out with the same
+  pixels, 5 to 7 times faster than Python; 400 random recipes (Conway's still lifes and pseudo still lifes, oscillators
+  of period 2, 3 and 15, ships and gliders, the gallery's 49 still lifes under Move, cells kept by S0, rules that grow
+  without end, rows of 9 and of 13 blocks) and 90 random or damaged files give the same result or message as Python,
+  and so do 240 checks with a budget that runs out at each generation in turn; so did 3,600 recipes, 2,700 checks and
+  9,000 files more on three other seeds. A generation is computed on sorted cells instead of a hashed set, with the
+  same results.
+
+- **Fixed: simulating a catalogue had no limit.** A pattern may grow without end under some rules and a period may be
+  1000: one cell under B1/S012345678 checked as an oscillator of period 1000 asks about 1.3·10^9 cell-generations, and
+  Python took 116 s for the first 5·10^7. The simulation now has a budget for the whole catalogue, `MAX_SIM_WORK` =
+  2·10^7 cell-generations (a generation of n live cells counts n + 1, taken before it is simulated), about 35 s of
+  Python at worst; past it the figure is refused with a message, in Python and in Rust.
+
+- **Fixed: a `WxH:` of more than 4300 digits in a catalogue** raised Python's own ValueError (int() refuses them since
+  3.11), naming neither the file nor the line. A declared side is read as the sides of `boards` are, and one past 256
+  is refused as too long, as a row is.
+
+- **Fixed: the `shift` of a ship was read with int()**, which takes any Unicode digit, and the Unicode version of the
+  Python that runs decides which: `shift` = U+10D41 (a Garay digit, new in Unicode 16) followed by `,1` drew on Python
+  3.14 and was refused on 3.12. It is now ASCII digits with an optional sign, as the rule is read; underscores, digits
+  of other scripts and tabs are refused, and the refusal quotes the text with ascii().
+
+- **Fixed: a refused parameter value was quoted with repr()**, which escapes a character or prints it as it is
+  depending on the Unicode version (U+10D41 escaped by 3.12, printed by 3.14), so one recipe gave two messages. It is
+  quoted with ascii() now, in Python and in Rust: `'é'` is written `'\xe9'`.
+
 - **Rust port: `data.pratt`**, with the `pratt` reader of `dataio` and modular powers in the Rust `bigint`. The gallery
   picture comes out with the same pixels, 6 times faster than Python; 300 random recipes and 90 random or damaged files
   give the same result or message as Python, and so do 240 checks with a budget that runs out at each power in turn and

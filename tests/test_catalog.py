@@ -64,6 +64,14 @@ class Reader(Tmp):
         with self.assertRaises(io.DataError):
             self.cat("# only a comment")
 
+    def test_a_declared_side_of_any_length_is_refused_as_too_long(self):
+        """int() of more than 4300 digits raised its own ValueError, naming neither the file nor the line."""
+        for head in ("1" * 5000 + "x1", "1x" + "9" * 5000, "300x1", "0" * 5000 + "257x1"):
+            with self.assertRaises(io.DataError, msg=head[-8:]) as cm:
+                self.cat("# header", head + ": O")
+            self.assertTrue(str(cm.exception).endswith("line 2: a pattern side is longer than 256"), str(cm.exception))
+        self.assertEqual(self.cat("0" * 5000 + "2x1: OO")[0], ((0, 0), (1, 0)))
+
     def test_the_schema_knows_the_format(self):
         self.assertIn("catalog", io.FORMATS["patterns"])
 
@@ -145,6 +153,79 @@ class Checks(Tmp):
 
     def test_without_strict_a_pseudo_still_life_passes(self):
         K.check(self.cat(BI_BLOCK), params())
+
+
+class Budget(Tmp):
+    """The simulation is paid from MAX_SIM_WORK cell-generations for the whole catalogue (a generation of n live cells
+    counts n + 1): a pattern that grows without end, or a long period over many patterns, is refused with a message."""
+
+    def setUp(self):
+        super().setUp()
+        self.keep = K.MAX_SIM_WORK
+
+    def tearDown(self):
+        K.MAX_SIM_WORK = self.keep
+        super().tearDown()
+
+    def test_the_budget_is_exact(self):
+        # two blinkers of period 2: 4 generations of 3 cells, 4 * (3 + 1) = 16
+        lines, p = (BLINKER, "4x3: .... OOO. ...."), params(check="oscillator", period=2, distinct=False)
+        K.MAX_SIM_WORK = 16
+        K.check(self.cat(*lines), p)
+        K.MAX_SIM_WORK = 15
+        with self.assertRaises(ValueError) as cm:
+            K.check(self.cat(*lines), p)
+        self.assertIn("more than 15 cell-generations", str(cm.exception))
+
+    def test_strict_checks_pay_too(self):
+        # BI_BLOCK: one generation of its 8 cells, then each block of 4 on its own: 9 + 5 + 5 = 19
+        K.MAX_SIM_WORK = 19
+        with self.assertRaises(ValueError) as cm:
+            K.check(self.cat(BI_BLOCK), params(strict=True))
+        self.assertIn("pseudo", str(cm.exception))
+        K.MAX_SIM_WORK = 18
+        with self.assertRaises(ValueError) as cm:
+            K.check(self.cat(BI_BLOCK), params(strict=True))
+        self.assertIn("more than 18 cell-generations", str(cm.exception))
+        K.MAX_SIM_WORK = 9                                  # without strict, its one generation is all
+        K.check(self.cat(BI_BLOCK), params())
+
+    def test_a_growing_pattern_stops_at_the_budget(self):
+        """B1 grows a single cell into a square of side 2g + 1 after g generations: 1000 of them took ten minutes."""
+        import time
+        K.MAX_SIM_WORK = 10 ** 6
+        t = time.time()
+        with self.assertRaises(ValueError) as cm:
+            K.check(self.cat("1x1: O"), params(rule="B1/S012345678", check="oscillator", period=1000))
+        self.assertIn("cell-generations", str(cm.exception))
+        self.assertLess(time.time() - t, 20)
+
+
+class Shift(unittest.TestCase):
+    def test_ascii_digits_with_a_sign_and_spaces(self):
+        self.assertEqual(K.parse_shift(" -2 , +0 "), (-2, 0))
+        self.assertEqual(K.parse_shift("007,1"), (7, 1))
+
+    def test_what_int_took_and_the_unicode_version_decided_is_refused(self):
+        for text in ("\U00010d41,1", "\u0663,1", "1_0,1", "1,\t1", "1,1,1", "1", "", "1.0,1", "1,1\n", "0x1,1"):
+            with self.assertRaises(ValueError, msg=ascii(text)) as cm:
+                K.parse_shift(text)
+            self.assertIn("write dx,dy", str(cm.exception))
+            self.assertTrue(str(cm.exception).isascii(), str(cm.exception))
+        with self.assertRaises(ValueError) as cm:
+            K.parse_shift("+0,-0")
+        self.assertIn("an oscillator", str(cm.exception))
+
+
+class RefusedValue(unittest.TestCase):
+    def test_a_refused_text_is_quoted_with_ascii(self):
+        from exactfig.registry import P
+        cases = [("\U00010d41,1", r"'\U00010d41,1'"), ("\u00e9", r"'\xe9'"), (["\u00e9", 1], r"['\xe9', 1]"),
+                 ("1" * 30, "'" + "1" * 30 + "'"), (3, "3"), (None, "None")]
+        for v, shown in cases:
+            with self.assertRaises(ValueError) as cm:
+                P("text", "1,1", maxlen=24).check("shift", v)
+            self.assertEqual(str(cm.exception), f"param 'shift': {shown} is not a valid text")
 
 
 class PublishedCatalogue(unittest.TestCase):

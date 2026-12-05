@@ -770,11 +770,12 @@ def read_catalog(path: str) -> Catalog:
             m = _SIZE.match(head)
             if not m:
                 raise DataError(f"{where}: {ascii(head)} before ':' must be WxH")
-            head = (int(m.group(1)), int(m.group(2)))
+            head = (_side(m.group(1)), _side(m.group(2)))     # int() refuses more than 4300 digits, as ValueError
         rows = line.split()
         if not rows or any(set(r) - set("O*.") for r in rows):
             raise DataError(f"{where}: rows must be made of 'O', '*' and '.' only")
-        if len(rows) > MAX_PATTERN_SIDE or any(len(r) > MAX_PATTERN_SIDE for r in rows):
+        if (len(rows) > MAX_PATTERN_SIDE or any(len(r) > MAX_PATTERN_SIDE for r in rows)
+                or (head and max(head) > MAX_PATTERN_SIDE)):
             raise DataError(f"{where}: a pattern side is longer than {MAX_PATTERN_SIDE}")
         if head and (len(rows) != head[1] or any(len(r) != head[0] for r in rows)):
             raise DataError(f"{where}: the rows do not form the declared {head[0]}x{head[1]} box")

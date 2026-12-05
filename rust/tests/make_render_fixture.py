@@ -1637,6 +1637,211 @@ def write_pratts():
         bad = sum(1 for x in rows if "\terr:" in x)
         print(f"{path}: {len(rows)} lines, {bad} refused")
 
+# ------------------------------------------------------------------------------------------------ catalogues of patterns
+
+PER_CATALOG = 400
+PER_CATALOG_PARTS = 240
+GLIDER = ".O. ..O OOO"
+PULSAR = ("..OOO...OOO.. ............. O....O.O....O O....O.O....O O....O.O....O ..OOO...OOO.. ............. "
+          "..OOO...OOO.. O....O.O....O O....O.O....O O....O.O....O ............. ..OOO...OOO..")
+CONWAY_STILL = ["OO OO", ".OO. O..O .OO.", ".OO. O..O .O.O ..O.", "OO. O.O .O.", "OO. O.O .OO", ".O. O.O .O.",
+                ".OO. O..O O..O .OO.", "OO.. O.O. .O.O ..O.", ".O.. O.O. .O.O ..O.", "OO.O O.OO", "OO.. O..O ..OO"]
+STILL6 = [".OO. O..O .OO.", "OO. O.O .OO", "OO.O O.OO", "OO.. O..O ..OO", ".O.. O.O. .O.O ..O."]
+# rules: the files' own, others, ones that grow without end (B1, B2), and refused ones (B0, bad text)
+CATALOG_RULES = ["B3/S23", "B368/S245", "B36/S23", "B3/S0", "B2/S", "B1/S1", "B12345678/S012345678", "B03/S23",
+                 "B0/S8", "B/S", "B3/S23\n", "life", "B33/S23", "B9/S23", "b3/s23", "B3/S23/", "B3/S238"]
+GROWING = ("B2/S", "B1/S1", "B12345678/S012345678")
+SHIFTS = ["1,1", "-2,0", "0,0", " -2 , 0 ", "+1,+1", "-1,1", "1_0,1", "٣,1", "\U00010d41,1", "1,1,1", "", "x",
+          "1,\t1", "99999999999999999999,1", "-0,+0", "0,-2", "2,0", "007,7"]
+
+
+def catalog_files(r):
+    """name -> (bytes of a `catalog` file, what it holds: rule, check, period, shift, count, population): Conway's
+    still lifes (of 4 to 7 cells, and the five of 6), pseudo still lifes, oscillators of period 2, 3 (the pulsar) and
+    15 (the pentadecathlon), the gallery's ships and a glider (with a reflected one that moves the other way), the
+    gallery's 49 still lifes under Move, two cells kept by S0, seeds for the rules that grow, a dense soup of 40 x 40,
+    120 random small patterns, and rows of 9 and of 13 blocks (MAX_ISLANDS)."""
+    def text(pats, head="# catalogue"):
+        out = [head]
+        for p in pats:
+            rows = p.split()
+            out.append((f"{len(rows[0])}x{len(rows)}: " if r.below(2) else "") + p)
+        return ("\n".join(out) + "\n").encode()
+
+    def soup(w, h, dens):
+        rows = ["".join("O" if r.unit() < dens else "." for _ in range(w)) for _ in range(h)]
+        if "O" not in "".join(rows):
+            rows[0] = "O" + rows[0][1:]
+        return " ".join(rows)
+
+    with open(os.path.join(ROOT, "gallery", "data", "conway-ships.txt"), "rb") as fh:
+        ships = fh.read()
+    with open(os.path.join(ROOT, "gallery", "data", "A175001-n14.txt"), "rb") as fh:
+        move = fh.read()
+    blocks = lambda k: " ".join(["OO." * (k - 1) + "OO"] * 2)  # noqa: E731
+    return {
+        "k-still.txt": (text(CONWAY_STILL), ("B3/S23", "still", 1, "1,1", 11, 0)),
+        "k-still6.txt": (text(STILL6), ("B3/S23", "still", 1, "1,1", 5, 6)),
+        "k-pseudo.txt": (text(["OO.OO OO.OO", "OO..OO OO..OO", "OO..OO. OO..O.O .....O."]),
+                         ("B3/S23", "still", 1, "1,1", 3, 0)),
+        "k-osc2.txt": (text(["OOO", ".OOO OOO.", "OO.. OO.. ..OO ..OO"]), ("B3/S23", "oscillator", 2, "1,1", 3, 0)),
+        "k-pulsar.txt": (text([PULSAR]), ("B3/S23", "oscillator", 3, "1,1", 1, 48)),
+        "k-penta.txt": (text(["..O....O.. OO.OOOO.OO ..O....O.."]), ("B3/S23", "oscillator", 15, "1,1", 1, 12)),
+        "k-ships.txt": (ships, ("B3/S23", "ship", 4, "-2,0", 3, 0)),
+        "k-glider.txt": (text([GLIDER]), ("B3/S23", "ship", 4, "1,1", 1, 5)),
+        "k-gliders.txt": (text([GLIDER, ".O. O.. OOO"]), ("B3/S23", "ship", 4, "1,1", 2, 5)),
+        "k-move.txt": (move, ("B368/S245", "still", 1, "1,1", 49, 14)),
+        "k-s0.txt": (text(["O", "O.O", "O..O"]), ("B3/S0", "still", 1, "1,1", 3, 0)),
+        "k-grow.txt": (text(["O", "OO", "O.O .O."]), ("B1/S1", "none", 1, "1,1", 3, 0)),
+        "k-big.txt": (text([soup(40, 40, 0.45)]), ("B3/S23", "none", 1, "1,1", 1, 0)),
+        "k-many.txt": (text([soup(1 + r.below(6), 1 + r.below(6), 0.5) for _ in range(120)]),
+                       ("B3/S23", "none", 1, "1,1", 120, 0)),
+        "k-blocks9.txt": (text([blocks(9)]), ("B3/S23", "still", 1, "1,1", 1, 36)),
+        "k-blocks13.txt": (text([blocks(13)]), ("B3/S23", "still", 1, "1,1", 1, 52)),
+    }
+
+
+def catalog_recipe(r, shas, truth):
+    rec = recipe(r, "data.catalog")
+    p = rec["params"]
+    path = r.pick(list(truth)) if r.below(12) else r.pick(["b-mixed.boards", TRI_FILES[0]])
+    rule, check, period, shift, count, pop = truth.get(path, ("B3/S23", "still", 1, "1,1", 1, 0))
+    if r.below(10):
+        p["rule"] = rule if r.below(8) else r.pick(CATALOG_RULES)
+    if r.below(10):
+        p["check"] = check if r.below(8) else r.pick(["still", "oscillator", "ship", "none"])
+    if r.below(10):
+        p["period"] = period if r.below(6) else r.pick([1, 2, 3, 4, 15, 1 + r.below(20), 1000])
+    if p.get("rule") in GROWING and type(p.get("period", 2)) is int and p.get("period", 2) > 30:
+        p["period"] = 1 + r.below(30)
+    if r.below(10):
+        p["shift"] = shift if r.below(4) else r.pick(SHIFTS)
+    k = r.below(12)
+    p["count"] = 0 if k < 7 else count if k < 11 else r.pick([count + 1, max(0, count - 1), 100000])
+    k = r.below(12)
+    p["population"] = 0 if k < 7 else pop if k < 11 else r.pick([pop + 1, 1, 4, 5])
+    if r.below(4):
+        p["columns"] = 0 if r.below(2) else r.pick([1, 2, 3, 7, 11, 1000])
+    if r.below(2):
+        p["padding"] = r.below(9)
+    if r.below(10):
+        p["strict"] = r.below(4) == 0
+    if r.below(10):
+        rec["size"] = r.pick([[256, 256], [384, 128], [448, 448], [512, 512], [640, 200], [64, 64], [30, 20],
+                              [600, 90], [128, 512], [100 + r.below(500), 60 + r.below(500)]])
+        rec["scale"] = 1
+    inp = {"path": path, "sha256": shas[path]}
+    if r.below(24):
+        inp["format"] = "catalog"
+    elif r.below(2):
+        inp["format"] = r.pick(["boards", "csv", "triangles", ""])
+    if r.below(15) == 0:
+        inp["sha256"] = shas[r.pick(list(truth))]
+    if "input" not in rec or r.below(12):
+        rec["input"] = inp
+    return rec
+
+
+def catalog_costs(pats, st):
+    """The budget spent after each generation catalog.check simulates (cumulative), up to its first refusal."""
+    from exactfig.forge import catalog
+    costs, total = [], [0]
+    spend = catalog._spend
+
+    def record(cells, left):
+        if left is not None:
+            total[0] += len(cells) + 1
+            costs.append(total[0])
+        spend(cells, left)
+
+    catalog._spend = record
+    try:
+        catalog.check(pats, st)
+    except ValueError:
+        pass
+    finally:
+        catalog._spend = spend
+    return costs
+
+
+def catalog_part(r, truth, pats):
+    """A line of fixtures/catalog_parts.txt: catalog.check of a file with a statement (mostly the file's own, now and
+    then another rule, check, period or shift) and a budget near what the check costs, so that it runs out at each
+    generation in turn."""
+    from exactfig.forge import catalog
+    name = r.pick([n for n in truth if n not in ("k-big.txt", "k-many.txt")])
+    rule, check, period, shift, count, pop = truth[name]
+    if name == "k-grow.txt":
+        check, period = "oscillator", 1 + r.below(30)
+    st = {"rule": rule, "check": check, "period": period, "shift": shift, "strict": r.below(2) == 1,
+          "population": 0, "count": 0, "distinct": r.below(4) != 0}
+    k = r.below(6)
+    if k == 0:
+        st["rule"] = r.pick(["B36/S23", "B3/S0", "B368/S245", "B03/S23", "B2/S"])
+    elif k == 1:
+        st["check"] = r.pick(["still", "oscillator", "ship"])
+    elif k == 2:
+        st["period"] = r.pick([1, 2, 3, 4, 5, 15, 30])
+    elif k == 3:
+        st["shift"] = r.pick([s for s in SHIFTS if "\t" not in s and "\n" not in s])
+    steps = catalog_costs(pats[name], st)
+    k = r.below(5)
+    if k == 0 or not steps:
+        budget = r.pick([0, 1, 2, catalog.MAX_SIM_WORK, 10 ** 15])
+    elif k == 1:
+        budget = steps[-1] + r.below(3) - 1
+    else:
+        budget = r.pick(steps) + r.below(3) - 1
+    keep = catalog.MAX_SIM_WORK
+    catalog.MAX_SIM_WORK = budget
+    try:
+        catalog.check(pats[name], st)
+        res = "ok"
+    except ValueError as ex:
+        res = "err:" + str(ex)
+    finally:
+        catalog.MAX_SIM_WORK = keep
+    fields = [str(budget), name, st["rule"], st["check"], str(st["period"]), st["shift"], str(int(st["strict"])),
+              str(st["population"]), str(st["count"]), str(int(st["distinct"])), res]
+    assert not any("\t" in f or "\n" in f for f in fields), fields
+    return "check\t" + "\t".join(fields)
+
+
+def write_catalogs():
+    from exactfig.forge import catalog
+    r = SplitMix(0x5EED_0013)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        shas, truth, pats = {}, {}, {}
+        for name, (raw, what) in catalog_files(r).items():
+            path = os.path.join(DATA_BASE, name)
+            with open(path, "wb") as fh:
+                fh.write(raw)
+            shas[name] = hashlib.sha256(raw).hexdigest()
+            truth[name] = what
+            pats[name] = dataio.read_catalog(path).patterns
+        for name in ["b-mixed.boards", TRI_FILES[0]]:
+            with open(os.path.join(DATA_BASE, name), "rb") as fh:
+                shas[name] = hashlib.sha256(fh.read()).hexdigest()
+        lines = []
+        for _ in range(PER_CATALOG):
+            rec = catalog_recipe(r, shas, truth)
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            res = outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+        parts = [f"const\t{catalog.MAX_SIM_WORK}\t{catalog.MAX_ISLANDS}"]
+        parts += [catalog_part(r, truth, pats) for _ in range(PER_CATALOG_PARTS)]
+    finally:
+        os.chdir(here)
+    for fname, rows in (("render_catalog.txt", lines), ("catalog_parts.txt", parts)):
+        path = os.path.join(ROOT, "rust", "tests", "fixtures", fname)
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("\n".join(rows) + "\n")
+        bad = sum(1 for x in rows if "\terr:" in x)
+        print(f"{path}: {len(rows)} lines, {bad} refused")
+
 
 def main():
     r = SplitMix(0x5EED_0005)
@@ -1662,6 +1867,7 @@ def main():
     write_tricol()
     write_ranks()
     write_pratts()
+    write_catalogs()
 
 
 if __name__ == "__main__":

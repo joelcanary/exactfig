@@ -39,7 +39,7 @@ EXT = {"csv": [".csv", ".csv", ".tsv", ".txt", ".CSV", ".Txt"], "pgm": [".pgm", 
 ODD_NAMES = ["data", "data.dat", ".csv", "..json", "a..csv", "a.b.npy", "tabla-ñ.csv", "x.json.bak", "x.", "dató.json"]
 PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40,
        "frames-json": 90, "boards": 90, "boards3d": 90, "bfile": 90, "triangles": 90,
-       "coloring": 90, "ecpoints": 90, "pratt": 90}
+       "coloring": 90, "ecpoints": 90, "pratt": 90, "catalog": 90}
 RATIONAL_ODD = ["--3", "-3/-4", "+3", "3/", "/3", "1_0", "3/4/5", "--", "1/0", "-0/0", "0/7", "-0", "1.5", "\u0663",
                 "\uff15/2", "7" * 4001, "1/" + "3" * 3998, "6" * 4000, "3\u00b2", "\u22122"]
 BFILE_ODD = ["--2", "+3", "1.0", "1e3", "0x5", "\u0663", "1_0", "-", "007", "-0", "9" * 19, "-" + "9" * 18, "9" * 4001,
@@ -49,6 +49,9 @@ BOX_HEADS = ["3x3", "3x3x", "3X3X3", "2x2x2x2", "a", "", "0x1x1", "1x1x0", "65x1
 # heads a `boards` line may start with: refused ones, and leading zeros or more than 4300 digits (int()'s own limit)
 BOARD_HEADS = ["3x", "3X3", "x3", "3x3x3", "a", "", "0x3", "3x0", "257x1", "1x257", "0003x2", "9" * 30 + "x1",
                "0" * 4400 + "2x1", "1" * 4400 + "x1", "\u0663x1", "3 x1", "+3x1", "-3x1", "256x1"]
+
+# heads a `catalog` line may start with: as for boards, and sides past MAX_PATTERN_SIDE written with leading zeros
+CATALOG_HEADS = BOARD_HEADS + ["0" * 4400 + "257x1", "1x" + "0" * 30 + "300", "0x0", "00x01"]
 
 
 def odd_rate(r):
@@ -484,6 +487,45 @@ def pratt_file(r):
     return encode(r, end.join(out) + (end if r.below(3) else ""))
 
 
+def catalog_file(r):
+    """A `catalog` file: patterns with or without their WxH, comments and blank lines, now and then a broken line (an
+    odd or wrong size, a short or long row, a bad mark, no live cell, a side past 256, a second colon)."""
+    end = r.pick(LINE_ENDS)
+    out = []
+    if r.below(5) == 0:
+        out.append(r.pick(["# still lifes", "! B3/S23", "#", "!x:3"]))
+    for _ in range(1 + r.below(5) if r.below(12) else 0):
+        w, h = 1 + r.below(7), 1 + r.below(5)
+        dens = r.pick([0.5, 0.7, 0.9, 0.0 if r.below(4) == 0 else 0.5])
+        rows = ["".join(r.pick("OO*") if r.unit() < dens else "." for _ in range(w)) for _ in range(h)]
+        head = f"{w}x{h}" if r.below(3) else None
+        k = r.below(16)
+        if k == 0:
+            head = r.pick(CATALOG_HEADS)
+        elif k == 1:
+            rows = rows[:-1] if h > 1 else rows + ["." * w]
+        elif k == 2:
+            rows[r.below(h)] += r.pick([".", "O"])
+        elif k == 3:
+            y = r.below(h)
+            rows[y] = r.pick(["o", "x", "#", "\u00e9", "0", ":"]) + rows[y][1:]
+        elif k == 4:
+            rows = r.pick([["O" * 257], ["O"] * 257, ["." * 256 + "O"], ["O"] * 256])
+            head = None if r.below(2) else head
+        elif k == 5:
+            rows = ["." * w] * h
+        body = r.pick([" ", " ", "  ", "\t", "\u3000", " \x1f "]).join(rows)
+        line = body if head is None else head + r.pick([": ", ":", " : ", ":  "]) + body
+        if k == 6:
+            line = r.pick(["3x1: OOO: O", "OOO:", ":OOO", "3x1:: OOO"])
+        if r.below(10) == 0:
+            line = r.pick([" ", "\t", "\u3000"]) + line + r.pick(["", " ", "\x1f"])
+        out.append(line)
+        if r.below(8) == 0:
+            out.append(r.pick(["", "   ", "# note", "!"]))
+    return encode(r, end.join(out) + (end if r.below(3) else ""))
+
+
 def coloring_file(r):
     """Colourings: digits, or numbers separated by spaces or commas; now and then a bad token, a large colour, a line of
     commas, a long line or a long number."""
@@ -524,6 +566,12 @@ def case(r, kind, i):
             raw = mutate(r, raw)
         fmt = r.pick(["ecpoints"] * 6 + ["", "triangles", "csv"])
         return "curves", fmt, f"e{i:03d}{r.pick(['.ecpoints', '.txt'])}", raw
+    if kind == "catalog":
+        raw = catalog_file(r)
+        if r.below(6) == 0:
+            raw = mutate(r, raw)
+        fmt = r.pick(["catalog"] * 12 + ["", "boards", "csv"])
+        return "patterns", fmt, f"k{i:03d}{r.pick(['.txt', '.cat', '.catalog'])}", raw
     if kind == "pratt":
         raw = pratt_file(r)
         if r.below(6) == 0:
@@ -589,6 +637,8 @@ def canonical(d):
         parts = ["curves", str(len(d.curves))] + [f"{n}:" + ",".join(f"{x};{y}" for x, y in pts) for n, pts in d.curves]
     elif isinstance(d, io.Pratt):
         parts = ["primes", str(len(d.nodes))] + [f"{p}:{g}:" + ",".join(f"{q}^{e}" for q, e in fac) for p, g, fac in d.nodes]
+    elif isinstance(d, io.Catalog):
+        parts = ["patterns", str(len(d.patterns))] + [";".join(f"{x},{y}" for x, y in c) for c in d.patterns]
     elif isinstance(d, io.Colorings):
         parts = ["colorings", str(len(d.colorings))] + [".".join(map(str, c)) for c in d.colorings]
     elif isinstance(d, io.Boxes):

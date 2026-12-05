@@ -1,0 +1,6 @@
+# catalogue
+.OO. O..O .OO.
+3x3: OO. O.O .OO
+OO.O O.OO
+OO.. O..O ..OO
+4x4: .O.. O.O. .O.O ..O.

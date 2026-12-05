@@ -33,8 +33,10 @@ class P:
     doc: str = ""
 
     def check(self, name: str, v):
-        """Return `v` converted to this parameter's kind (ints accepted for floats), or raise ValueError saying why not."""
-        bad = ValueError(f"param {name!r}: {v!r} is not a valid {self.kind}"
+        """Return `v` converted to this parameter's kind (ints accepted for floats), or raise ValueError saying why not.
+        The value is quoted with ascii(), not repr(): repr() leaves a character as it is or escapes it depending on the
+        Unicode version of the Python that runs (U+10D41 is escaped by 3.12, printed by 3.14)."""
+        bad = ValueError(f"param {name!r}: {ascii(v)} is not a valid {self.kind}"
                          + (f" in [{self.lo}, {self.hi}]" if self.lo is not None else "")
                          + (f" from {list(self.choices)}" if self.choices else ""))
         if self.kind == "int":

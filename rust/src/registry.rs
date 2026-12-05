@@ -177,7 +177,8 @@ impl P {
         }
     }
 
-    /// `v` converted to this parameter's kind (ints accepted for floats), or the message of Python's ValueError.
+    /// `v` converted to this parameter's kind (ints accepted for floats), or the message of Python's ValueError
+    /// (the value quoted as `ascii()` quotes it).
     pub fn check(&self, name: &str, v: &Json) -> Result<Json, String> {
         if self.kind == Kind::Shapes {
             check_shapes(name, v, self.maxlen)?;
@@ -186,7 +187,7 @@ impl P {
         let mut bad = format!(
             "param {}: {} is not a valid {}",
             py_str_repr(name),
-            v.py_repr(),
+            v.py_ascii(),
             self.kind.name()
         );
         if let (Some(lo), Some(hi)) = (self.lo, self.hi) {
@@ -369,9 +370,8 @@ pub const BG_RAMPS: [&str; 17] = [
 ];
 
 /// The generators of the Python package that the Rust port does not have yet (so the message can say so).
-pub const NOT_PORTED: [&str; 9] = [
+pub const NOT_PORTED: [&str; 8] = [
     "data.image",
-    "data.catalog",
     "data.instances",
     "data.circuit",
     "data.circuit_refutation",
@@ -791,6 +791,30 @@ pub fn all() -> Vec<Generator> {
             size: (256, 256),
             max_size: 2048,
             draw: Draw::Data("points", forge::datavis::scatter),
+        },
+        Generator {
+            name: "data.catalog",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("rule", P::text("B3/S23", 24)),
+                ("check", P::str("still", &["still", "oscillator", "ship", "none"])),
+                ("period", P::int(2, 1, 1000)),
+                ("shift", P::text("1,1", 24)),
+                ("strict", P::boolean(false)),
+                ("population", P::int(0, 0, 100_000)),
+                ("count", P::int(0, 0, 100_000)),
+                ("distinct", P::boolean(true)),
+                ("columns", P::int(0, 0, 1000)),
+                ("padding", P::int(1, 0, 64)),
+                ("cell_gap", P::int(1, 0, 16)),
+                ("ramp", P::str("seq", &DATA_RAMPS)),
+                ("tone", P::float(0.75, 0.0, 1.0)),
+                ("background", P::str("ink", &nodata_ramps())),
+            ],
+            size: (256, 256),
+            max_size: 2048,
+            draw: Draw::Data("patterns", forge::catalog::catalog),
         },
         Generator {
             name: "data.dependent",

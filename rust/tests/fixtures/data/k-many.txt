@@ -1,0 +1,121 @@
+# catalogue
+1x6: O O . . . .
+4x1: O.O.
+...O.
+1x4: O . . O
+...O ..OO ...O
+2x1: O.
+O .
+5x5: ..... .OOO. .OO.O ..O.. ..OO.
+5x2: OO.OO .....
+5x2: O.OO. O.OOO
+.O.. .... ...O ..OO ...O
+4x4: O..O OO.O .OOO OOO.
+O.OO.O .OOO.O O.O.O. ...O.. OO..O. .O.OOO
+6x2: OO.... O.O..O
+OO..O ..... .O.OO
+3x4: O.. OOO .OO OO.
+6x4: OOOO.. O...O. .O...O .O.OO.
+5x4: ...O. O.O.O O.OOO ...OO
+1x3: . . O
+...O.. OOO.OO OO.... .OOOOO
+6x5: OO.OO. ..O.O. .OOOO. ..O..O ....O.
+..O. O...
+.. O.
+O..O ..O. O.O. ..O. O..O O.O.
+5x6: O.O.O .OO.. ..O.O O.O.. ..O.O .O...
+4x4: OO.. .... OO.. .OOO
+2x2: .O OO
+OO
+5x5: O.... .O..O ..OOO ..O.. OO.O.
+O . .
+5x6: ..OO. .OOO. O.O.O ..O.. OO... .OO.O
+. . O . .
+... ... ... OO. OOO O..
+.OO..O OOOOOO ..O.O.
+5x5: O.... ..... O.O.O ..OOO O..OO
+3x2: .OO .OO
+O.O .O.
+3x4: OO. .O. ..O O.O
+6x3: O.O... ..O.O. .OO...
+6x5: O.O.OO O.OO.O ....O. ..O.O. OO.OO.
+.O.
+5x4: .O.OO .O... O.OO. OOO..
+3x3: .O. .OO ..O
+OOO .OO OO. O.O
+O .
+O . O O . .
+..OO.. O.O.OO O.O.OO OO..OO
+... O.O ..O .O. OO.
+2x6: O. O. O. OO O. .O
+O...O O.... .O.OO O..OO OO.OO .OO.O
+.OOOO
+3x1: ..O
+O. .O .. OO OO ..
+O
+6x1: OOO..O
+1x1: O
+O..... .O..OO ....OO OO.O.. .OO..O ....OO
+5x6: ..... ..OOO OOO.. .OOOO .OOO. ..O..
+1x5: O O O O O
+1x1: O
+2x6: O. O. .. .. .O ..
+O.
+3x6: OO. .O. .OO .OO .OO ..O
+4x5: O... OOO. O..O OOOO O..O
+OO. O.O .OO OO. OOO ..O
+OOOO ..OO OOOO O.OO O..O
+1x3: O O O
+. . . . O
+.O.OO
+. O
+.OO.O ..OOO ..OO. .OO.O
+OOO OOO O.. O.O
+3x4: ... OOO ..O OO.
+1x3: O O .
+5x2: .O..O OO...
+6x1: .OO.O.
+2x2: .. O.
+O
+2x5: .. .. O. O. ..
+6x5: .O.O.. ..O.OO O.OOO. OO.OO. .O.O.O
+OO..O OO..O
+1x3: . . O
+6x6: ..O..O OOOOOO O.OOO. O.O..O .O.O.. ..O...
+1x1: O
+3x6: OO. O.. OO. .O. OOO .O.
+1x3: O . .
+1x2: O O
+3x5: O.. O.. O.. ... ..O
+.O.
+. O O O . O
+O.O. OOOO
+6x3: .OO.OO O....O O...O.
+..O
+6x4: ..O.OO OOO.OO OO..O. O..O.O
+4x2: OOO. O.OO
+3x6: O.. OOO .O. O.. .OO .O.
+.O.. ....
+1x5: . . O O O
+3x1: O.O
+3x6: OOO ... .O. OO. ..O OOO
+O.O. O.OO O.OO .OO. OOOO O.O.
+4x3: OO.O O... .O..
+2x2: O. ..
+6x6: .OOOOO O.O.OO ...O.O ..O..O ...O.. ..O..O
+4x6: ...O O.O. OOOO ..O. ...O O.O.
+.O.OO OO... OO.O. ....O .O..O
+2x3: .. OO OO
+1x2: . O
+O O . O O O
+5x3: .OOOO ...OO OO.OO
+1x4: . . O .
+O
+OO .O
+. O .
+O
+1x2: O .
+4x5: .OOO .... O... ...O O.O.
+O..O. O..OO OOO.O
+6x2: O..OO. .OOO.O
+O . O O O

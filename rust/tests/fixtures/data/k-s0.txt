@@ -1,0 +1,4 @@
+# catalogue
+1x1: O
+3x1: O.O
+4x1: O..O
