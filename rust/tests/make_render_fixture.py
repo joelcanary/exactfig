@@ -381,6 +381,151 @@ def write_boards():
     print(f"{path}: {len(lines)} recipes, {bad} refused")
 
 
+# ------------------------------------------------------------------------------------------------ rank lower bounds
+
+RANK_FILES = ["e-gal.ecpoints", "e-small.ecpoints", "e-two.ecpoints", "e-off.ecpoints", "e-tors.ecpoints",
+              "e-dup.ecpoints", "e-2e.ecpoints", "e-nosq.ecpoints", "e-frac.ecpoints", "e-big.ecpoints",
+              "e-many.ecpoints", "e-65.ecpoints"]
+PER_RANK = 400
+
+
+def curve_points(n, count):
+    """Up to `count` points (x, y) of y² = x³ − n²x with y > 0 and x = a/d² in lowest terms, d ≤ 5, by search."""
+    from math import gcd, isqrt
+    out = []
+    for d in range(1, 6):
+        for a in range(-n * d * d, 3 * n * d * d + 1):
+            t = a * a * a - n * n * a * d * d * d * d
+            if a and t > 0 and gcd(a, d) == 1 and isqrt(t) * isqrt(t) == t:
+                out.append((Fraction(a, d * d), Fraction(isqrt(t), d * d * d)))
+                if len(out) == count:
+                    return out
+    return out
+
+
+def rank_files(r):
+    """name -> bytes of the curve files: the gallery's, curves with one or two points found by search, a point off the
+    curve, a torsion point, a repeated n, a point that is twice another, an n that is not squarefree, fractional and
+    zero n, points of hundreds of digits, many curves, and one curve too many."""
+    from exactfig.forge import rank
+
+    def line(n, pts):
+        return " ".join([str(n)] + [f"{x} {y}" for x, y in pts])
+
+    def text(lines, head="# n x1 y1 x2 y2"):
+        return (head + "\n" + "".join(t + "\n" for t in lines)).encode()
+
+    congruent = [5, 6, 7, 13, 14, 15, 21, 22, 30, 31, 34, 39, 41, 46, 65, 70]
+    found = {n: curve_points(n, 6) for n in congruent}
+    found = {n: v for n, v in found.items() if v}
+    ns = sorted(found)
+    small = [line(n, found[n][:1]) for n in ns]
+
+    def proves(n, pts):
+        try:
+            rank.check([(Fraction(n), pts)], {"curves": 0, "rank": 0, "squarefree": True, "max_prime": 1000})
+            return True
+        except ValueError:
+            return False
+
+    two = []                                    # pairs that prove rank >= 2, and the first pair that does not
+    for n in ns:
+        pairs = [(P, Q) for i, P in enumerate(found[n]) for Q in found[n][i + 1:]]
+        good = [pq for pq in pairs if proves(n, list(pq))]
+        if good:
+            two.append(line(n, good[0]))
+    two += [line(n, found[n][:2]) for n in ns[:2] if len(found[n]) > 1]
+    n0 = ns[0]
+    (x, y), = found[n0][:1]
+    off = small[:2] + [line(n0 + 1000, [(x, y + 1)])]
+    dbl = rank.add((x, y), (x, y), n0)
+    big = []
+    pts = [(Fraction(-1058), Fraction(21896)), (Fraction(-912), Fraction(25992)), (Fraction(-528), Fraction(26136))]
+    for k, P in zip((5, 7, 9), pts):
+        Q = None
+        for _ in range(k):
+            Q = rank.add(Q, P, 1254)
+        big.append(Q)
+    with open(os.path.join(ROOT, "gallery", "data", "congruent-ranks.ecpoints"), "rb") as fh:
+        gal = fh.read()
+    many = [line(n, found[n][:1 + r.below(len(found[n]))]) for n in ns]
+    return {
+        "e-gal.ecpoints": gal, "e-small.ecpoints": text(small), "e-two.ecpoints": text(two),
+        "e-off.ecpoints": text(off), "e-tors.ecpoints": text(small[:1] + [line(6, [(Fraction(6), Fraction(0))])]),
+        "e-dup.ecpoints": text(small[:3] + small[1:2]), "e-2e.ecpoints": text([line(n0, [dbl])]),
+        "e-nosq.ecpoints": text([line(24, [(Fraction(-12), Fraction(72))])] + small[:1]),
+        "e-frac.ecpoints": text(small[:1] + ["3/2 -3 9", "0 -3 9"]), "e-big.ecpoints": text([line(1254, big)]),
+        "e-many.ecpoints": text(many, "! many curves"),
+        "e-65.ecpoints": text([line(6, found[6][:1])] * 65),
+    }
+
+
+def rank_recipe(r, shas, truth):
+    rec = recipe(r, "data.rank")
+    p = rec["params"]
+    if r.below(12) == 0:
+        path = r.pick(TRI_FILES[:2] + COL_FILES[:2])
+    elif r.below(3):                                    # mostly the files whose curves prove their bounds
+        path = r.pick(["e-gal.ecpoints", "e-small.ecpoints", "e-two.ecpoints", "e-many.ecpoints", "e-big.ecpoints"])
+    else:
+        path = r.pick(RANK_FILES)
+    curves = truth.get(path, [(6, [None])])
+    k = r.below(10)
+    p["curves"] = 0 if k < 6 else len(curves) if k < 9 else r.pick([1, 3, 64])
+    k = r.below(10)
+    p["rank"] = 0 if k < 8 else len(curves[0][1]) if k < 9 else r.pick([1, 2, 8])
+    p["squarefree"] = r.below(6) != 0
+    p["max_prime"] = 1000 if r.below(10) < 6 else r.pick([3, 5, 7, 13, 100, 100000])
+    p["text_size"] = r.pick([1, 1, 1, 2, 2, 3, 4])
+    p["legend"] = r.below(4) != 0
+    if r.below(10):
+        rec["size"] = r.pick([[420, 420], [320, 320], [640, 640], [200, 100], [900, 1100], [600, 1400],
+                              [300 + r.below(700), 300 + r.below(900)]])
+        rec["scale"] = 1
+    inp = {"path": path, "sha256": shas[path]}
+    if r.below(16):
+        inp["format"] = "ecpoints"
+    elif r.below(2):
+        inp["format"] = r.pick(["csv", "triangles", "coloring", ""])
+    if r.below(15) == 0:
+        inp["sha256"] = shas[r.pick(RANK_FILES)]
+    if "input" not in rec or r.below(12):
+        rec["input"] = inp
+    return rec
+
+
+def write_ranks():
+    r = SplitMix(0x5EED_0011)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        shas, truth = {}, {}
+        for name, raw in rank_files(r).items():
+            path = os.path.join(DATA_BASE, name)
+            with open(path, "wb") as fh:
+                fh.write(raw)
+            shas[name] = hashlib.sha256(raw).hexdigest()
+            if name != "e-65.ecpoints":
+                truth[name] = dataio.read_ecpoints(path).curves
+        for name in TRI_FILES[:2] + COL_FILES[:2]:
+            with open(os.path.join(DATA_BASE, name), "rb") as fh:
+                shas[name] = hashlib.sha256(fh.read()).hexdigest()
+        lines = []
+        for _ in range(PER_RANK):
+            rec = rank_recipe(r, shas, truth)
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            res = outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+    finally:
+        os.chdir(here)
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_rank.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    bad = sum(1 for x in lines if "\terr:" in x)
+    print(f"{path}: {len(lines)} recipes, {bad} refused")
+
+
 # ------------------------------------------------------------------------------------------------ triangles and colourings
 
 TRI_FILES = ["t-small.txt", "t-157.txt", "t-bad.txt", "t-area.txt", "t-dup.txt", "t-nosq.txt", "t-frac.txt",
@@ -1260,6 +1405,7 @@ def main():
     write_boxes()
     write_sequences()
     write_tricol()
+    write_ranks()
 
 
 if __name__ == "__main__":

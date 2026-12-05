@@ -39,7 +39,7 @@ EXT = {"csv": [".csv", ".csv", ".tsv", ".txt", ".CSV", ".Txt"], "pgm": [".pgm", 
 ODD_NAMES = ["data", "data.dat", ".csv", "..json", "a..csv", "a.b.npy", "tabla-ñ.csv", "x.json.bak", "x.", "dató.json"]
 PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40,
        "frames-json": 90, "boards": 90, "boards3d": 90, "bfile": 90, "triangles": 90,
-       "coloring": 90}
+       "coloring": 90, "ecpoints": 90}
 RATIONAL_ODD = ["--3", "-3/-4", "+3", "3/", "/3", "1_0", "3/4/5", "--", "1/0", "-0/0", "0/7", "-0", "1.5", "\u0663",
                 "\uff15/2", "7" * 4001, "1/" + "3" * 3998, "6" * 4000, "3\u00b2", "\u22122"]
 BFILE_ODD = ["--2", "+3", "1.0", "1e3", "0x5", "\u0663", "1_0", "-", "007", "-0", "9" * 19, "-" + "9" * 18, "9" * 4001,
@@ -431,6 +431,28 @@ def triangles_file(r):
     return encode(r, end.join(out) + (end if r.below(3) else ""))
 
 
+def ecpoints_file(r):
+    """`n x1 y1 x2 y2 …` lines: points of y² = x³ − n²x (n = 6, 5, 7), now and then a damaged token, an odd count, more
+    than 8 points, or more than 64 curves."""
+    end = r.pick(LINE_ENDS)
+    pts = {6: ["-3 9", "-2 8", "12 36", "18 72", "25/4 35/8"], 5: ["-4 6", "45 300", "-5/4 75/8"],
+           7: ["-63/16 735/64", "25 120", "-7/4 63/8"]}
+    out = []
+    if r.below(3):
+        out.append(r.pick(["# n x1 y1 x2 y2", "#", "! curves"]))
+    lines = 1 + r.below(5) if r.below(12) else r.pick([0, 65])
+    for _ in range(lines):
+        n = r.pick([6, 5, 7])
+        k = r.pick([1, 1, 2, 3, 9]) if r.below(10) else 0
+        t = [str(n)] + " ".join(r.pick(pts[n]) for _ in range(k)).split()
+        if r.below(8) == 0:
+            t[r.below(len(t))] = r.pick(RATIONAL_ODD)
+        if r.below(12) == 0:
+            t.append("5")
+        out.append(r.pick([" ", "\t", "  ", "\u3000"]).join(t))
+    return encode(r, end.join(out) + (end if r.below(3) else ""))
+
+
 def coloring_file(r):
     """Colourings: digits, or numbers separated by spaces or commas; now and then a bad token, a large colour, a line of
     commas, a long line or a long number."""
@@ -465,6 +487,12 @@ def case(r, kind, i):
             raw = mutate(r, raw)
         fmt = r.pick(["triangles"] * 6 + ["", "csv", "coloring"])
         return "triangles", fmt, f"t{i:03d}{r.pick(['.txt', '.tri'])}", raw
+    if kind == "ecpoints":
+        raw = ecpoints_file(r)
+        if r.below(6) == 0:
+            raw = mutate(r, raw)
+        fmt = r.pick(["ecpoints"] * 6 + ["", "triangles", "csv"])
+        return "curves", fmt, f"e{i:03d}{r.pick(['.ecpoints', '.txt'])}", raw
     if kind == "coloring":
         raw = coloring_file(r)
         if r.below(6) == 0:
@@ -520,6 +548,8 @@ def canonical(d):
         parts = ["sequence", str(len(d.terms))] + [f"{n}:{v}" for n, v in d.terms]
     elif isinstance(d, io.Triangles):
         parts = ["triangles", str(len(d.triangles))] + [",".join(map(str, t)) for t in d.triangles]
+    elif isinstance(d, io.Curves):
+        parts = ["curves", str(len(d.curves))] + [f"{n}:" + ",".join(f"{x};{y}" for x, y in pts) for n, pts in d.curves]
     elif isinstance(d, io.Colorings):
         parts = ["colorings", str(len(d.colorings))] + [".".join(map(str, c)) for c in d.colorings]
     elif isinstance(d, io.Boxes):

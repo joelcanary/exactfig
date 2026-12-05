@@ -90,6 +90,21 @@ impl Rational {
         self.num.div_floor(&self.den)
     }
 
+    pub fn num(&self) -> &BigInt {
+        &self.num
+    }
+
+    pub fn den(&self) -> &BigInt {
+        &self.den
+    }
+
+    /// The same fraction in lowest terms (what every `Fraction` operation returns): for a chain of operations whose
+    /// sizes would otherwise multiply, such as the addition of points on a curve.
+    pub fn normalized(&self) -> Rational {
+        let (num, den) = self.reduced();
+        Rational { num, den }
+    }
+
     /// (numerator, denominator) in lowest terms, the denominator positive.
     pub fn reduced(&self) -> (BigInt, BigInt) {
         let g = gcd(&self.num, &self.den);

@@ -312,6 +312,31 @@ impl BigInt {
         BigInt::make(false, mag)
     }
 
+    /// |self| mod d, for d ≥ 1.
+    pub fn rem_u32(&self, d: u32) -> u32 {
+        let mut r = 0u64;
+        for &x in self.mag.iter().rev() {
+            r = ((r << 32) | x as u64) % d as u64;
+        }
+        r as u32
+    }
+
+    /// Python's `math.isqrt(self)` for self ≥ 0: Newton's iteration from above.
+    pub fn isqrt(&self) -> BigInt {
+        debug_assert!(!self.neg);
+        if self.mag.is_empty() {
+            return BigInt::zero();
+        }
+        let mut x = BigInt::from_i64(1).shl(self.bit_length().div_ceil(2));
+        loop {
+            let y = x.add(&self.div_floor(&x)).shr(1);
+            if y >= x {
+                return x;
+            }
+            x = y;
+        }
+    }
+
     /// |self| as a u64, for |self| < 2^64.
     fn low_u64(&self) -> u64 {
         debug_assert!(self.mag.len() <= 2);

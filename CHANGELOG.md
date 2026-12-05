@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Rust port: `data.rank`**, with the `ecpoints` reader of `dataio`, the addition of points on y² = x³ − n²x in exact
+  fractions and the search for witnesses (a sign, or an odd prime modulo which a coordinate is not a square). The
+  gallery picture comes out with the same pixels, 7 times faster than Python; 400 random recipes and 90 random or
+  damaged files give the same result or message as Python, and so did 4,500 recipes and 9,000 files more on three other
+  seeds. Its squarefree check is the one of `data.triangle`, with its limits.
+
 - **Rust port: `data.triangle` and `data.coloring`**, with the `triangles` and `coloring` readers of `dataio` and a Rust
   `rational` (exact fractions, compared by cross-multiplication, written as Python's `Fraction`). The three gallery
   pictures come out with the same pixels, 4 to 7 times faster than Python; 400 random recipes and 180 random or damaged

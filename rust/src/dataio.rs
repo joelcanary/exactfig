@@ -30,6 +30,8 @@ pub const MAX_POINTS: usize = 200_000;
 pub const MAX_DIGITS: usize = 4000;
 pub const MAX_COLORING: usize = 5000;
 pub const MAX_COLORS: u8 = 64;
+pub const MAX_CURVE_POINTS: usize = 8;
+pub const MAX_CURVES: usize = 64;
 pub const MAX_JSON_DEPTH: usize = 64;
 
 pub const GRID_FORMATS: [&str; 4] = ["csv", "pgm", "npy", "json"];
@@ -89,7 +91,12 @@ pub enum Data {
     Triangles(Vec<[Rational; 4]>),
     /// Colourings of 1..n in file order, the colour of 1, of 2, … (`io.Colorings`).
     Colorings(Vec<Vec<u8>>),
+    /// Congruent-number curves in file order: (n, [(x, y), …]) in exact fractions (`io.Curves`).
+    Curves(Vec<Curve>),
 }
+
+/// A curve of an `ecpoints` file: n and its points (x, y).
+pub type Curve = (Rational, Vec<(Rational, Rational)>);
 
 /// A box of a `boards3d` file: its declared sides (W, H, D) and its points (x, y, z), sorted.
 #[derive(Debug, Clone, PartialEq)]
@@ -117,6 +124,7 @@ pub fn formats(shape: &str) -> &'static [&'static str] {
         "sequence" => &["bfile"],
         "triangles" => &["triangles"],
         "colorings" => &["coloring"],
+        "curves" => &["ecpoints"],
         _ => &[],
     }
 }
@@ -170,6 +178,7 @@ pub fn load_bytes(path: &str, raw: &[u8], shape: &str, fmt: &str) -> Result<Data
         ("sequence", "bfile") => read_bfile(path, raw).map(Data::Sequence),
         ("triangles", "triangles") => read_triangles(path, raw).map(Data::Triangles),
         ("colorings", "coloring") => read_coloring(path, raw).map(Data::Colorings),
+        ("curves", "ecpoints") => read_ecpoints(path, raw).map(Data::Curves),
         _ => Err(format!(
             "{path}: {} cannot hold {shape} data (use one of {})",
             crate::json::py_str_repr(fmt),
@@ -362,6 +371,39 @@ pub fn read_triangles(path: &str, raw: &[u8]) -> Result<Vec<[Rational; 4]>, Stri
     }
     if out.is_empty() {
         return Err(format!("{path}: no triangle"));
+    }
+    Ok(out)
+}
+
+/// `io.read_ecpoints`: one curve per line, `n x1 y1 x2 y2 …` (integers or fractions p/q), 1 to MAX_CURVE_POINTS points.
+pub fn read_ecpoints(path: &str, raw: &[u8]) -> Result<Vec<Curve>, String> {
+    let text = text(raw, path)?;
+    let mut out = Vec::new();
+    for (k, raw_line) in splitlines(&text).into_iter().enumerate() {
+        let line = strip(raw_line);
+        if line.is_empty() || line.starts_with(['#', '!']) {
+            continue;
+        }
+        let toks = split_ws(line);
+        let at = format!("{path}, line {}", k + 1);
+        if toks.len() < 3 || toks.len() % 2 == 0 {
+            return Err(format!(
+                "{at}: a curve is 'n x1 y1 x2 y2 …' (n and then pairs), found {} numbers",
+                toks.len()
+            ));
+        }
+        if (toks.len() - 1) / 2 > MAX_CURVE_POINTS {
+            return Err(format!("{at}: more than {MAX_CURVE_POINTS} points on one curve"));
+        }
+        let v = toks.iter().map(|t| rational(t, &at)).collect::<Result<Vec<_>, _>>()?;
+        let pts = v[1..].chunks(2).map(|c| (c[0].clone(), c[1].clone())).collect();
+        out.push((v[0].clone(), pts));
+        if out.len() > MAX_CURVES {
+            return Err(format!("{path}: more than {MAX_CURVES} curves"));
+        }
+    }
+    if out.is_empty() {
+        return Err(format!("{path}: no curve"));
     }
     Ok(out)
 }
