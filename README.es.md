@@ -391,7 +391,9 @@ simetrías de la caja (las permutaciones de los ejes que conservan sus lados, co
 traslaciones del toro. Cada punto es un cubo unidad en vista isométrica, dibujado solo con desigualdades enteras y pintado
 en orden creciente de x + y + z; `explode` separa las capas, porque en isométrica (x, y, z) y (x + 1, y + 1, z + 1) caen en
 el mismo sitio, y `repeat` dibuja varios periodos. La animación gira una caja por cuartos de vuelta, construyéndola capa a
-capa.
+capa. Distinguir las cajas tiene el mismo límite que los tableros (10⁸ pasos en total), los cubos que pintar por los
+píxeles de un cubo no pasan de 4 × 10⁷, y los fotogramas de la animación (cuartos × capas) cuentan en el presupuesto de
+píxeles de toda animación; los tres se comprueban antes de hacer nada.
 
 **`data.bits`** dibuja los términos de un b-file en binario, uno por fila, con las unidades a la derecha. `combs`
 (`n:principio,paso,cuántos; …`) dice que los unos de a(n) están exactamente en principio, principio + paso, …, y cuántos son, y
@@ -774,16 +776,16 @@ de GIF y APNG, LZW incluido: 300 animaciones aleatorias dan los bytes GIF y los 
 fabricados o dañados, los mismos fotogramas o el mismo error), `palette` (OKLab en los dos
 sentidos, las tres paletas incluidas reconstruidas hasta el hexadecimal, el color más cercano: 2.320 casos), y `pxmath` y
 `canvas` (ruido, Worley, autómatas, fractales, curvas, tramado, disco de Poisson, todas las primitivas de dibujo, el
-sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Veinticinco
+sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Veintisiete
 generadores ya van de la receta al PNG o al GIF: `render` con los esquemas cerrados de `registry`, los ocho de `forge.*`
 (baldosas de piedra, terreno y cueva, bichos, gemas, árboles, cielos, Julia), seis de `math.*` (`domain`, `logistic`,
 `ulam`, `modmult`, `fourier`, y `sandpile` con el orden exacto de su grupo, sobre enteros de cualquier tamaño de
 `bigint`), los dos que dibujan datos, `data.field` y `data.scatter`, con sus ficheros de entrada fijados por SHA-256,
-`data.dependent` (tableros de casillas comprobados antes de dibujarlos), los lectores de `dataio` (CSV, PGM, NPY y JSON,
-secuencias de rejillas y tableros, a los mismos valores y con los mismos mensajes: 900 ficheros al azar o dañados) y la triangulación de Delaunay exacta de `scatter`, `draw.annotate` con `compose`, que apila cualquiera de
-ellos en capas, y seis animaciones, `anim.life`, `anim.wave`, `anim.lorenz`, `anim.diffuse`, `anim.epicycles` y
-`anim.frames` (rejillas calculadas fuera, por Lean por ejemplo), escritas en GIF (los mismos bytes que Python) o APNG.
-Sus 41 piezas de la galería dan los píxeles del manifiesto, y 1.924 recetas al azar,
+`data.dependent` y `data.dependent3d` (tableros de casillas y cajas de cubos comprobados antes de dibujarlos), los lectores de `dataio` (CSV, PGM, NPY y JSON,
+secuencias de rejillas, tableros y cajas, a los mismos valores y con los mismos mensajes: 990 ficheros al azar o dañados) y la triangulación de Delaunay exacta de `scatter`, `draw.annotate` con `compose`, que apila cualquiera de
+ellos en capas, y siete animaciones, `anim.life`, `anim.wave`, `anim.lorenz`, `anim.diffuse`, `anim.epicycles`,
+`anim.frames` (rejillas calculadas fuera, por Lean por ejemplo) y `anim.dependent3d`, escritas en GIF (los mismos bytes que Python) o APNG.
+Sus 43 piezas de la galería dan los píxeles del manifiesto, y 2.224 recetas al azar,
 más de un tercio de ellas inválidas a propósito, dan los mismos píxeles o el mismo mensaje de error que Python. Rust va de 3 a 50 veces más rápido en la galería y unas 100 veces en un coloreado de dominio grande
 (`cargo run --release --example render -- receta.json salida.png`, con `--base DIR` para la carpeta de los ficheros de
 entrada). Los bytes del

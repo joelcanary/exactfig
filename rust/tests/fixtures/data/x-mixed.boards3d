@@ -1,0 +1,6 @@
+# boxes for data.dependent3d
+3x3x3: .O. .OO .O. | ... OO. .O. | ... .O. .OO
+4x2x3: O... .OO. | OO.O ..O. | O.O. ....
+2x4x2: .. .. .O .O | .. .O .O ..
+4x4x4: .... .O.O ..OO ...O | .... ...O ..OO .... | ..OO O... .O.. .OOO | .... O..O ..O. ....
+1x3x2: . . . | . . .

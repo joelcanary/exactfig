@@ -3,6 +3,7 @@
 pub mod annotate;
 pub mod datavis;
 pub mod dependent;
+pub mod dependent3d;
 pub mod flora;
 pub mod icons;
 pub mod mathviz;

@@ -37,7 +37,9 @@ EXT = {"csv": [".csv", ".csv", ".tsv", ".txt", ".CSV", ".Txt"], "pgm": [".pgm", 
        "json": [".json", ".json", ".JSON"]}
 ODD_NAMES = ["data", "data.dat", ".csv", "..json", "a..csv", "a.b.npy", "tabla-ñ.csv", "x.json.bak", "x.", "dató.json"]
 PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40,
-       "frames-json": 90, "boards": 90}
+       "frames-json": 90, "boards": 90, "boards3d": 90}
+BOX_HEADS = ["3x3", "3x3x", "3X3X3", "2x2x2x2", "a", "", "0x1x1", "1x1x0", "65x1x1", "1x1x65", "002x1x1", "64x1x1",
+             "0" * 4400 + "1x1x1", "1x1x" + "7" * 4400, "\u0663x1x1", "1 x1x1"]
 # heads a `boards` line may start with: refused ones, and leading zeros or more than 4300 digits (int()'s own limit)
 BOARD_HEADS = ["3x", "3X3", "x3", "3x3x3", "a", "", "0x3", "3x0", "257x1", "1x257", "0003x2", "9" * 30 + "x1",
                "0" * 4400 + "2x1", "1" * 4400 + "x1", "\u0663x1", "3 x1", "+3x1", "-3x1", "256x1"]
@@ -337,8 +339,49 @@ def boards_file(r):
     return encode(r, end.join(out) + (end if r.below(3) else ""))
 
 
+def boxes_file(r):
+    """A `boards3d` file: boxes of random sides and densities, layers split by '|', now and then a broken line."""
+    end = r.pick(LINE_ENDS)
+    out = []
+    if r.below(5) == 0:
+        out.append(r.pick(["# found by search", "! cubes", "#"]))
+    for _ in range(1 + r.below(4) if r.below(12) else 0):
+        w, h, d = 1 + r.below(4), 1 + r.below(4), 1 + r.below(4)
+        dens = r.pick([0.0, 0.2, 0.5, 0.9])
+        layers = [["".join(r.pick("OO*") if r.unit() < dens else "." for _ in range(w)) for _ in range(h)]
+                  for _ in range(d)]
+        head = f"{w}x{h}x{d}"
+        k = r.below(16)
+        if k == 0:
+            head = r.pick(BOX_HEADS)
+        elif k == 1:
+            layers = layers[:-1] if d > 1 else layers + [["." * w] * h]
+        elif k == 2:
+            layers[r.below(d)] = layers[r.below(d)][:-1] if h > 1 else [layers[0][0] + "."]
+        elif k == 3:
+            z, y = r.below(d), r.below(h)
+            layers[z][y] = r.pick(["o", "x", "#", "|", "\u00e9"]) + layers[z][y][1:]
+        sep = r.pick([" ", " ", "\t", "\u3000"])
+        body = r.pick([" | ", "|", " |  ", "\t|\t"]).join(sep.join(rows) for rows in layers)
+        line = head + r.pick([": ", ":", " : "]) + body
+        if k == 4:
+            line = body
+        if r.below(10) == 0:
+            line = r.pick([" ", "\u3000"]) + line + r.pick(["", "\x1f"])
+        out.append(line)
+        if r.below(8) == 0:
+            out.append(r.pick(["", "  ", "# note"]))
+    return encode(r, end.join(out) + (end if r.below(3) else ""))
+
+
 def case(r, kind, i):
     """(shape, format, name, bytes)."""
+    if kind == "boards3d":
+        raw = boxes_file(r)
+        if r.below(6) == 0:
+            raw = mutate(r, raw)
+        fmt = r.pick(["boards3d"] * 6 + ["", "boards", "json"])
+        return "boxes", fmt, f"d{i:03d}{r.pick(['.boards3d', '.txt', '.boards'])}", raw
     if kind == "boards":
         raw = boards_file(r)
         if r.below(6) == 0:
@@ -372,6 +415,10 @@ def canonical(d):
         parts = ["boards", str(len(d.boards))]
         for w, h, cells in d.boards:
             parts += [str(w), str(h), str(len(cells))] + [f"{x},{y}" for x, y in cells]
+    elif isinstance(d, io.Boxes):
+        parts = ["boxes", str(len(d.boxes))]
+        for dims, cells in d.boxes:
+            parts += ["x".join(map(str, dims)), str(len(cells))] + [f"{x},{y},{z}" for x, y, z in cells]
     elif isinstance(d, io.Frames):
         parts = ["frames", str(len(d.grids))]
         for g in d.grids:

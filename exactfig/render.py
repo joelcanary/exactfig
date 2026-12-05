@@ -198,10 +198,11 @@ def _draw(body: dict, pal, w: int, h: int, base: str, inputs: list, alts: list |
     if gen.data:
         data, info = _load(gen, body["input"], base)
         inputs.append(info)
-        if gen.kind == "animation" and isinstance(data, dataio.Frames):
-            # anim.frames has no `frames` parameter: its count is the file's, known only now. It was checked after
-            # every frame had been drawn (1000 frames of 1024×1024 took gigabytes first)
-            _pixel_budget(len(data.grids), w, h, scale)
+        # anim.frames and anim.dependent3d have no `frames` parameter: their count comes from the file, known only
+        # now. It was checked after every frame had been drawn (1000 frames of 1024×1024 took gigabytes first)
+        frames = gen.frames_of(body["params"], data) if gen.frames_of else None
+        if frames is not None:
+            _pixel_budget(frames, w, h, scale)
         out = gen.fn(str(body["seed"]), pal, w, h, body["params"], data)
     else:
         out = gen.fn(str(body["seed"]), pal, w, h, body["params"])

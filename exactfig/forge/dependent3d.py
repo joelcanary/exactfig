@@ -24,6 +24,11 @@ background. `repeat` draws that many periods along each axis, so a torus shows h
 (x, y, z) and (x + 1, y + 1, z + 1) fall on the same place, so a sparse set can look packed; `explode` lifts each layer
 by that many empty cube heights, so the layers read one by one.
 
+Limits, checked before any work: telling the boxes apart costs, per box, its symmetries × the translations tried (one
+per point on the torus) × its points, at most MAX_CANONICAL_WORK in all (as in data.dependent); the cubes painted, times
+the pixels of a cube picture, at most MAX_DRAW_WORK; and an animation has turns × layers frames, within the pixel budget
+of every animation (render checks it from spin_frames before the box is checked).
+
 anim.dependent3d draws one box turning by quarter turns about the vertical axis; in each quarter it is built layer by
 layer from the bottom (`build`), then held. A quarter turn maps the box onto a box with x and y swapped, which keeps the
 picture the same size, so every frame has the same scale.
@@ -32,7 +37,10 @@ from __future__ import annotations
 
 from .. import fmath as fm
 from ..pixel.canvas import Canvas
+from .dependent import MAX_CANONICAL_WORK
 from .motion import _check_delay
+
+MAX_DRAW_WORK = 4 * 10 ** 7          # pixels of cube pictures painted, a cube hidden behind others counted too
 
 OFFSETS = tuple((dx, dy, dz) for dz in (-1, 0, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dx or dy or dz)
 
@@ -78,12 +86,13 @@ def apply(sym, dims, c):
 
 
 def canonical(dims, cells, torus: bool) -> tuple:
-    """The smallest image of the set under the symmetries of its box (see the module)."""
+    """The smallest image of the set under the symmetries of its box (see the module). On the torus only the
+    translations that bring a point to (0, 0, 0) are tried: only they can give the smallest image."""
     w, h, d = dims
     best = None
-    shifts = [(a, b, e) for a in range(w) for b in range(h) for e in range(d)] if torus else [(0, 0, 0)]
     for s in symmetries(dims):
         img = [apply(s, dims, c) for c in cells]
+        shifts = sorted({(-x % w, -y % h, -z % d) for x, y, z in img}) if torus and img else [(0, 0, 0)]
         for a, b, e in shifts:
             t = tuple(sorted(((x + a) % w, (y + b) % h, (z + e) % d) for x, y, z in img))
             if best is None or t < best:
@@ -91,11 +100,21 @@ def canonical(dims, cells, torus: bool) -> tuple:
     return (w, h, d, best)
 
 
+def canonical_work(boxes, torus: bool) -> int:
+    """What telling the boxes apart costs: per box, its symmetries × the translations tried × its points."""
+    return sum(len(symmetries(dims)) * len(cells) * (len(cells) if torus else 1) for dims, cells in boxes)
+
+
 def check(boxes, p) -> dict:
     """Check the boxes against the recipe; ValueError on the first box that fails. Returns what was checked."""
     torus = p["topology"] == "torus"
     if p["count"] and len(boxes) != p["count"]:
         raise ValueError(f"boxes: {len(boxes)} boxes, the recipe states {p['count']}")
+    if p["distinct"]:
+        work = canonical_work(boxes, torus)
+        if work > MAX_CANONICAL_WORK:
+            raise ValueError(f"boxes: telling {len(boxes)} boxes apart up to symmetry takes {work} steps, more than "
+                             f"{MAX_CANONICAL_WORK}: set distinct to false, or give fewer or smaller boxes")
     seen, most = {}, 0
     for k, (dims, cells) in enumerate(boxes):
         where = f"box {k + 1} ({dims[0]}x{dims[1]}x{dims[2]})"
@@ -212,6 +231,13 @@ def periodic(dims, cells, r: int):
                  for x, y, z in cells]
 
 
+def _draw_budget(name: str, cubes: int, a: int) -> None:
+    """Refuse a picture whose cubes would take more than MAX_DRAW_WORK pixels to paint, before painting any."""
+    if cubes * (4 * a) * (4 * a) > MAX_DRAW_WORK:
+        raise ValueError(f"{name}: {cubes} cubes of {4 * a}×{4 * a} pixels is more than {MAX_DRAW_WORK} pixels to "
+                         "paint: give a smaller size, a smaller repeat or a max_unit")
+
+
 def _colours(pal, p):
     edge = pal.ramp(p["edge_ramp"])[0]
     bg = pal.ramp(p["background"])[0] if p["background"] else None
@@ -229,20 +255,23 @@ def dependent3d(seed, pal, w, h, p, data) -> Canvas:
     rows = -(-n // cols)
     tw, th = w // cols, h // rows
     pad = p["padding"]
-    shown = [periodic(dims, cells, p["repeat"]) for dims, cells in boxes]
-    e = p["explode"]
-    a = min(unit_for(dims, tw - 2 * pad, th - 2 * pad, e) for dims, _ in shown)
+    r, e = p["repeat"], p["explode"]
+    # the fit and the work come from the sides alone: the repeated boxes were built first, a 64³ box repeated 4 times
+    # took a gigabyte before being refused
+    a = min(unit_for(tuple(v * r for v in dims), tw - 2 * pad, th - 2 * pad, e) for dims, _ in boxes)
     if a < 1:
         raise ValueError(f"data.dependent3d: {n} boxes do not fit in {w}x{h} ({cols} columns, tiles of {tw}x{th} px); "
                          f"give a larger size, fewer columns or a smaller repeat")
     a = min(a, p["max_unit"]) if p["max_unit"] else a
+    _draw_budget("data.dependent3d", sum(len(cells) for _, cells in boxes) * r * r * r, a)
     spr = sprite(a)
     edge, bg, floor = _colours(pal, p)
     cv = Canvas(w, h, pal)
     if bg is not None:
         cv.rect(0, 0, w - 1, h - 1, bg)
     ox, oy = (w - cols * tw) // 2, (h - rows * th) // 2
-    for k, (dims, cells) in enumerate(shown):
+    for k, box in enumerate(boxes):
+        dims, cells = periodic(*box, r)
         ew, eh = extent(dims, a, e)
         tx = ox + (k % cols) * tw + (tw - ew) // 2
         ty = oy + (k // cols) * th + (th - eh) // 2
@@ -256,6 +285,25 @@ def quarter(dims, cells):
     return (h, w, d), [(h - 1 - y, x, z) for x, y, z in cells]
 
 
+def spin_frames(p, data):
+    """The frames spin3d draws: per quarter turn, one for each layer of the (repeated) box if it is built, else one;
+    None if the file has no box `box` (spin3d says so)."""
+    if p["box"] > len(data.boxes):
+        return None
+    return p["turns"] * (data.boxes[p["box"] - 1][0][2] * p["repeat"] if p["build"] else 1)
+
+
+def spun_cubes(dims, cells, p) -> int:
+    """Cubes painted over all the frames of spin3d: built layer by layer, a cube at height z of a box D layers high is
+    painted in D − z frames of each quarter turn; not built, once."""
+    r, d = p["repeat"], dims[2]
+    if p["build"]:
+        per = r * r * sum(d * r - (z + k * d) for _, _, z in cells for k in range(r))
+    else:
+        per = len(cells) * r * r * r
+    return p["turns"] * per
+
+
 def spin3d(seed, pal, w, h, p, data) -> list:
     """Generator anim.dependent3d: check the boxes, then turn box `box` by quarter turns, building it layer by layer."""
     _check_delay(p["delay"])
@@ -263,13 +311,15 @@ def spin3d(seed, pal, w, h, p, data) -> list:
     check(boxes, p)
     if p["box"] > len(boxes):
         raise ValueError(f"anim.dependent3d: box {p['box']} asked, the file has {len(boxes)}")
-    dims, cells = periodic(*boxes[p["box"] - 1], p["repeat"])
+    box = boxes[p["box"] - 1]
     pad = p["padding"]
     e = p["explode"]
-    a = unit_for(dims, w - 2 * pad, h - 2 * pad, e)
+    a = unit_for(tuple(v * p["repeat"] for v in box[0]), w - 2 * pad, h - 2 * pad, e)
     if a < 1:
         raise ValueError(f"anim.dependent3d: the box does not fit in {w}x{h}; give a larger size or a smaller repeat")
     a = min(a, p["max_unit"]) if p["max_unit"] else a
+    _draw_budget("anim.dependent3d", spun_cubes(*box, p), a)
+    dims, cells = periodic(*box, p["repeat"])
     spr = sprite(a)
     edge, bg, floor = _colours(pal, p)
     sh = shades(pal, p, dims[2])

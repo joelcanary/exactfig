@@ -627,8 +627,14 @@ pub fn render(recipe: &Json, base: &str) -> Result<Rendered, String> {
         Draw::Anim(draw) => Some(draw(&n.seed, &pal, w, h, &n.params)?),
         Draw::AnimData(shape, draw) => {
             let data = load_input(n.input.as_ref().expect("normalize gave the input"), shape, base)?;
-            if let dataio::Data::Frames(grids) = &data {
-                pixel_budget(grids.len(), w, h, n.scale)?; // the count is the file's, known only now
+            // the frame count comes from the file, known only now (`Generator.frames_of` in Python)
+            let frames = match &data {
+                dataio::Data::Frames(grids) => Some(grids.len()),
+                _ if gen.name == "anim.dependent3d" => crate::forge::dependent3d::spin_frames(&n.params, &data),
+                _ => None,
+            };
+            if let Some(frames) = frames {
+                pixel_budget(frames, w, h, n.scale)?;
             }
             Some(draw(&n.seed, &pal, w, h, &n.params, &data)?)
         }

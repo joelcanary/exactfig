@@ -115,6 +115,9 @@ class Generator:
     size: tuple[int, int] = (32, 32)            # tamaño por defecto (imágenes)
     max_size: int = 512
     data: str | None = None                     # "grid" | "points": the recipe names an input file
+    # an animation whose frame count comes from its input: (params, data) -> frames, or None to let the generator
+    # refuse; render checks the pixel budget with it before drawing
+    frames_of: Callable | None = None
     _code: str | None = field(default=None, repr=False)
 
     def resolve(self, given: dict) -> dict:
@@ -414,7 +417,7 @@ def _gens() -> dict[str, Generator]:
             "delay": P("int", 120, 20, 5000),
         }, pix + ("data", "forge/dependent3d.py", "forge/motion.py"),
             "one box of a 3D k-dependent set (checked first) turning by quarter turns, built layer by layer",
-            (256, 256), 1024, data="boxes"),
+            (256, 256), 1024, data="boxes", frames_of=dependent3d.spin_frames),
         Generator("data.coloring", "1", "image", coloring.coloring, {
             "check": P("str", "ap", choices=("ap", "schur", "none"),
                        doc="refuse to draw unless no colour holds an arithmetic progression of its length (van der "
@@ -628,7 +631,7 @@ def _gens() -> dict[str, Generator]:
             "range": P("pair", None, -1e12, 1e12, doc="[low, high] of the colour scale; default: min, max over all frames"),
             "delay": P("int", 100, 20, 5000),
         }, pix + ("forge/motion.py", "data"), "a sequence of grids computed elsewhere (e.g. by Lean), frame by frame",
-            (64, 64), 1024, data="frames"),
+            (64, 64), 1024, data="frames", frames_of=lambda p, data: len(data.grids)),
         Generator("music.piece", "1", "midi", music_gen.piece, {
             "title": P("text", "Untitled", maxlen=64), "text": P("text", "", maxlen=200),
             "copyright": P("text", "", maxlen=120),

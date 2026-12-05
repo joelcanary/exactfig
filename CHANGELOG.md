@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **Rust port: `data.dependent3d` and `anim.dependent3d`**, with the `boards3d` reader of `dataio`. The gallery picture
+  comes out with the same pixels and the turning box as the very same GIF file, 8 to 10 times faster than Python; 300 random recipes and 90
+  random or damaged box files give the same result or message as Python, and so did 3,000 recipes and 9,000 files more
+  on three other seeds.
+- **Fixed: `data.dependent3d` built the repeated boxes before checking that they fit.** `repeat` copied every box r³
+  times first: a full 64³ box repeated 4 times at 64×64 took 1.1 GB and 2.4 s before being refused. The fit is now checked on the
+  sides alone, before anything is built.
+- **Fixed: the cubes to paint had no limit.** 262,144 cubes that fit ran for more than a minute, and the largest boxes
+  for hours. The cubes painted times the pixels of one cube picture may now be at most 4 × 10⁷, checked before drawing
+  (at that limit Python takes about 20 s); the animation counts every cube of every frame, the layers it builds included.
+- **Fixed: `anim.dependent3d` escaped the pixel budget of animations.** Its frame count (turns × layers) comes from the
+  file, so the budget was never checked: 1024 frames of 1024×1024 were still being drawn after a minute, at 560 MB and
+  growing. Like `anim.frames`, it is now checked as soon as the file is read (`Generator.frames_of`).
+- **Fixed: telling boxes apart tried every translation of the torus**, as boards did: a 16³ box took more than a minute.
+  Only the translations that bring a point to the origin are tried now (the same result, checked against the old way on
+  150 random boxes), and more than 10⁸ steps in all is refused before any comparison, as for boards.
+  No picture of the gallery changed.
+
 - **Rust port: `data.dependent`**, with the `boards` reader of `dataio`. The gallery picture comes out with the same
   pixels, 10 times faster than Python; 400 random recipes and 90 random or damaged board files give the same result or
   message as Python, and so did 9,000 recipes and 9,000 files more on three other seeds.

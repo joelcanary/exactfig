@@ -18,6 +18,8 @@ pub const MAX_FRAMES: usize = 1000;
 /// Boards (patterns, boxes) in one file, and the longest side of a board.
 pub const MAX_PATTERNS: usize = 100_000;
 pub const MAX_PATTERN_SIDE: usize = 256;
+/// The longest side of a box of a `boards3d` file.
+pub const MAX_BOX_SIDE: usize = 64;
 pub const MAX_POINTS: usize = 200_000;
 pub const MAX_DIGITS: usize = 4000;
 pub const MAX_JSON_DEPTH: usize = 64;
@@ -71,6 +73,15 @@ pub enum Data {
     Frames(Vec<Grid>),
     /// Boards of cells in file order (`io.Boards`).
     Boards(Vec<Board>),
+    /// Boxes of cubes in file order (`io.Boxes`).
+    Boxes(Vec<Box3>),
+}
+
+/// A box of a `boards3d` file: its declared sides (W, H, D) and its points (x, y, z), sorted.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Box3 {
+    pub dims: (usize, usize, usize),
+    pub cells: Vec<(usize, usize, usize)>,
 }
 
 /// A board of a `boards` file: its declared size and its points (x, y), sorted, 0 <= x < w, 0 <= y < h.
@@ -88,6 +99,7 @@ pub fn formats(shape: &str) -> &'static [&'static str] {
         "points" => &POINT_FORMATS,
         "frames" => &["json"],
         "boards" => &["boards"],
+        "boxes" => &["boards3d"],
         _ => &[],
     }
 }
@@ -137,6 +149,7 @@ pub fn load_bytes(path: &str, raw: &[u8], shape: &str, fmt: &str) -> Result<Data
         ("points", "json") => read_points_json(path, raw).map(Data::Points),
         ("frames", "json") => read_frames_json(path, raw).map(Data::Frames),
         ("boards", "boards") => read_boards(path, raw).map(Data::Boards),
+        ("boxes", "boards3d") => read_boards3d(path, raw).map(Data::Boxes),
         _ => Err(format!(
             "{path}: {} cannot hold {shape} data (use one of {})",
             crate::json::py_str_repr(fmt),
@@ -220,6 +233,60 @@ pub fn read_boards(path: &str, raw: &[u8]) -> Result<Vec<Board>, String> {
     }
     if out.is_empty() {
         return Err(format!("{path}: no board"));
+    }
+    Ok(out)
+}
+
+/// `io.read_boards3d`: one box per line, `WxHxD: layer | layer | …`, D layers from the bottom up, each H rows of W cells.
+pub fn read_boards3d(path: &str, raw: &[u8]) -> Result<Vec<Box3>, String> {
+    let text = text(raw, path)?;
+    let mut out = Vec::new();
+    for (k, raw_line) in splitlines(&text).into_iter().enumerate() {
+        let line = strip(raw_line);
+        if line.is_empty() || line.starts_with(['#', '!']) {
+            continue;
+        }
+        let at = format!("{path}, line {}", k + 1);
+        let Some(colon) = line.find(':') else {
+            return Err(format!("{at}: a box starts with its sides, WxHxD:"));
+        };
+        let (head, body) = (strip(&line[..colon]), strip(&line[colon + 1..]));
+        let Some(s) = sizes(head, 3) else {
+            return Err(format!("{at}: {} before ':' must be WxHxD", py_ascii(head)));
+        };
+        let (w, h, d) = (s[0], s[1], s[2]);
+        if s.iter().any(|v| !(1..=MAX_BOX_SIDE).contains(v)) {
+            return Err(format!("{at}: a box side must be between 1 and {MAX_BOX_SIDE}"));
+        }
+        let layers: Vec<Vec<&str>> = body.split('|').map(split_ws).collect();
+        if layers.len() != d {
+            return Err(format!("{at}: {} layers for a box of height {d}", layers.len()));
+        }
+        let mut cells = Vec::new();
+        for (z, rows) in layers.iter().enumerate() {
+            if rows.iter().any(|r| r.chars().any(|c| !matches!(c, 'O' | '*' | '.'))) {
+                return Err(format!("{at}: rows must be made of 'O', '*' and '.' only"));
+            }
+            if rows.len() != h || rows.iter().any(|r| r.len() != w) {
+                return Err(format!("{at}: layer {z} does not form the declared {w}x{h} rows"));
+            }
+            for (y, r) in rows.iter().enumerate() {
+                cells.extend(
+                    r.bytes()
+                        .enumerate()
+                        .filter(|&(_, c)| c != b'.')
+                        .map(|(x, _)| (x, y, z)),
+                );
+            }
+        }
+        cells.sort_unstable();
+        out.push(Box3 { dims: (w, h, d), cells });
+        if out.len() > MAX_PATTERNS {
+            return Err(format!("{path}: more than {MAX_PATTERNS} boxes"));
+        }
+    }
+    if out.is_empty() {
+        return Err(format!("{path}: no box"));
     }
     Ok(out)
 }

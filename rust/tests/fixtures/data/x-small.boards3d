@@ -1,0 +1,6 @@
+# boxes for data.dependent3d
+1x1x1: O
+2x1x1: OO
+1x2x2: O . | . O
+2x2x2: O. .. | .. .O
+1x1x1: .

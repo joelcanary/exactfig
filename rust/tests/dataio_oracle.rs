@@ -37,6 +37,14 @@ fn canonical(d: &Data) -> String {
                 parts.extend(b.cells.iter().map(|(x, y)| format!("{x},{y}")));
             }
         }
+        Data::Boxes(boxes) => {
+            parts = vec!["boxes".into(), boxes.len().to_string()];
+            for b in boxes {
+                let (w, h, d) = b.dims;
+                parts.extend([format!("{w}x{h}x{d}"), b.cells.len().to_string()]);
+                parts.extend(b.cells.iter().map(|(x, y, z)| format!("{x},{y},{z}")));
+            }
+        }
         Data::Frames(grids) => {
             parts = vec!["frames".into(), grids.len().to_string()];
             for g in grids {
@@ -79,7 +87,7 @@ fn data_files_read_as_python_reads_them() {
         }
         n += 1;
     }
-    assert!(n >= 900, "only {n} files");
+    assert!(n >= 990, "only {n} files");
     assert!(
         bad.is_empty(),
         "{} of {n} differ:\n{}",

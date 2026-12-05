@@ -38,7 +38,7 @@ pub const MAX_TRAIL_SEGMENTS: i64 = 20_000_000;
 /// |x|, |y|, |z| of a Lorenz orbit that has not blown up.
 pub const LORENZ_BOUND: f64 = 1e6;
 
-fn check_delay(d: i64) -> Result<(), String> {
+pub(crate) fn check_delay(d: i64) -> Result<(), String> {
     if d % 10 != 0 {
         return Err("delay must be a multiple of 10 ms (GIF stores hundredths of a second)".into());
     }

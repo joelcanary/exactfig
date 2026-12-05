@@ -367,7 +367,10 @@ of its 26 neighbours, on the 3D torus or in the box. `distinct` refuses two boxe
 permutations of the axes that keep its sides, with the 8 reflections: 48 for a cube) and the translations of the torus.
 Each point is a unit cube in isometric view, drawn with integer inequalities only and painted in increasing x + y + z;
 `explode` lifts the layers apart, since in isometric view (x, y, z) and (x + 1, y + 1, z + 1) fall on the same place, and
-`repeat` draws several periods. The animation turns one box by quarter turns, building it layer by layer.
+`repeat` draws several periods. The animation turns one box by quarter turns, building it layer by layer. Telling the
+boxes apart has the limit of the boards (10⁸ steps in all), the cubes to paint times the pixels of one cube at most
+4 × 10⁷, and the frames of the animation (turns × layers) count in the pixel budget of every animation; all three are
+checked before any work.
 
 **`data.bits`** draws the terms of a b-file in binary, one per row, the units on the right. `combs`
 (`n:start,step,count; …`) states that the ones of a(n) are exactly at start, start + step, …, count of them, and `ones`
@@ -731,16 +734,16 @@ random animations give Python's GIF bytes and frames, and 1,227 files, crafted o
 error), `palette` (OKLab both ways, the three built-in palettes rebuilt to the
 hex, the nearest colour: 2,320 cases), and `pxmath` and `canvas` (noise, Worley, automata, fractals, curves, dithering,
 Poisson disc, every drawing primitive, shading and outline: 4,203 cases, among them 120 random drawings compared pixel for
-pixel). Twenty-five generators run from recipe to PNG or GIF: `render` with the closed schemas of `registry`, the eight of
+pixel). Twenty-seven generators run from recipe to PNG or GIF: `render` with the closed schemas of `registry`, the eight of
 `forge.*` (stone, terrain and cave tiles, critters, gems, trees, skies, Julia), six of `math.*` (`domain`, `logistic`,
 `ulam`, `modmult`, `fourier`, and `sandpile` with its exact group order, on integers of any size from `bigint`), the
-two that draw data, `data.field` and `data.scatter`, with their input files pinned by SHA-256, `data.dependent` (boards
-of cells checked before they are drawn), the readers of `dataio` (CSV, PGM, NPY and JSON, sequences of grids and
-boards, to the same values and the same messages: 900 random or damaged files) and the exact Delaunay
-triangulation of `scatter`, `draw.annotate` with `compose`, which stacks any of them as layers, and six animations,
-`anim.life`, `anim.wave`, `anim.lorenz`, `anim.diffuse`, `anim.epicycles` and `anim.frames` (grids computed
-elsewhere, by Lean for instance), written as GIF (the same bytes as Python's) or APNG. Their 41 gallery assets give
-the pixels of the manifest, and 1,924 random recipes, more than a third of them invalid
+two that draw data, `data.field` and `data.scatter`, with their input files pinned by SHA-256, `data.dependent` and `data.dependent3d` (boards
+of cells and boxes of cubes checked before they are drawn), the readers of `dataio` (CSV, PGM, NPY and JSON, sequences of grids,
+boards and boxes, to the same values and the same messages: 990 random or damaged files) and the exact Delaunay
+triangulation of `scatter`, `draw.annotate` with `compose`, which stacks any of them as layers, and seven animations,
+`anim.life`, `anim.wave`, `anim.lorenz`, `anim.diffuse`, `anim.epicycles`, `anim.frames` (grids computed
+elsewhere, by Lean for instance) and `anim.dependent3d`, written as GIF (the same bytes as Python's) or APNG. Their 43 gallery assets give
+the pixels of the manifest, and 2,224 random recipes, more than a third of them invalid
 on purpose, give the same pixels or the same error message as Python. Rust is 3 to
 50 times faster on the gallery and about 100 times on a large domain colouring
 (`cargo run --release --example render -- recipe.json out.png`, with `--base DIR` for the folder of the input files). The PNG bytes differ

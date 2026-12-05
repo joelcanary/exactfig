@@ -379,6 +379,137 @@ def write_boards():
     print(f"{path}: {len(lines)} recipes, {bad} refused")
 
 
+# ------------------------------------------------------------------------------------------------ boxes of cubes
+
+BOX_FILES = ["x-mixed.boards3d", "x-dup.boards3d", "x-small.boards3d", "x-empty.boards3d", "x-dense.boards3d",
+             "x-tall.boards3d", "x-big.boards3d", "x-even.boards3d"]
+PER_BOXES = 300
+
+
+def box_files(r):
+    """name -> bytes of the `boards3d` files the 3D generators read: random sets, a set and a moved copy, sides of 1 and
+    2 (a neighbour counts twice on the torus), empty boxes, dense ones, a tall column (many frames), a box too large to
+    tell apart or to paint within the budgets, and the even lattice of the gallery."""
+    def rnd(w, h, d, dens):
+        return tuple(sorted((x, y, z) for z in range(d) for y in range(h) for x in range(w) if r.unit() < dens))
+
+    def text(boxes):
+        out = ["# boxes for data.dependent3d"]
+        for (w, h, d), cells in boxes:
+            on = set(cells)
+            layers = [" ".join("".join("O" if (x, y, z) in on else "." for x in range(w)) for y in range(h))
+                      for z in range(d)]
+            out.append(f"{w}x{h}x{d}: " + " | ".join(layers))
+        return ("\n".join(out) + "\n").encode()
+
+    base = ((3, 3, 3), rnd(3, 3, 3, 0.3))
+    moved = ((3, 3, 3), tuple(sorted(((y + 1) % 3, x, (2 - z + 1) % 3) for x, y, z in base[1])))
+    return {
+        "x-mixed.boards3d": text([((w, h, d), rnd(w, h, d, 0.3)) for w, h, d in [(3, 3, 3), (4, 2, 3), (2, 4, 2),
+                                                                                 (4, 4, 4), (1, 3, 2)]]),
+        "x-dup.boards3d": text([base, ((2, 2, 2), rnd(2, 2, 2, 0.4)), moved]),
+        "x-small.boards3d": text([((1, 1, 1), ((0, 0, 0),)), ((2, 1, 1), ((0, 0, 0), (1, 0, 0))),
+                                  ((1, 2, 2), ((0, 0, 0), (0, 1, 1))), ((2, 2, 2), ((0, 0, 0), (1, 1, 1))),
+                                  ((1, 1, 1), ())]),
+        "x-empty.boards3d": text([((2, 2, 2), ()), ((3, 1, 2), ())]),
+        "x-dense.boards3d": text([((3, 3, 3), rnd(3, 3, 3, 0.8)), ((4, 4, 2), rnd(4, 4, 2, 0.7))]),
+        "x-tall.boards3d": text([((1, 1, 40), tuple((0, 0, z) for z in range(0, 40, 2))), ((2, 1, 12), rnd(2, 1, 12, 0.5))]),
+        "x-big.boards3d": text([((16, 16, 16), tuple((x, y, z) for z in range(16) for y in range(16) for x in range(16)
+                                                     if (x + y + z) % 2 == 0))]),
+        "x-even.boards3d": text([((4, 4, 4), tuple((x, y, z) for z in range(0, 4, 2) for y in range(0, 4, 2)
+                                                   for x in range(0, 4, 2)))]),
+    }
+
+
+def box_recipe(r, shas, truth):
+    gname = r.pick(["data.dependent3d", "data.dependent3d", "anim.dependent3d"])
+    anim = gname.startswith("anim.")
+    rec = anim_recipe(r, gname, shas) if anim else recipe(r, gname)
+    p = rec["params"]
+    path = r.pick(BOX_FILES) if r.below(10) else r.pick(BOARD_FILES + GRID_FILES)
+    if r.below(10):
+        rec["size"] = r.pick([[96 + r.below(200), 96 + r.below(200)], [256, 256], [320, 320], [160, 120]])
+        rec["scale"] = 1 + (r.below(5) == 0)
+    if r.below(4):
+        p["k"] = 26                                 # a random k fails on most random sets: draw them too
+    pops, count = truth.get(path, ([], 0))
+    k = r.below(10)
+    if k < 6:
+        p["count"] = 0
+    elif k < 9:
+        p["count"] = count
+    if r.below(10):
+        p["population"] = 0
+    elif pops and r.below(2):
+        p["population"] = pops[0]
+    if r.below(10) < 9 and not anim:
+        p["columns"] = r.pick([0, 0, 0, 1, 2, 5])
+    if r.below(10) < 8:
+        p["padding"] = r.below(4)
+    if r.below(10) < 6:
+        p["max_unit"] = r.pick([0, 0, 1, 2, 5])
+    if anim:
+        p["hold"] = 1 + r.below(4)
+        if r.below(10) < 9:
+            p["box"] = 1 + r.below(max(1, len(pops)) + (r.below(5) == 0))   # now and then one past the end
+        if path == "x-tall.boards3d" and r.below(2):   # 4 turns × 160 layers of 320²: over the pixel budget
+            p.update(repeat=4, build=True, turns=4, box=1)
+            rec.update(size=[320, 320], scale=1)
+        for key in ("frames",):
+            p.pop(key, None)
+    if r.below(10) < 9:                             # a recipe just under the budgets costs Python seconds
+        p["repeat"] = r.pick([1, 1, 1, 2])
+    if r.below(10) < 8:
+        p["explode"] = r.pick([0, 0, 0, 1, 2])
+    if path == "x-big.boards3d":                     # 2048 cubes: either small, or far over the budgets
+        rec["scale"] = 1
+        if r.below(2):
+            rec["size"], p["repeat"] = [2048 if not anim else 1024] * 2, 4
+        else:
+            rec["size"], p["repeat"] = [256, 256], 1
+    inp = {"path": path, "sha256": shas[path]}
+    if r.below(8):
+        inp["format"] = "boards3d"
+    elif r.below(2):
+        inp["format"] = r.pick(["boards", "json", "csv", ""])
+    if r.below(15) == 0:
+        inp["sha256"] = shas[r.pick(BOX_FILES)]
+    rec["input"] = inp
+    return rec
+
+
+def write_boxes():
+    r = SplitMix(0x5EED_000E)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        files = box_files(r)
+        shas, truth = {}, {}
+        for name, raw in files.items():
+            with open(os.path.join(DATA_BASE, name), "wb") as fh:
+                fh.write(raw)
+            shas[name] = hashlib.sha256(raw).hexdigest()
+            boxes = dataio.read_boards3d(os.path.join(DATA_BASE, name)).boxes
+            truth[name] = ([len(c) for _, c in boxes], len(boxes))
+        for name in BOARD_FILES + GRID_FILES + POINT_FILES + FRAME_FILES:
+            with open(os.path.join(DATA_BASE, name), "rb") as fh:
+                shas[name] = hashlib.sha256(fh.read()).hexdigest()
+        lines = []
+        for _ in range(PER_BOXES):
+            rec = box_recipe(r, shas, truth)
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            res = anim_outcome(rec, DATA_BASE) if rec["generator"].startswith("anim.") else outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+    finally:
+        os.chdir(here)
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_boxes.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    bad = sum(1 for x in lines if "\terr:" in x)
+    print(f"{path}: {len(lines)} recipes, {bad} refused")
+
+
 # ------------------------------------------------------------------------------------------------ animations
 
 ANIMS = ["anim.life", "anim.wave", "anim.lorenz", "anim.diffuse", "anim.epicycles", "anim.frames"]
@@ -748,6 +879,7 @@ def main():
     write_layers()
     write_anims()
     write_boards()
+    write_boxes()
 
 
 if __name__ == "__main__":
