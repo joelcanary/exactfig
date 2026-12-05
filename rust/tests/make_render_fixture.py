@@ -1843,6 +1843,44 @@ def write_catalogs():
         print(f"{path}: {len(rows)} lines, {bad} refused")
 
 
+def names():
+    """Names that repr() quotes in different ways on different Pythons (U+10D41, new in Unicode 16), or that need an
+    escape (a quote, DEL, NEL), in every message of a recipe that quotes a key, path, format, palette or colour."""
+    out = []
+    for t in ["n" + chr(0xF1) + chr(0x10D41), "it's", "a" + chr(0x7F) + chr(0x85) + '"']:
+        ulam = {"generator": "math.ulam", "seed": 1}
+        field = {"generator": "data.field", "seed": 1}
+        out += [
+            {**ulam, t: 1},
+            {**ulam, "params": {t: 1}},
+            {**ulam, "palette": t},
+            {**ulam, "palette": {"colors": ["#" + t * 2]}},
+            {**ulam, "palette": {"colors": ["#000000"], t: 1}},
+            {"generator": "forge.tile.cave", "seed": 1, "params": {"ramp": t}},
+            {**field, "input": {"path": "../" + t}},
+            {**field, "input": {"path": t + ".csv"}},
+            {**field, "input": {"path": t + ".csv", "sha256": "0" * 64}},
+            {**field, "input": {"path": "a.csv", "format": t}},
+        ]
+    return out
+
+
+def write_names():
+    """fixtures/render_names.txt: the recipes of names(), all refused, and Python's message for each. The recipes are
+    written with JSON escapes (ensure_ascii) and the messages quote with ascii(), so the file holds no control
+    character."""
+    lines = []
+    for rec in names():
+        text = json.dumps(rec, sort_keys=True, separators=(",", ":"))
+        res = outcome(rec)
+        assert res.startswith("err:") and "\t" not in text and "\n" not in res, (text, res)
+        lines.append(f"{text}\t{res}")
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_names.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print(f"{path}: {len(lines)} recipes, all refused")
+
+
 def main():
     r = SplitMix(0x5EED_0005)
     lines = []
@@ -1868,6 +1906,7 @@ def main():
     write_ranks()
     write_pratts()
     write_catalogs()
+    write_names()
 
 
 if __name__ == "__main__":

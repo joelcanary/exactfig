@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Fixed: the other messages that quote text from a recipe, a file name or the command line used repr() too**, and
+  gave two messages for one recipe as the refused parameter value did: unknown recipe keys, parameters and generators,
+  input and output paths, data formats, palette names, ramps and colours, `--out-dir`, `--set`, `--date` and
+  `--license`. They quote it with ascii() now, in Python and in Rust (tests/test_ascii_messages.py); 30 recipes with
+  such names give the same message in Rust (render_names.txt).
+
 - **Rust port: `data.catalog`**, with the `catalog` reader of `dataio`. The two gallery pictures come out with the same
   pixels, 5 to 7 times faster than Python; 400 random recipes (Conway's still lifes and pseudo still lifes, oscillators
   of period 2, 3 and 15, ships and gliders, the gallery's 49 still lifes under Move, cells kept by S0, rules that grow

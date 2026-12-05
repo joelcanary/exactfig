@@ -36,7 +36,7 @@ from .render import load_recipe, output_name, render
 
 def _render(files, out_dir, data_dir):
     if os.path.exists(out_dir) and not os.path.isdir(out_dir):
-        raise ValueError(f"--out-dir {out_dir!r} is a file, not a folder")
+        raise ValueError(f"--out-dir {ascii(out_dir)} is a file, not a folder")
     for rf in files:
         recipe = load_recipe(rf)
         out = render(recipe, data_dir)
@@ -109,7 +109,7 @@ def _edit(rf, sets, out_path, data_dir):
     for item in sets:
         key, sep, raw = item.partition("=")
         if not sep or not key:
-            raise ValueError(f"--set {item!r}: use KEY=VALUE")
+            raise ValueError(f"--set {ascii(item)}: use KEY=VALUE")
         try:
             value = json.loads(raw)
         except json.JSONDecodeError:

@@ -1,0 +1,30 @@
+{"generator":"math.ulam","n\u00f1\ud803\udd41":1,"seed":1}	err:unknown recipe keys ['n\xf1\U00010d41']
+{"generator":"math.ulam","params":{"n\u00f1\ud803\udd41":1},"seed":1}	err:math.ulam: unknown params ['n\xf1\U00010d41'] (known: ['background', 'mode', 'modulus', 'ramp'])
+{"generator":"math.ulam","palette":"n\u00f1\ud803\udd41","seed":1}	err:unknown palette 'n\xf1\U00010d41' (built-in: mf32, mono4, sci)
+{"generator":"math.ulam","palette":{"colors":["#n\u00f1\ud803\udd41n\u00f1\ud803\udd41"]},"seed":1}	err:bad colour 'n\xf1\U00010d41n\xf1\U00010d41': use #rrggbb
+{"generator":"math.ulam","palette":{"colors":["#000000"],"n\u00f1\ud803\udd41":1},"seed":1}	err:palette object: unknown keys ['n\xf1\U00010d41'] (it takes name, colors and ramps)
+{"generator":"forge.tile.cave","params":{"ramp":"n\u00f1\ud803\udd41"},"seed":1}	err:param 'ramp': 'n\xf1\U00010d41' is not a valid str from ['stone', 'moss', 'sea', 'ember', 'sun', 'dusk', 'ink', 'bone', 'grey', 'all']
+{"generator":"data.field","input":{"path":"../n\u00f1\ud803\udd41"},"seed":1}	err:input path '../n\xf1\U00010d41' must be relative, with '/', and stay inside its folder
+{"generator":"data.field","input":{"path":"n\u00f1\ud803\udd41.csv"},"seed":1}	err:input 'n\xf1\U00010d41.csv' not found under '.'
+{"generator":"data.field","input":{"path":"n\u00f1\ud803\udd41.csv","sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"seed":1}	err:input 'n\xf1\U00010d41.csv' not found under '.'
+{"generator":"data.field","input":{"format":"n\u00f1\ud803\udd41","path":"a.csv"},"seed":1}	err:data.field: format 'n\xf1\U00010d41' cannot hold grid data (use one of csv, pgm, npy, json)
+{"generator":"math.ulam","it's":1,"seed":1}	err:unknown recipe keys ["it's"]
+{"generator":"math.ulam","params":{"it's":1},"seed":1}	err:math.ulam: unknown params ["it's"] (known: ['background', 'mode', 'modulus', 'ramp'])
+{"generator":"math.ulam","palette":"it's","seed":1}	err:unknown palette "it's" (built-in: mf32, mono4, sci)
+{"generator":"math.ulam","palette":{"colors":["#it'sit's"]},"seed":1}	err:bad colour "it'sit's": use #rrggbb
+{"generator":"math.ulam","palette":{"colors":["#000000"],"it's":1},"seed":1}	err:palette object: unknown keys ["it's"] (it takes name, colors and ramps)
+{"generator":"forge.tile.cave","params":{"ramp":"it's"},"seed":1}	err:param 'ramp': "it's" is not a valid str from ['stone', 'moss', 'sea', 'ember', 'sun', 'dusk', 'ink', 'bone', 'grey', 'all']
+{"generator":"data.field","input":{"path":"../it's"},"seed":1}	err:input path "../it's" must be relative, with '/', and stay inside its folder
+{"generator":"data.field","input":{"path":"it's.csv"},"seed":1}	err:input "it's.csv" not found under '.'
+{"generator":"data.field","input":{"path":"it's.csv","sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"seed":1}	err:input "it's.csv" not found under '.'
+{"generator":"data.field","input":{"format":"it's","path":"a.csv"},"seed":1}	err:data.field: format "it's" cannot hold grid data (use one of csv, pgm, npy, json)
+{"a\u007f\u0085\"":1,"generator":"math.ulam","seed":1}	err:unknown recipe keys ['a\x7f\x85"']
+{"generator":"math.ulam","params":{"a\u007f\u0085\"":1},"seed":1}	err:math.ulam: unknown params ['a\x7f\x85"'] (known: ['background', 'mode', 'modulus', 'ramp'])
+{"generator":"math.ulam","palette":"a\u007f\u0085\"","seed":1}	err:unknown palette 'a\x7f\x85"' (built-in: mf32, mono4, sci)
+{"generator":"math.ulam","palette":{"colors":["#a\u007f\u0085\"a\u007f\u0085\""]},"seed":1}	err:bad colour 'a\x7f\x85"a\x7f\x85"': use #rrggbb
+{"generator":"math.ulam","palette":{"a\u007f\u0085\"":1,"colors":["#000000"]},"seed":1}	err:palette object: unknown keys ['a\x7f\x85"'] (it takes name, colors and ramps)
+{"generator":"forge.tile.cave","params":{"ramp":"a\u007f\u0085\""},"seed":1}	err:param 'ramp': 'a\x7f\x85"' is not a valid str from ['stone', 'moss', 'sea', 'ember', 'sun', 'dusk', 'ink', 'bone', 'grey', 'all']
+{"generator":"data.field","input":{"path":"../a\u007f\u0085\""},"seed":1}	err:input path '../a\x7f\x85"' must be relative, with '/', and stay inside its folder
+{"generator":"data.field","input":{"path":"a\u007f\u0085\".csv"},"seed":1}	err:input 'a\x7f\x85".csv' not found under '.'
+{"generator":"data.field","input":{"path":"a\u007f\u0085\".csv","sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"seed":1}	err:input 'a\x7f\x85".csv' not found under '.'
+{"generator":"data.field","input":{"format":"a\u007f\u0085\"","path":"a.csv"},"seed":1}	err:data.field: format 'a\x7f\x85"' cannot hold grid data (use one of csv, pgm, npy, json)

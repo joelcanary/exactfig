@@ -1480,5 +1480,5 @@ def load(path: str, shape: str, fmt: str | None = None):
     else:
         raise AssertionError(shape)
     if f not in readers:
-        raise DataError(f"{path}: {f!r} cannot hold {shape} data (use one of {', '.join(readers)})")
+        raise DataError(f"{path}: {ascii(f)} cannot hold {shape} data (use one of {', '.join(readers)})")
     return readers[f](path)

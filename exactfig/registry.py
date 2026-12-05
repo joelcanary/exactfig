@@ -128,7 +128,7 @@ class Generator:
             raise ValueError(f"{self.name}: params must be an object")
         unknown = set(given) - set(self.params)
         if unknown:
-            raise ValueError(f"{self.name}: unknown params {sorted(unknown)} (known: {sorted(self.params)})")
+            raise ValueError(f"{self.name}: unknown params {ascii(sorted(unknown))} (known: {sorted(self.params)})")
         return {k: spec.check(k, given[k]) if k in given else spec.default for k, spec in self.params.items()}
 
     def code_sha256(self) -> str:
@@ -664,5 +664,5 @@ def get(name: str) -> Generator:
     """The generator called `name`; ValueError listing the known names if there is none."""
     reg = all_generators()
     if not isinstance(name, str) or name not in reg:     # a list raised TypeError (unhashable)
-        raise ValueError(f"unknown generator {name!r} (known: {', '.join(reg)})")
+        raise ValueError(f"unknown generator {ascii(name)} (known: {', '.join(reg)})")
     return reg[name]

@@ -83,9 +83,9 @@ def build(manifest_path: str, date: str | None = None, license_id: str | None = 
     try:
         datetime.date.fromisoformat(date)
     except ValueError:
-        raise ValueError(f"--date {date!r} is not an ISO 8601 date (YYYY-MM-DD)") from None
+        raise ValueError(f"--date {ascii(date)} is not an ISO 8601 date (YYYY-MM-DD)") from None
     if license_id and not SPDX.match(license_id):
-        raise ValueError(f"--license {license_id!r} is not an SPDX identifier (e.g. Apache-2.0, CC-BY-4.0)")
+        raise ValueError(f"--license {ascii(license_id)} is not an SPDX identifier (e.g. Apache-2.0, CC-BY-4.0)")
     if author is not None and not (author.strip() and len(author) <= 200 and "\n" not in author):
         raise ValueError("--author: a name (one line, up to 200 characters) or an ORCID URL")
     base = os.path.dirname(os.path.abspath(manifest_path))

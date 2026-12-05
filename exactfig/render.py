@@ -75,17 +75,17 @@ def _input(gen, inp, base) -> dict:
     parts = path.split("/")
     if (not path or len(path) > 256 or path.startswith("/") or "\\" in path or ":" in path
             or any(s in ("", ".", "..") for s in parts)):
-        raise ValueError(f"input path {path!r} must be relative, with '/', and stay inside its folder")
+        raise ValueError(f"input path {ascii(path)} must be relative, with '/', and stay inside its folder")
     fmt = dataio.format_of(path, inp.get("format"))
     allowed = dataio.FORMATS[gen.data]
     if fmt not in allowed:
-        raise ValueError(f"{gen.name}: format {fmt!r} cannot hold {gen.data} data (use one of {', '.join(allowed)})")
+        raise ValueError(f"{gen.name}: format {ascii(fmt)} cannot hold {gen.data} data (use one of {', '.join(allowed)})")
     sha = inp.get("sha256")
     if sha is None:
         if base is None:
-            raise ValueError(f"input {path!r}: give its sha256, or render it from the folder that holds it")
+            raise ValueError(f"input {ascii(path)}: give its sha256, or render it from the folder that holds it")
         if not os.path.isfile(_under(base, path)):           # else open() raises FileNotFoundError, not a message
-            raise ValueError(f"input {path!r} not found under {base!r}")
+            raise ValueError(f"input {ascii(path)} not found under {ascii(base)}")
         sha = dataio.sha256_file(_under(base, path))
     elif not isinstance(sha, str) or not _HEX64.fullmatch(sha):   # match() with $ took a trailing newline
         raise ValueError("input sha256 must be 64 lowercase hex digits")
@@ -127,7 +127,7 @@ def normalize(recipe: dict, base: str | None = None) -> dict:
         raise ValueError("a recipe is a JSON object")
     unknown = set(recipe) - RECIPE_KEYS
     if unknown:
-        raise ValueError(f"unknown recipe keys {sorted(unknown)}")
+        raise ValueError(f"unknown recipe keys {ascii(sorted(unknown))}")
     gen = registry.get(recipe.get("generator", ""))
     seed = _seed(recipe.get("seed"))
     if gen.name == "compose":
@@ -158,7 +158,7 @@ def normalize(recipe: dict, base: str | None = None) -> dict:
     else:
         for k in ("palette", "size", "scale"):
             if k in recipe:
-                raise ValueError(f"{gen.name} does not take {k!r}")
+                raise ValueError(f"{gen.name} does not take {ascii(k)}")
     return out
 
 
@@ -186,10 +186,10 @@ def _under(base: str, path: str) -> str:
 def _load(gen, inp, base):
     path = _under(base, inp["path"])
     if not os.path.isfile(path):
-        raise ValueError(f"input {inp['path']!r} not found under {base!r}")
+        raise ValueError(f"input {ascii(inp['path'])} not found under {ascii(base)}")
     got = dataio.sha256_file(path)
     if got != inp["sha256"]:
-        raise ValueError(f"input {inp['path']!r} changed: sha256 {got[:16]}…, the recipe pins {inp['sha256'][:16]}…")
+        raise ValueError(f"input {ascii(inp['path'])} changed: sha256 {got[:16]}…, the recipe pins {inp['sha256'][:16]}…")
     data = dataio.load(path, gen.data, inp["format"])
     return data, {**inp, "bytes": os.path.getsize(path), **data.describe()}
 
@@ -281,11 +281,11 @@ def output_name(name, kind: str) -> str:
     parts = name.split("/")
     if (not name or len(name) > 256 or name.startswith("/") or "\\" in name or ":" in name
             or any(s in ("", ".", "..") for s in parts)):
-        raise ValueError(f"output {name!r} must be relative, with '/', and stay inside its folder")
+        raise ValueError(f"output {ascii(name)} must be relative, with '/', and stay inside its folder")
     ext = posixpath.splitext(name)[1].lower()
     if ext not in OUTPUT_EXTENSIONS[kind]:
         what = {"image": "an image", "animation": "an animation", "midi": "a MIDI file"}[kind]
-        raise ValueError(f"output {name!r}: {what} is written as {' or '.join(OUTPUT_EXTENSIONS[kind])}")
+        raise ValueError(f"output {ascii(name)}: {what} is written as {' or '.join(OUTPUT_EXTENSIONS[kind])}")
     return name
 
 

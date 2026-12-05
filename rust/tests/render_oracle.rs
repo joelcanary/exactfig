@@ -183,6 +183,25 @@ fn schema_edges_render() {
 }
 
 #[test]
+fn quoted_names_match_python() {
+    // fixtures/render_names.txt: names that repr() quotes differently on different Pythons, or that need an escape, in
+    // every message that quotes a key, path, format, palette or colour: ascii() in Python, py_ascii in Rust
+    let text = include_str!("fixtures/render_names.txt");
+    let mut n = 0;
+    for line in text.lines() {
+        let (rec, want) = line.split_once('\t').expect("recipe TAB outcome");
+        let recipe = json::parse(rec).unwrap();
+        let got = match render::render(&recipe, ".") {
+            Ok(r) => format!("ok:{}", r.content_sha256),
+            Err(e) => format!("err:{e}"),
+        };
+        assert_eq!(got, want, "{rec}");
+        n += 1;
+    }
+    assert_eq!(n, 30);
+}
+
+#[test]
 fn random_recipes_match_python() {
     // fixtures/render.txt: random recipes (some invalid on purpose) and what Python gave: ok:<content sha> or err:<message>
     let text = include_str!("fixtures/render.txt");

@@ -9,6 +9,7 @@ use crate::forge;
 use crate::forge::motion::Frames;
 use crate::json::{py_str_repr, Json};
 use crate::palette::Palette;
+use crate::pystr::py_ascii;
 use std::sync::Arc;
 
 /// A bound of a parameter, printed as Python prints the literal in registry.py (`1`, `0.0`, `512.0`).
@@ -335,7 +336,7 @@ impl Generator {
             unknown.sort();
             let mut known: Vec<&str> = self.params.iter().map(|(n, _)| *n).collect();
             known.sort();
-            let list = |v: &[&str]| format!("[{}]", v.iter().map(|s| py_str_repr(s)).collect::<Vec<_>>().join(", "));
+            let list = |v: &[&str]| format!("[{}]", v.iter().map(|s| py_ascii(s)).collect::<Vec<_>>().join(", "));
             return Err(format!(
                 "{}: unknown params {} (known: {})",
                 self.name,
@@ -1156,12 +1157,12 @@ pub fn get(name: &str) -> Result<Generator, String> {
         return Ok(g);
     }
     if NOT_PORTED.contains(&name) {
-        return Err(format!("generator {} is not ported to Rust yet", py_str_repr(name)));
+        return Err(format!("generator {} is not ported to Rust yet", py_ascii(name)));
     }
     let names: Vec<&str> = all().iter().map(|g| g.name).collect();
     Err(format!(
         "unknown generator {} (known in Rust so far: {})",
-        py_str_repr(name),
+        py_ascii(name),
         names.join(", ")
     ))
 }

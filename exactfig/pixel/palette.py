@@ -70,7 +70,7 @@ def from_hex(h: str) -> tuple[int, int, int]:
     """RGB triple of '#rrggbb'."""
     h = h.lstrip("#")
     if len(h) != 6 or any(c not in "0123456789abcdefABCDEF" for c in h):
-        raise ValueError(f"bad colour {h!r}: use #rrggbb")
+        raise ValueError(f"bad colour {ascii(h)}: use #rrggbb")
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
@@ -199,7 +199,7 @@ class Palette:
 
     def ramp(self, name: str) -> list[int]:
         if name not in self.ramps:
-            raise ValueError(f"palette {self.name} has no ramp {name!r} (has: {', '.join(self.ramps)})")
+            raise ValueError(f"palette {self.name} has no ramp {ascii(name)} (has: {', '.join(self.ramps)})")
         return self.ramps[name]
 
     def nearest(self, rgb, among: list[int] | None = None) -> int:
@@ -222,7 +222,7 @@ class Palette:
 def builtin(name: str) -> Palette:
     """A built-in palette (frozen colours, ramps from its builder)."""
     if name not in _FROZEN:
-        raise ValueError(f"unknown palette {name!r} (built-in: {', '.join(_FROZEN)})")
+        raise ValueError(f"unknown palette {ascii(name)} (built-in: {', '.join(_FROZEN)})")
     _, ramps = _BUILDERS[name]()
     return Palette(name, _FROZEN[name], ramps)
 
@@ -234,7 +234,7 @@ def get(spec) -> Palette:
     if isinstance(spec, dict):
         extra = set(spec) - {"name", "colors", "ramps"}
         if extra:
-            raise ValueError(f"palette object: unknown keys {sorted(extra)} (it takes name, colors and ramps)")
+            raise ValueError(f"palette object: unknown keys {ascii(sorted(extra))} (it takes name, colors and ramps)")
         colors, ramps, name = spec.get("colors"), spec.get("ramps"), spec.get("name", "custom")
         if not isinstance(colors, list) or not all(isinstance(c, str) for c in colors):
             raise ValueError('palette object needs "colors": ["#rrggbb", …]')

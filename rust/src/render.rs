@@ -10,9 +10,10 @@ use crate::anim;
 use crate::canvas::Canvas;
 use crate::dataio;
 use crate::forge::motion::Frames;
-use crate::json::{py_str_repr, Json};
+use crate::json::Json;
 use crate::palette::{self, Palette, Ramps};
 use crate::png;
+use crate::pystr::py_ascii;
 use crate::registry::{self, Draw, Generator, Params};
 use crate::sha256;
 use std::sync::Arc;
@@ -126,7 +127,7 @@ fn input_of(gen: &Generator, shape: &str, inp: Option<&Json>, base: Option<&str>
     {
         return Err(format!(
             "input path {} must be relative, with '/', and stay inside its folder",
-            py_str_repr(path)
+            py_ascii(path)
         ));
     }
     let allowed = dataio::formats(shape);
@@ -137,7 +138,7 @@ fn input_of(gen: &Generator, shape: &str, inp: Option<&Json>, base: Option<&str>
                 return Err(format!(
                     "{}: format {} cannot hold {shape} data (use one of {})",
                     gen.name,
-                    other.py_repr(),
+                    other.py_ascii(),
                     allowed.join(", ")
                 ))
             }
@@ -148,7 +149,7 @@ fn input_of(gen: &Generator, shape: &str, inp: Option<&Json>, base: Option<&str>
                 return Err(format!(
                     "{}: format {} cannot hold {shape} data (use one of {})",
                     gen.name,
-                    py_str_repr(f),
+                    py_ascii(f),
                     allowed.join(", ")
                 ));
             }
@@ -160,16 +161,12 @@ fn input_of(gen: &Generator, shape: &str, inp: Option<&Json>, base: Option<&str>
             let Some(base) = base else {
                 return Err(format!(
                     "input {}: give its sha256, or render it from the folder that holds it",
-                    py_str_repr(path)
+                    py_ascii(path)
                 ));
             };
             let full = join(base, path);
             if !std::path::Path::new(&full).is_file() {
-                return Err(format!(
-                    "input {} not found under {}",
-                    py_str_repr(path),
-                    py_str_repr(base)
-                ));
+                return Err(format!("input {} not found under {}", py_ascii(path), py_ascii(base)));
             }
             sha256_file(&full)?
         }
@@ -191,15 +188,15 @@ pub fn load_input(inp: &Input, shape: &str, base: &str) -> Result<dataio::Data, 
     if !std::path::Path::new(&path).is_file() {
         return Err(format!(
             "input {} not found under {}",
-            py_str_repr(&inp.path),
-            py_str_repr(base)
+            py_ascii(&inp.path),
+            py_ascii(base)
         ));
     }
     let got = sha256_file(&path)?;
     if got != inp.sha256 {
         return Err(format!(
             "input {} changed: sha256 {}…, the recipe pins {}…",
-            py_str_repr(&inp.path),
+            py_ascii(&inp.path),
             &got[..16],
             &inp.sha256[..16]
         ));
@@ -371,7 +368,7 @@ fn layers_of(layers: Option<&Json>, base: Option<&str>, parent_seed: Option<&Jso
         if !keys_ok {
             let mut keys = LAYER_KEYS.to_vec();
             keys.sort();
-            let keys = keys.iter().map(|s| py_str_repr(s)).collect::<Vec<_>>().join(", ");
+            let keys = keys.iter().map(|s| py_ascii(s)).collect::<Vec<_>>().join(", ");
             return Err(format!(
                 "layer {k}: keys must be among [{keys}] (palette, size and scale come from the parent)"
             ));
@@ -379,7 +376,7 @@ fn layers_of(layers: Option<&Json>, base: Option<&str>, parent_seed: Option<&Jso
         let name = match layer.get("generator") {
             None => "",
             Some(Json::Str(name)) => name.as_str(),
-            Some(other) => return Err(format!("unknown generator {}", other.py_repr())),
+            Some(other) => return Err(format!("unknown generator {}", other.py_ascii())),
         };
         let not_image = || format!("layer {k}: {name} is not an image generator");
         let gen = match registry::get(name) {
@@ -442,7 +439,7 @@ pub fn palette_of(spec: &Json) -> Result<Palette, String> {
                 .collect();
             if !extra.is_empty() {
                 extra.sort();
-                let list = extra.iter().map(|s| py_str_repr(s)).collect::<Vec<_>>().join(", ");
+                let list = extra.iter().map(|s| py_ascii(s)).collect::<Vec<_>>().join(", ");
                 return Err(format!(
                     "palette object: unknown keys [{list}] (it takes name, colors and ramps)"
                 ));
@@ -496,13 +493,13 @@ pub fn normalize(recipe: &Json, base: Option<&str>) -> Result<Normal, String> {
         .collect();
     if !unknown.is_empty() {
         unknown.sort();
-        let list = unknown.iter().map(|s| py_str_repr(s)).collect::<Vec<_>>().join(", ");
+        let list = unknown.iter().map(|s| py_ascii(s)).collect::<Vec<_>>().join(", ");
         return Err(format!("unknown recipe keys [{list}]"));
     }
     let gen = match recipe.get("generator") {
         None => registry::get("")?,
         Some(Json::Str(name)) => registry::get(name)?,
-        Some(other) => return Err(format!("unknown generator {}", other.py_repr())),
+        Some(other) => return Err(format!("unknown generator {}", other.py_ascii())),
     };
     let seed = seed_text(recipe.get("seed"))?;
     let (params, input, layers) = if gen.name == "compose" {

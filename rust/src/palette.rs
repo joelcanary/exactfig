@@ -8,6 +8,7 @@
 //! `round` (ties to even), and Python's `max`/`min`, which return the first argument on a tie.
 
 use crate::fmath as fm;
+use crate::pystr::py_ascii;
 use std::fmt;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -102,7 +103,7 @@ pub fn to_hex(rgb: [f64; 3]) -> String {
 pub fn from_hex(h: &str) -> Result<[u8; 3], PaletteError> {
     let t = h.trim_start_matches('#');
     if t.len() != 6 || !t.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err(PaletteError(format!("bad colour '{t}': use #rrggbb")));
+        return Err(PaletteError(format!("bad colour {}: use #rrggbb", py_ascii(t))));
     }
     let p = |i: usize| u8::from_str_radix(&t[i..i + 2], 16).unwrap();
     Ok([p(0), p(2), p(4)])
@@ -344,8 +345,9 @@ impl Palette {
             None => {
                 let has: Vec<&str> = self.ramps.iter().map(|(k, _)| k.as_str()).collect();
                 Err(PaletteError(format!(
-                    "palette {} has no ramp '{name}' (has: {})",
+                    "palette {} has no ramp {} (has: {})",
                     self.name,
+                    py_ascii(name),
                     has.join(", ")
                 )))
             }
@@ -382,7 +384,8 @@ pub fn builtin(name: &str) -> Result<Palette, PaletteError> {
         "sci" => (SCI.iter().map(|s| s.to_string()).collect(), build_sci().1),
         _ => {
             return Err(PaletteError(format!(
-                "unknown palette '{name}' (built-in: {})",
+                "unknown palette {} (built-in: {})",
+                py_ascii(name),
                 builtin_names().join(", ")
             )))
         }

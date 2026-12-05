@@ -193,7 +193,7 @@ pub fn load_bytes(path: &str, raw: &[u8], shape: &str, fmt: &str) -> Result<Data
         ("patterns", "catalog") => read_catalog(path, raw).map(Data::Patterns),
         _ => Err(format!(
             "{path}: {} cannot hold {shape} data (use one of {})",
-            crate::json::py_str_repr(fmt),
+            crate::pystr::py_ascii(fmt),
             formats(shape).join(", ")
         )),
     }
