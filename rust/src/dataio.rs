@@ -15,6 +15,9 @@ pub const MAX_BYTES: u64 = 64 * 1024 * 1024;
 pub const MAX_CELLS: u64 = 4096 * 4096;
 /// Frames of a `frames` file.
 pub const MAX_FRAMES: usize = 1000;
+/// Boards (patterns, boxes) in one file, and the longest side of a board.
+pub const MAX_PATTERNS: usize = 100_000;
+pub const MAX_PATTERN_SIDE: usize = 256;
 pub const MAX_POINTS: usize = 200_000;
 pub const MAX_DIGITS: usize = 4000;
 pub const MAX_JSON_DEPTH: usize = 64;
@@ -66,6 +69,16 @@ pub enum Data {
     Points(Points),
     /// A sequence of grids of one shape (`io.Frames`; the file's other keys are metadata, not read here).
     Frames(Vec<Grid>),
+    /// Boards of cells in file order (`io.Boards`).
+    Boards(Vec<Board>),
+}
+
+/// A board of a `boards` file: its declared size and its points (x, y), sorted, 0 <= x < w, 0 <= y < h.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Board {
+    pub w: usize,
+    pub h: usize,
+    pub cells: Vec<(usize, usize)>,
 }
 
 /// The formats a shape of data can be read from (`io.FORMATS`), for the shapes ported so far.
@@ -74,6 +87,7 @@ pub fn formats(shape: &str) -> &'static [&'static str] {
         "grid" => &GRID_FORMATS,
         "points" => &POINT_FORMATS,
         "frames" => &["json"],
+        "boards" => &["boards"],
         _ => &[],
     }
 }
@@ -122,6 +136,7 @@ pub fn load_bytes(path: &str, raw: &[u8], shape: &str, fmt: &str) -> Result<Data
         ("points", "csv") => read_points_csv(path, raw).map(Data::Points),
         ("points", "json") => read_points_json(path, raw).map(Data::Points),
         ("frames", "json") => read_frames_json(path, raw).map(Data::Frames),
+        ("boards", "boards") => read_boards(path, raw).map(Data::Boards),
         _ => Err(format!(
             "{path}: {} cannot hold {shape} data (use one of {})",
             crate::json::py_str_repr(fmt),
@@ -132,6 +147,81 @@ pub fn load_bytes(path: &str, raw: &[u8], shape: &str, fmt: &str) -> Result<Data
 
 fn text(raw: &[u8], path: &str) -> Result<String, String> {
     json::decode_text(raw, path).map_err(|e| e.0)
+}
+
+// ------------------------------------------------------------------------------------------------ boards of cells
+
+/// `io._side`: the number the digits make, or 10^6 for more than six digits (any such side is refused).
+fn side(digits: &str) -> usize {
+    let d = digits.trim_start_matches('0');
+    if d.len() > 6 {
+        1_000_000
+    } else {
+        d.parse().unwrap_or(0)
+    }
+}
+
+/// `io._SIZE` and `io._SIZE3`: ASCII digits joined by `x`, `parts` numbers, nothing else.
+fn sizes(head: &str, parts: usize) -> Option<Vec<usize>> {
+    let groups: Vec<&str> = head.split('x').collect();
+    if groups.len() != parts
+        || groups
+            .iter()
+            .any(|g| g.is_empty() || !g.bytes().all(|c| c.is_ascii_digit()))
+    {
+        return None;
+    }
+    Some(groups.iter().map(|g| side(g)).collect())
+}
+
+/// `io.read_boards`: one board per line, `WxH: row row …`, `O`/`*` a point, `.` empty; `#` or `!` starts a comment.
+pub fn read_boards(path: &str, raw: &[u8]) -> Result<Vec<Board>, String> {
+    let text = text(raw, path)?;
+    let mut out = Vec::new();
+    for (k, raw_line) in splitlines(&text).into_iter().enumerate() {
+        let line = strip(raw_line);
+        if line.is_empty() || line.starts_with(['#', '!']) {
+            continue;
+        }
+        let at = format!("{path}, line {}", k + 1);
+        let Some(colon) = line.find(':') else {
+            return Err(format!("{at}: a board starts with its size, WxH:"));
+        };
+        let (head, body) = (strip(&line[..colon]), strip(&line[colon + 1..]));
+        let Some(wh) = sizes(head, 2) else {
+            return Err(format!("{at}: {} before ':' must be WxH", py_ascii(head)));
+        };
+        let (w, h) = (wh[0], wh[1]);
+        if !(1..=MAX_PATTERN_SIDE).contains(&w) || !(1..=MAX_PATTERN_SIDE).contains(&h) {
+            return Err(format!("{at}: a board side must be between 1 and {MAX_PATTERN_SIDE}"));
+        }
+        let rows = split_ws(body);
+        if rows.iter().any(|r| r.chars().any(|c| !matches!(c, 'O' | '*' | '.'))) {
+            return Err(format!("{at}: rows must be made of 'O', '*' and '.' only"));
+        }
+        if rows.len() != h || rows.iter().any(|r| r.len() != w) {
+            return Err(format!("{at}: the rows do not form the declared {w}x{h} board"));
+        }
+        let mut cells: Vec<(usize, usize)> = rows
+            .iter()
+            .enumerate()
+            .flat_map(|(y, r)| {
+                r.bytes()
+                    .enumerate()
+                    .filter(|&(_, c)| c != b'.')
+                    .map(move |(x, _)| (x, y))
+            })
+            .collect();
+        cells.sort_unstable();
+        out.push(Board { w, h, cells });
+        if out.len() > MAX_PATTERNS {
+            return Err(format!("{path}: more than {MAX_PATTERNS} boards"));
+        }
+    }
+    if out.is_empty() {
+        return Err(format!("{path}: no board"));
+    }
+    Ok(out)
 }
 
 // ------------------------------------------------------------------------------------------------ numbers and tables

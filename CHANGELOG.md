@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **Rust port: `data.dependent`**, with the `boards` reader of `dataio`. The gallery picture comes out with the same
+  pixels, 10 times faster than Python; 400 random recipes and 90 random or damaged board files give the same result or
+  message as Python, and so did 9,000 recipes and 9,000 files more on three other seeds.
+- **Fixed: telling the boards of `data.dependent` apart took hours.** `distinct` (on by default) tried every
+  translation of the torus for every symmetry, a cost of about side⁴ per board: a 48×48 board took 5 s and the largest
+  allowed, 256×256, hours. Only the translations that bring a point to (0, 0) can give the smallest image, so only those
+  are tried now (the same result, checked against the old way on 400 random boards), and more than 10⁸ steps in all is
+  refused before any comparison: at that limit Python takes about 23 s.
+- **Fixed: a board or box side of more than 4300 digits raised `int()`'s own error**, whose message (and whether it is
+  raised at all) depends on the Python version; such a side is now read as what it is, too long, and leading zeros
+  are read as before.
+- **Messages quote text taken from a file with `ascii()`**, as the number readers already did, in the board, box,
+  catalogue, triangle, Pratt, circuit, bounds and instance readers. `repr()` prints or escapes a character according to
+  the Unicode version of the Python running it, so a character assigned in a recent Unicode could give a different
+  message on another Python; `ascii()` escapes everything outside ASCII, the same everywhere.
+
 - **Rust port: `anim.epicycles` and `anim.frames`.** The discrete Fourier transform drawn as rotating circles, and
   sequences of grids computed elsewhere (by a Lean program, for instance), with the `frames` reader of `dataio`. The
   three animations of the gallery come out as the very same GIF files, 8 to 11 times faster than Python; 120 more

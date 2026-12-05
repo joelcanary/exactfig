@@ -1,0 +1,35 @@
+//! data.dependent against Python: every recipe in fixtures/render_boards.txt (written by make_render_fixture.py)
+//! reads its file from fixtures/data, pinned by SHA-256, and must give the content hash Python gave, or its message.
+//! The base folder is the relative path Python used, from the repository root (the messages quote it), so this test
+//! runs in its own binary: it changes the current folder.
+
+use exactfig::{json, render};
+use std::path::Path;
+
+#[test]
+fn board_recipes_match_python() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    std::env::set_current_dir(root).unwrap();
+    let text = include_str!("fixtures/render_boards.txt");
+    let mut n = 0;
+    let mut bad = Vec::new();
+    for line in text.lines() {
+        let (rec, want) = line.split_once('\t').expect("recipe TAB outcome");
+        let recipe = json::parse(rec).unwrap();
+        let got = match render::render(&recipe, "rust/tests/fixtures/data") {
+            Ok(r) => format!("ok:{}", r.content_sha256),
+            Err(e) => format!("err:{e}"),
+        };
+        if got != want {
+            bad.push(format!("{rec}\n  python: {want}\n  rust:   {got}"));
+        }
+        n += 1;
+    }
+    assert_eq!(n, 400);
+    assert!(
+        bad.is_empty(),
+        "{} of {n} differ:\n{}",
+        bad.len(),
+        bad[..bad.len().min(8)].join("\n")
+    );
+}

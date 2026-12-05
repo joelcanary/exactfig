@@ -1,0 +1,7 @@
+# boards for data.dependent
+1x1: O
+2x1: OO
+1x2: O .
+2x2: O. .O
+1x1: .
+2x2: OO OO

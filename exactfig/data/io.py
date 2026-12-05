@@ -769,7 +769,7 @@ def read_catalog(path: str) -> Catalog:
             head, line = (t.strip() for t in line.split(":", 1))
             m = _SIZE.match(head)
             if not m:
-                raise DataError(f"{where}: {head!r} before ':' must be WxH")
+                raise DataError(f"{where}: {ascii(head)} before ':' must be WxH")
             head = (int(m.group(1)), int(m.group(2)))
         rows = line.split()
         if not rows or any(set(r) - set("O*.") for r in rows):
@@ -804,6 +804,13 @@ class Boards:
                 "sizes": sorted({f"{w}x{h}" for w, h, _ in self.boards})}
 
 
+def _side(digits: str) -> int:
+    """A side as a file writes it: the number its digits make, or 10**6 for one of more than six digits (refused as too
+    long anyway). int() refuses more than 4300 digits since Python 3.11 and 3.10.7, with its own message."""
+    digits = digits.lstrip("0") or "0"
+    return int(digits) if len(digits) <= 6 else 10 ** 6
+
+
 def read_boards(path: str) -> Boards:
     """One board per line: `WxH: row row …` (the size is required: empty rows and columns belong to the board),
     `O`/`*` a point, `.` empty. An empty board is allowed."""
@@ -819,8 +826,8 @@ def read_boards(path: str) -> Boards:
         head, line = (t.strip() for t in line.split(":", 1))
         m = _SIZE.match(head)
         if not m:
-            raise DataError(f"{where}: {head!r} before ':' must be WxH")
-        w, h = int(m.group(1)), int(m.group(2))
+            raise DataError(f"{where}: {ascii(head)} before ':' must be WxH")
+        w, h = _side(m.group(1)), _side(m.group(2))
         if not (1 <= w <= MAX_PATTERN_SIDE and 1 <= h <= MAX_PATTERN_SIDE):
             raise DataError(f"{where}: a board side must be between 1 and {MAX_PATTERN_SIDE}")
         rows = line.split()
@@ -869,8 +876,8 @@ def read_boards3d(path: str) -> Boxes:
         head, line = (t.strip() for t in line.split(":", 1))
         m = _SIZE3.match(head)
         if not m:
-            raise DataError(f"{where}: {head!r} before ':' must be WxHxD")
-        w, h, d = (int(g) for g in m.groups())
+            raise DataError(f"{where}: {ascii(head)} before ':' must be WxHxD")
+        w, h, d = (_side(g) for g in m.groups())
         if not all(1 <= v <= MAX_BOX_SIDE for v in (w, h, d)):
             raise DataError(f"{where}: a box side must be between 1 and {MAX_BOX_SIDE}")
         layers = [t.split() for t in line.split("|")]
@@ -942,7 +949,7 @@ def rle_counts_from_string(s: str) -> list[int]:
                 raise ValueError("a compressed RLE string ends in the middle of a number")
             c = ord(s[p]) - 48
             if not 0 <= c < 64:
-                raise ValueError(f"character {s[p]!r} cannot appear in a compressed RLE string")
+                raise ValueError(f"character {ascii(s[p])} cannot appear in a compressed RLE string")
             x |= (c & 0x1F) << (5 * k)
             more = bool(c & 0x20)
             p += 1
@@ -1056,9 +1063,9 @@ def _rational(tok: str, where: str):
     num, sep, den = t.partition("/")
     ok = num.lstrip("-").isdigit() and num.isascii() and (not sep or (den.isdigit() and den.isascii()))
     if not ok or len(t) > MAX_DIGITS:
-        raise DataError(f"{where}: {tok!r} is not an integer or a fraction p/q")
+        raise DataError(f"{where}: {ascii(tok)} is not an integer or a fraction p/q")
     if sep and int(den) == 0:
-        raise DataError(f"{where}: {tok!r} has a zero denominator")
+        raise DataError(f"{where}: {ascii(tok)} has a zero denominator")
     return Fraction(int(num), int(den) if sep else 1)
 
 
@@ -1180,7 +1187,7 @@ class Pratt:
 
 def _natural(tok: str, where: str, what: str) -> int:
     if not (tok.isdigit() and tok.isascii()) or len(tok) > MAX_DIGITS:
-        raise DataError(f"{where}: {what} {tok[:40]!r} is not a natural number of at most {MAX_DIGITS} digits")
+        raise DataError(f"{where}: {what} {ascii(tok[:40])} is not a natural number of at most {MAX_DIGITS} digits")
     return int(tok)
 
 
@@ -1309,7 +1316,7 @@ def read_circuit(path: str) -> Circuit:
             raise DataError(f"{where}: a gate is `name = op a b`")
         name, op, a, b = toks[0], toks[2], toks[3], toks[4]
         if not _NAME.match(name):
-            raise DataError(f"{where}: {name[:40]!r} is not a name (a letter, then letters, digits or _)")
+            raise DataError(f"{where}: {ascii(name[:40])} is not a name (a letter, then letters, digits or _)")
         if name in known:
             raise DataError(f"{where}: {name} is already defined ({known[name]})")
         if op in GATE_OPS:
@@ -1317,10 +1324,10 @@ def read_circuit(path: str) -> Circuit:
         elif len(op) == 5 and op[0] == "t" and set(op[1:]) <= {"0", "1"}:
             table = op[1:]
         else:
-            raise DataError(f"{where}: unknown gate {op[:20]!r} (use {', '.join(GATE_OPS)} or a table such as t0110)")
+            raise DataError(f"{where}: unknown gate {ascii(op[:20])} (use {', '.join(GATE_OPS)} or a table such as t0110)")
         for arg in (a, b):
             if arg not in known:
-                raise DataError(f"{where}: {arg[:40]!r} is used before it is defined (a circuit has no cycles)")
+                raise DataError(f"{where}: {ascii(arg[:40])} is used before it is defined (a circuit has no cycles)")
         known[name] = f"line {k}"
         gates.append((name, table, a, b))
         if len(gates) > MAX_GATES:
@@ -1375,7 +1382,7 @@ def read_bounds(path: str) -> Bounds:
         out.append((toks[0], cells))
     for lab in [corner] + cols + [r[0] for r in out]:
         if len(lab) > MAX_LABEL:
-            raise DataError(f"{path}: label {lab[:20]!r} is longer than {MAX_LABEL} characters")
+            raise DataError(f"{path}: label {ascii(lab[:20])} is longer than {MAX_LABEL} characters")
     labels = [r[0] for r in out]
     if len(set(labels)) != len(labels) or len(set(cols)) != len(cols):
         raise DataError(f"{path}: two rows or two columns have the same label")

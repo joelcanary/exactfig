@@ -30,6 +30,13 @@ fn canonical(d: &Data) -> String {
             parts = vec!["points".into(), p.xs.len().to_string()];
             parts.extend(p.xs.iter().chain(&p.ys).chain(&p.vs).map(bits));
         }
+        Data::Boards(boards) => {
+            parts = vec!["boards".into(), boards.len().to_string()];
+            for b in boards {
+                parts.extend([b.w.to_string(), b.h.to_string(), b.cells.len().to_string()]);
+                parts.extend(b.cells.iter().map(|(x, y)| format!("{x},{y}")));
+            }
+        }
         Data::Frames(grids) => {
             parts = vec!["frames".into(), grids.len().to_string()];
             for g in grids {
@@ -72,7 +79,7 @@ fn data_files_read_as_python_reads_them() {
         }
         n += 1;
     }
-    assert!(n >= 800, "only {n} files");
+    assert!(n >= 900, "only {n} files");
     assert!(
         bad.is_empty(),
         "{} of {n} differ:\n{}",

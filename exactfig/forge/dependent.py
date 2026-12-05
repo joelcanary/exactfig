@@ -17,6 +17,9 @@ fails) if anything does not hold:
   distinct     no two boards are the same up to the symmetries of the board: on the torus the translations together with
                the rotations and reflections that keep its shape; on the plane those rotations and reflections alone
 
+Telling the boards apart costs, for each board, its symmetries times the translations tried (one per point on the
+torus) times its points; more than MAX_CANONICAL_WORK in all is refused before any is compared: set distinct to false.
+
 Unlike data.catalog, the board keeps its declared size W×H, empty rows and columns included: on a torus the empty border
 is part of the set's period. Each board is drawn whole, with a frame around it, so the picture shows the tile that wraps.
 """
@@ -26,6 +29,7 @@ from .. import fmath as fm
 from ..pixel.canvas import Canvas
 
 OFFSETS = tuple((dx, dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dx or dy)
+MAX_CANONICAL_WORK = 10 ** 8
 
 
 def neighbours(w, h, cells: set, x, y, torus: bool) -> int:
@@ -61,16 +65,23 @@ def _maps(w, h):
 
 
 def canonical(w, h, cells, torus: bool) -> tuple:
-    """The smallest image of the set under the symmetries of its board (see the module)."""
+    """The smallest image of the set under the symmetries of its board (see the module). On the torus only the
+    translations that bring a point to (0, 0) are tried: the smallest image of a set with points starts with (0, 0),
+    and only those translations give it one (trying all w·h of them made a 256×256 board take hours)."""
     best = None
-    shifts = [(a, b) for a in range(w) for b in range(h)] if torus else [(0, 0)]
     for f in _maps(w, h):
         img = [f(x, y) for x, y in cells]
+        shifts = sorted({(-x % w, -y % h) for x, y in img}) if torus and img else [(0, 0)]
         for a, b in shifts:
             t = tuple(sorted(((x + a) % w, (y + b) % h) for x, y in img))
             if best is None or t < best:
                 best = t
     return (w, h, best)
+
+
+def canonical_work(boards, torus: bool) -> int:
+    """What telling the boards apart costs: per board, its symmetries × the translations tried × its points."""
+    return sum(len(_maps(w, h)) * len(cells) * (len(cells) if torus else 1) for w, h, cells in boards)
 
 
 def parse_populations(text: str) -> list:
@@ -93,6 +104,11 @@ def check(boards, p) -> dict:
     pops = parse_populations(p["populations"])
     if pops and len(pops) != len(boards):
         raise ValueError(f"boards: the recipe states {len(pops)} populations for {len(boards)} boards")
+    if p["distinct"]:
+        work = canonical_work(boards, torus)
+        if work > MAX_CANONICAL_WORK:
+            raise ValueError(f"boards: telling {len(boards)} boards apart up to symmetry takes {work} steps, more than "
+                             f"{MAX_CANONICAL_WORK}: set distinct to false, or give fewer or smaller boards")
     seen, most = {}, 0
     for k, (w, h, cells) in enumerate(boards):
         where = f"board {k + 1} ({w}x{h})"

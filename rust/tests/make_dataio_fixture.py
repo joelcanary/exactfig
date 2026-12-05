@@ -37,7 +37,10 @@ EXT = {"csv": [".csv", ".csv", ".tsv", ".txt", ".CSV", ".Txt"], "pgm": [".pgm", 
        "json": [".json", ".json", ".JSON"]}
 ODD_NAMES = ["data", "data.dat", ".csv", "..json", "a..csv", "a.b.npy", "tabla-ñ.csv", "x.json.bak", "x.", "dató.json"]
 PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40,
-       "frames-json": 90}
+       "frames-json": 90, "boards": 90}
+# heads a `boards` line may start with: refused ones, and leading zeros or more than 4300 digits (int()'s own limit)
+BOARD_HEADS = ["3x", "3X3", "x3", "3x3x3", "a", "", "0x3", "3x0", "257x1", "1x257", "0003x2", "9" * 30 + "x1",
+               "0" * 4400 + "2x1", "1" * 4400 + "x1", "\u0663x1", "3 x1", "+3x1", "-3x1", "256x1"]
 
 
 def odd_rate(r):
@@ -302,8 +305,46 @@ def frames_json(r):
     return encode(r, ws(r) + body + ws(r))
 
 
+def boards_file(r):
+    """A `boards` file: boards of random sizes and densities, comments and blank lines, now and then a broken line."""
+    end = r.pick(LINE_ENDS)
+    out = []
+    if r.below(5) == 0:
+        out.append(r.pick(["# found by search", "! kings", "#", "!x:3"]))
+    for _ in range(1 + r.below(5) if r.below(12) else 0):
+        w, h = 1 + r.below(7), 1 + r.below(5)
+        dens = r.pick([0.0, 0.2, 0.5, 0.9])
+        rows = ["".join(r.pick("OO*") if r.unit() < dens else "." for _ in range(w)) for _ in range(h)]
+        head = f"{w}x{h}"
+        k = r.below(14)
+        if k == 0:
+            head = r.pick(BOARD_HEADS)
+        elif k == 1:
+            rows = rows[:-1] if h > 1 else rows + ["." * w]
+        elif k == 2:
+            rows[r.below(h)] += r.pick([".", "O"])
+        elif k == 3:
+            y = r.below(h)
+            rows[y] = r.pick(["o", "x", "#", "\u00e9", "0", ":"]) + rows[y][1:]
+        line = head + r.pick([": ", ":", " : ", ":  "]) + r.pick([" ", " ", "  ", "\t", "\u3000", " \x1f "]).join(rows)
+        if k == 4:
+            line = " ".join(rows)
+        if r.below(10) == 0:
+            line = r.pick([" ", "\t", "\u3000"]) + line + r.pick(["", " ", "\x1f"])
+        out.append(line)
+        if r.below(8) == 0:
+            out.append(r.pick(["", "   ", "# note", "!"]))
+    return encode(r, end.join(out) + (end if r.below(3) else ""))
+
+
 def case(r, kind, i):
     """(shape, format, name, bytes)."""
+    if kind == "boards":
+        raw = boards_file(r)
+        if r.below(6) == 0:
+            raw = mutate(r, raw)
+        fmt = r.pick(["boards"] * 6 + ["", "json", "csv"])
+        return "boards", fmt, f"d{i:03d}{r.pick(['.boards', '.txt', '.BOARDS'])}", raw
     if kind == "misc":
         shape = r.pick(["grid", "points"])
         name = r.pick(ODD_NAMES)
@@ -327,6 +368,10 @@ def canonical(d):
 
     if isinstance(d, io.Grid):
         parts = ["grid", str(d.width), str(d.height)] + [bits(v) for row in d.values for v in row]
+    elif isinstance(d, io.Boards):
+        parts = ["boards", str(len(d.boards))]
+        for w, h, cells in d.boards:
+            parts += [str(w), str(h), str(len(cells))] + [f"{x},{y}" for x, y in cells]
     elif isinstance(d, io.Frames):
         parts = ["frames", str(len(d.grids))]
         for g in d.grids:

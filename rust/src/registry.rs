@@ -369,10 +369,9 @@ pub const BG_RAMPS: [&str; 17] = [
 ];
 
 /// The generators of the Python package that the Rust port does not have yet (so the message can say so).
-pub const NOT_PORTED: [&str; 18] = [
+pub const NOT_PORTED: [&str; 17] = [
     "data.image",
     "data.catalog",
-    "data.dependent",
     "data.dependent3d",
     "anim.dependent3d",
     "data.coloring",
@@ -800,6 +799,30 @@ pub fn all() -> Vec<Generator> {
             size: (256, 256),
             max_size: 2048,
             draw: Draw::Data("points", forge::datavis::scatter),
+        },
+        Generator {
+            name: "data.dependent",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("k", P::int(4, 0, 8)),
+                ("topology", P::str("torus", &["torus", "plane"])),
+                ("population", P::int(0, 0, 1_000_000)),
+                ("populations", P::text("", 4000)),
+                ("count", P::int(0, 0, 100_000)),
+                ("distinct", P::boolean(true)),
+                ("columns", P::int(0, 0, 1000)),
+                ("padding", P::int(2, 0, 64)),
+                ("cell_gap", P::int(1, 0, 16)),
+                ("frame", P::boolean(true)),
+                ("ramp", P::str("seq", &DATA_RAMPS)),
+                ("tone", P::float(0.75, 0.0, 1.0)),
+                ("frame_ramp", P::str("grey", &DATA_RAMPS)),
+                ("background", P::str("ink", &nodata_ramps())),
+            ],
+            size: (256, 256),
+            max_size: 2048,
+            draw: Draw::Data("boards", forge::dependent::dependent),
         },
         Generator {
             name: "anim.life",

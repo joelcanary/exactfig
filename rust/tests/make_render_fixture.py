@@ -266,6 +266,119 @@ def write_data():
     print(f"{path}: {len(lines)} recipes, {bad} refused")
 
 
+# ------------------------------------------------------------------------------------------------ boards of cells
+
+BOARD_FILES = ["b-mixed.boards", "b-dup-torus.boards", "b-dup-plane.boards", "b-small.boards", "b-empty.boards",
+               "b-dense.boards", "b-many.boards", "b-big.boards"]
+PER_BOARDS = 400
+
+
+def board_files(r):
+    """name -> bytes of the `boards` files data.dependent reads: random sets, a set and a translated or rotated copy
+    (the same on the torus, or on both topologies), the 1- and 2-cell sides where a neighbour counts twice, empty
+    boards, dense ones, many small ones, and one too large to tell apart on the torus within the budget."""
+    def rnd(w, h, dens):
+        return tuple(sorted((x, y) for y in range(h) for x in range(w) if r.unit() < dens))
+
+    def text(boards, star=False):
+        out = ["# boards for data.dependent"]
+        for w, h, cells in boards:
+            on = set(cells)
+            rows = ["".join(("*" if star and (x + y) % 3 == 0 else "O") if (x, y) in on else "." for x in range(w))
+                    for y in range(h)]
+            out.append(f"{w}x{h}: " + " ".join(rows))
+        return ("\n".join(out) + "\n").encode()
+
+    base = (6, 6, rnd(6, 6, 0.35))
+    shifted = (6, 6, tuple(sorted(((x + 2) % 6, (y + 1) % 6) for x, y in base[2])))
+    turned = (6, 6, tuple(sorted((5 - y, x) for x, y in base[2])))
+    return {
+        "b-mixed.boards": text([(w, h, rnd(w, h, 0.3)) for w, h in [(5, 5), (6, 4), (4, 6), (7, 7), (3, 3), (8, 5)]],
+                               star=True),
+        "b-dup-torus.boards": text([base, (5, 5, rnd(5, 5, 0.3)), shifted]),
+        "b-dup-plane.boards": text([base, turned]),
+        "b-small.boards": text([(1, 1, ((0, 0),)), (2, 1, ((0, 0), (1, 0))), (1, 2, ((0, 0),)), (2, 2, ((0, 0), (1, 1))),
+                                (1, 1, ()), (2, 2, ((0, 0), (0, 1), (1, 0), (1, 1)))]),
+        "b-empty.boards": text([(3, 3, ()), (4, 2, ())]),
+        "b-dense.boards": text([(6, 6, rnd(6, 6, 0.8)), (5, 5, rnd(5, 5, 0.7))]),
+        "b-many.boards": text([(5, 5, rnd(5, 5, 0.3)) for _ in range(40)]),
+        "b-big.boards": text([(120, 120, tuple(sorted((x, y) for x in range(120) for y in range(120)
+                                                      if (x + 2 * y) % 5 < 2)))]),
+    }
+
+
+def board_recipe(r, shas, truth):
+    rec = recipe(r, "data.dependent")
+    p = rec["params"]
+    path = r.pick(BOARD_FILES) if r.below(10) else r.pick(GRID_FILES)
+    if r.below(10):                                 # else the small sizes recipe() gives, which seldom fit
+        rec["size"] = r.pick([[120 + r.below(300), 120 + r.below(300)], [256, 256], [480, 248], [300, 120]])
+        rec["scale"] = 1 + (r.below(4) == 0)
+    if path == "b-big.boards":
+        rec["size"], rec["scale"] = [r.pick([128, 256, 300]), 256], 1
+    pops, count = truth.get(path, ([], 0))
+    if r.below(4):
+        p["k"] = 8                                  # a random k fails on most random sets: draw them too
+    k = r.below(10)
+    if k < 7:
+        p["populations"] = ""
+    elif k < 9 and pops:
+        p["populations"] = ",".join(map(str, pops))
+    k = r.below(10)
+    if k < 6:
+        p["count"] = 0
+    elif k < 9:
+        p["count"] = count
+    if r.below(10):
+        p["population"] = 0
+    if r.below(10) < 7:
+        p["columns"] = r.pick([0, 0, 0, 1, 2, 3, 7])
+    if r.below(10) < 8:
+        p["padding"] = r.below(4)
+    inp = {"path": path, "sha256": shas[path]}
+    if r.below(8):
+        inp["format"] = "boards"
+    elif r.below(2):
+        inp["format"] = r.pick(["csv", "json", "catalog", ""])
+    if r.below(15) == 0:
+        inp["sha256"] = shas[r.pick(BOARD_FILES)]
+    if "input" not in rec or r.below(12):
+        rec["input"] = inp
+    return rec
+
+
+def write_boards():
+    r = SplitMix(0x5EED_000D)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        files = board_files(r)
+        shas, truth = {}, {}
+        for name, raw in files.items():
+            with open(os.path.join(DATA_BASE, name), "wb") as fh:
+                fh.write(raw)
+            shas[name] = hashlib.sha256(raw).hexdigest()
+            boards = dataio.read_boards(os.path.join(DATA_BASE, name)).boards
+            truth[name] = ([len(c) for _, _, c in boards], len(boards))
+        for name in GRID_FILES:
+            with open(os.path.join(DATA_BASE, name), "rb") as fh:
+                shas[name] = hashlib.sha256(fh.read()).hexdigest()
+        lines = []
+        for _ in range(PER_BOARDS):
+            rec = board_recipe(r, shas, truth)
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            res = outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+    finally:
+        os.chdir(here)
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_boards.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    bad = sum(1 for x in lines if "\terr:" in x)
+    print(f"{path}: {len(lines)} recipes, {bad} refused")
+
+
 # ------------------------------------------------------------------------------------------------ animations
 
 ANIMS = ["anim.life", "anim.wave", "anim.lorenz", "anim.diffuse", "anim.epicycles", "anim.frames"]
@@ -634,6 +747,7 @@ def main():
     write_data()
     write_layers()
     write_anims()
+    write_boards()
 
 
 if __name__ == "__main__":

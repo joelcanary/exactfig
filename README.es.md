@@ -380,7 +380,9 @@ que cada punto tiene como mucho `k` de sus 8 vecinas (el grafo de los reyes), co
 (`topology: "torus"`, por defecto; en un lado de 1 o 2 una vecina puede ser la misma casilla varias veces) o no
 (`"plane"`). `population` o `populations` (una lista separada por comas, en el orden del fichero, como los términos de una
 secuencia) fijan los números de puntos, `count` el número de tableros, y `distinct` (activo por defecto) rechaza dos
-tableros iguales salvo las simetrías del tablero, con las traslaciones del toro. Cada tablero se dibuja entero y con marco.
+tableros iguales salvo las simetrías del tablero, con las traslaciones del toro. Distinguir los tableros cuesta, por
+tablero, sus simetrías × sus puntos (× sus puntos otra vez en el toro); más de 10⁸ pasos en total se rechaza antes de
+comparar nada: para conjuntos más grandes, pon `distinct` en false. Cada tablero se dibuja entero y con marco.
 
 **`data.dependent3d`** y **`anim.dependent3d`** hacen lo mismo en tres dimensiones: cajas de cubos
 (`"format": "boards3d"`, una caja por línea, `WxHxD: capa | capa | …`, empezando por la capa de abajo), cada punto con
@@ -772,16 +774,16 @@ de GIF y APNG, LZW incluido: 300 animaciones aleatorias dan los bytes GIF y los 
 fabricados o dañados, los mismos fotogramas o el mismo error), `palette` (OKLab en los dos
 sentidos, las tres paletas incluidas reconstruidas hasta el hexadecimal, el color más cercano: 2.320 casos), y `pxmath` y
 `canvas` (ruido, Worley, autómatas, fractales, curvas, tramado, disco de Poisson, todas las primitivas de dibujo, el
-sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Veinticuatro
+sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Veinticinco
 generadores ya van de la receta al PNG o al GIF: `render` con los esquemas cerrados de `registry`, los ocho de `forge.*`
 (baldosas de piedra, terreno y cueva, bichos, gemas, árboles, cielos, Julia), seis de `math.*` (`domain`, `logistic`,
 `ulam`, `modmult`, `fourier`, y `sandpile` con el orden exacto de su grupo, sobre enteros de cualquier tamaño de
 `bigint`), los dos que dibujan datos, `data.field` y `data.scatter`, con sus ficheros de entrada fijados por SHA-256,
-los lectores de `dataio` (CSV, PGM, NPY y JSON, y secuencias de rejillas, a los mismos valores y con los mismos mensajes: 810
-ficheros al azar o dañados) y la triangulación de Delaunay exacta de `scatter`, `draw.annotate` con `compose`, que apila cualquiera de
+`data.dependent` (tableros de casillas comprobados antes de dibujarlos), los lectores de `dataio` (CSV, PGM, NPY y JSON,
+secuencias de rejillas y tableros, a los mismos valores y con los mismos mensajes: 900 ficheros al azar o dañados) y la triangulación de Delaunay exacta de `scatter`, `draw.annotate` con `compose`, que apila cualquiera de
 ellos en capas, y seis animaciones, `anim.life`, `anim.wave`, `anim.lorenz`, `anim.diffuse`, `anim.epicycles` y
 `anim.frames` (rejillas calculadas fuera, por Lean por ejemplo), escritas en GIF (los mismos bytes que Python) o APNG.
-Sus 40 piezas de la galería dan los píxeles del manifiesto, y 1.524 recetas al azar,
+Sus 41 piezas de la galería dan los píxeles del manifiesto, y 1.924 recetas al azar,
 más de un tercio de ellas inválidas a propósito, dan los mismos píxeles o el mismo mensaje de error que Python. Rust va de 3 a 50 veces más rápido en la galería y unas 100 veces en un coloreado de dominio grande
 (`cargo run --release --example render -- receta.json salida.png`, con `--base DIR` para la carpeta de los ficheros de
 entrada). Los bytes del

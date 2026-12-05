@@ -2,6 +2,7 @@
 
 pub mod annotate;
 pub mod datavis;
+pub mod dependent;
 pub mod flora;
 pub mod icons;
 pub mod mathviz;
