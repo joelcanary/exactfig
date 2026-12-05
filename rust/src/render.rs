@@ -72,6 +72,20 @@ pub struct Input {
     pub sha256: String,
 }
 
+/// Characters a path may not hold (render.py `_UNSHOWN`): control characters, line and paragraph separators and
+/// bidirectional formatting. A fixed list, not a Unicode property, so every version agrees.
+fn unshown(c: char) -> bool {
+    matches!(
+        c,
+        '\u{0}'..='\u{1f}'
+            | '\u{7f}'..='\u{9f}'
+            | '\u{200e}'
+            | '\u{200f}'
+            | '\u{2028}'..='\u{202e}'
+            | '\u{2066}'..='\u{2069}'
+    )
+}
+
 /// `render._under`: posixpath.join(base, path) for a relative path, '/' on every system as in Python.
 pub fn join(base: &str, path: &str) -> String {
     if base.is_empty() || base.ends_with('/') {
@@ -127,6 +141,12 @@ fn input_of(gen: &Generator, shape: &str, inp: Option<&Json>, base: Option<&str>
     {
         return Err(format!(
             "input path {} must be relative, with '/', and stay inside its folder",
+            py_ascii(path)
+        ));
+    }
+    if path.chars().any(unshown) {
+        return Err(format!(
+            "input path {}: no control, line-separator or bidirectional characters",
             py_ascii(path)
         ));
     }

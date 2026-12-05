@@ -672,6 +672,7 @@ What usually happens, and what to do:
 | `'1,5' is not a number (decimal commas …)` | decimal commas, as spreadsheets write them in many countries | export with a decimal point |
 | `input '…' changed: sha256 …` | the data file is not the one the recipe pinned | if the new data is intended, record the recipe again; if not, restore the file |
 | `output '../x.png' must … stay inside its folder` | an output name that would write elsewhere (a recipe from someone else cannot overwrite your files) | use a plain relative name |
+| `input path '…': no control, line-separator or bidirectional characters` (or `output '…': …`) | the name holds a control character (a tab, a new line), a line or paragraph separator or a bidirectional override, which would reach the messages and the written file's name as it is | rename the file |
 | `output 'x.bmp': an image is written as .png` | the extension does not match what is written | images `.png`; animations `.gif`, `.png` or `.apng`; MIDI `.mid` |
 | `… frames of … is more than 64000000 pixels` / `… cell-steps` | the animation or simulation would be too large or run for hours; refused before computing anything | fewer frames, a smaller size or scale, fewer steps per frame |
 | `no such manifest` / `not in …manifest.json` | `verify` was given a path that does not exist | check the path: verifying nothing is never reported as a pass |

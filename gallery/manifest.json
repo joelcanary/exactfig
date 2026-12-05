@@ -1770,7 +1770,7 @@
    "generator": {
     "name": "compose",
     "version": "1+data.scatter@1+draw.annotate@1",
-    "code_sha256": "5c1fc8adfcf33f74389d1f142e90de481d7d13bf3398b8029489d635ba8546c7"
+    "code_sha256": "723f2e1628b98f3c50958b1ede9b1385357e85f03b335a5ed4a736cd52b7ec9c"
    },
    "tool": {
     "name": "exactfig",
@@ -1978,7 +1978,7 @@
    "generator": {
     "name": "compose",
     "version": "1+data.field@1+draw.annotate@1",
-    "code_sha256": "5c1fc8adfcf33f74389d1f142e90de481d7d13bf3398b8029489d635ba8546c7"
+    "code_sha256": "723f2e1628b98f3c50958b1ede9b1385357e85f03b335a5ed4a736cd52b7ec9c"
    },
    "tool": {
     "name": "exactfig",
@@ -7626,5 +7626,5 @@
    ]
   }
  },
- "manifest_sha256": "232c1ee4d315c423cd1f12a60556c623b25ce29c8be43b4b9e6c533bf1311ed1"
+ "manifest_sha256": "be8bfcda58182dda685d9a23a319fd0370625f76f1414854cdef15db0a852736"
 }

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Fixed: an input path or output name could hold control characters**, line and paragraph separators and
+  bidirectional overrides (U+202E), which reached every message that names the file, and the name of the written file,
+  as they are: a tab, a new line or a right-to-left override in a recipe from someone else could break a log line or
+  show another name. They are refused now, from a fixed list (U+0000–U+001F, U+007F–U+009F, U+200E, U+200F,
+  U+2028–U+202E, U+2066–U+2069) rather than str.isprintable(), whose answer depends on the Unicode version; in Python
+  and in Rust (tests/test_input_path.py; render_names.txt grows to 110 recipes).
+
 - **Fixed: the other messages that quote text from a recipe, a file name or the command line used repr() too**, and
   gave two messages for one recipe as the refused parameter value did: unknown recipe keys, parameters and generators,
   input and output paths, data formats, palette names, ramps and colours, `--out-dir`, `--set`, `--date` and

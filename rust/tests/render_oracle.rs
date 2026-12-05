@@ -198,7 +198,7 @@ fn quoted_names_match_python() {
         assert_eq!(got, want, "{rec}");
         n += 1;
     }
-    assert_eq!(n, 30);
+    assert_eq!(n, 110);
 }
 
 #[test]

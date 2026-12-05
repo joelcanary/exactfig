@@ -1847,7 +1847,11 @@ def names():
     """Names that repr() quotes in different ways on different Pythons (U+10D41, new in Unicode 16), or that need an
     escape (a quote, DEL, NEL), in every message of a recipe that quotes a key, path, format, palette or colour."""
     out = []
-    for t in ["n" + chr(0xF1) + chr(0x10D41), "it's", "a" + chr(0x7F) + chr(0x85) + '"']:
+    for t in ["n" + chr(0xF1) + chr(0x10D41), "it's", "a" + chr(0x7F) + chr(0x85) + '"',
+              # the edges of the characters a path may not hold (render._UNSHOWN): NUL, TAB, U+009F and U+00A0 (allowed),
+              # U+2028 and U+202E (right-to-left override), U+2069 and U+206A (allowed)
+              chr(0) + "a", "a" + chr(9), chr(0x9F), chr(0xA0), chr(0x2028), "x" + chr(0x202E) + "gpj",
+              chr(0x2069), chr(0x206A)]:
         ulam = {"generator": "math.ulam", "seed": 1}
         field = {"generator": "data.field", "seed": 1}
         out += [

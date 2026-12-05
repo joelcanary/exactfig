@@ -713,6 +713,7 @@ Lo que suele pasar y qué hacer:
 | `'1,5' is not a number (decimal commas …)` | comas decimales, como las escriben las hojas de cálculo en español | exporta con punto decimal |
 | `input '…' changed: sha256 …` | el fichero de datos no es el que fijó la receta | si los datos nuevos son los buenos, vuelve a grabar la receta; si no, recupera el fichero |
 | `output '../x.png' must … stay inside its folder` | un nombre de salida que escribiría en otro sitio (una receta ajena no puede sobrescribir tus ficheros) | usa un nombre relativo normal |
+| `input path '…': no control, line-separator or bidirectional characters` (o `output '…': …`) | el nombre lleva un carácter de control (un tabulador, un salto de línea), un separador de línea o de párrafo o un cambio de dirección del texto, que llegaría tal cual a los mensajes y al nombre del fichero escrito | cambia el nombre del fichero |
 | `output 'x.bmp': an image is written as .png` | la extensión no corresponde a lo que se escribe | imágenes `.png`; animaciones `.gif`, `.png` o `.apng`; MIDI `.mid` |
 | `… frames of … is more than 64000000 pixels` / `… cell-steps` | la animación o la simulación sería demasiado grande o tardaría horas; se rechaza antes de calcular nada | menos fotogramas, menor tamaño o escala, menos pasos por fotograma |
 | `no such manifest` / `not in …manifest.json` | a `verify` se le dio una ruta que no existe | revisa la ruta: comprobar nada nunca cuenta como aprobado |

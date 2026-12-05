@@ -25,6 +25,86 @@
 {"generator":"math.ulam","palette":{"a\u007f\u0085\"":1,"colors":["#000000"]},"seed":1}	err:palette object: unknown keys ['a\x7f\x85"'] (it takes name, colors and ramps)
 {"generator":"forge.tile.cave","params":{"ramp":"a\u007f\u0085\""},"seed":1}	err:param 'ramp': 'a\x7f\x85"' is not a valid str from ['stone', 'moss', 'sea', 'ember', 'sun', 'dusk', 'ink', 'bone', 'grey', 'all']
 {"generator":"data.field","input":{"path":"../a\u007f\u0085\""},"seed":1}	err:input path '../a\x7f\x85"' must be relative, with '/', and stay inside its folder
-{"generator":"data.field","input":{"path":"a\u007f\u0085\".csv"},"seed":1}	err:input 'a\x7f\x85".csv' not found under '.'
-{"generator":"data.field","input":{"path":"a\u007f\u0085\".csv","sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"seed":1}	err:input 'a\x7f\x85".csv' not found under '.'
+{"generator":"data.field","input":{"path":"a\u007f\u0085\".csv"},"seed":1}	err:input path 'a\x7f\x85".csv': no control, line-separator or bidirectional characters
+{"generator":"data.field","input":{"path":"a\u007f\u0085\".csv","sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"seed":1}	err:input path 'a\x7f\x85".csv': no control, line-separator or bidirectional characters
 {"generator":"data.field","input":{"format":"a\u007f\u0085\"","path":"a.csv"},"seed":1}	err:data.field: format 'a\x7f\x85"' cannot hold grid data (use one of csv, pgm, npy, json)
+{"\u0000a":1,"generator":"math.ulam","seed":1}	err:unknown recipe keys ['\x00a']
+{"generator":"math.ulam","params":{"\u0000a":1},"seed":1}	err:math.ulam: unknown params ['\x00a'] (known: ['background', 'mode', 'modulus', 'ramp'])
+{"generator":"math.ulam","palette":"\u0000a","seed":1}	err:unknown palette '\x00a' (built-in: mf32, mono4, sci)
+{"generator":"math.ulam","palette":{"colors":["#\u0000a\u0000a"]},"seed":1}	err:bad colour '\x00a\x00a': use #rrggbb
+{"generator":"math.ulam","palette":{"\u0000a":1,"colors":["#000000"]},"seed":1}	err:palette object: unknown keys ['\x00a'] (it takes name, colors and ramps)
+{"generator":"forge.tile.cave","params":{"ramp":"\u0000a"},"seed":1}	err:param 'ramp': '\x00a' is not a valid str from ['stone', 'moss', 'sea', 'ember', 'sun', 'dusk', 'ink', 'bone', 'grey', 'all']
+{"generator":"data.field","input":{"path":"../\u0000a"},"seed":1}	err:input path '../\x00a' must be relative, with '/', and stay inside its folder
+{"generator":"data.field","input":{"path":"\u0000a.csv"},"seed":1}	err:input path '\x00a.csv': no control, line-separator or bidirectional characters
+{"generator":"data.field","input":{"path":"\u0000a.csv","sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"seed":1}	err:input path '\x00a.csv': no control, line-separator or bidirectional characters
+{"generator":"data.field","input":{"format":"\u0000a","path":"a.csv"},"seed":1}	err:data.field: format '\x00a' cannot hold grid data (use one of csv, pgm, npy, json)
+{"a\t":1,"generator":"math.ulam","seed":1}	err:unknown recipe keys ['a\t']
+{"generator":"math.ulam","params":{"a\t":1},"seed":1}	err:math.ulam: unknown params ['a\t'] (known: ['background', 'mode', 'modulus', 'ramp'])
+{"generator":"math.ulam","palette":"a\t","seed":1}	err:unknown palette 'a\t' (built-in: mf32, mono4, sci)
+{"generator":"math.ulam","palette":{"colors":["#a\ta\t"]},"seed":1}	err:bad colour 'a\ta\t': use #rrggbb
+{"generator":"math.ulam","palette":{"a\t":1,"colors":["#000000"]},"seed":1}	err:palette object: unknown keys ['a\t'] (it takes name, colors and ramps)
+{"generator":"forge.tile.cave","params":{"ramp":"a\t"},"seed":1}	err:param 'ramp': 'a\t' is not a valid str from ['stone', 'moss', 'sea', 'ember', 'sun', 'dusk', 'ink', 'bone', 'grey', 'all']
+{"generator":"data.field","input":{"path":"../a\t"},"seed":1}	err:input path '../a\t' must be relative, with '/', and stay inside its folder
+{"generator":"data.field","input":{"path":"a\t.csv"},"seed":1}	err:input path 'a\t.csv': no control, line-separator or bidirectional characters
+{"generator":"data.field","input":{"path":"a\t.csv","sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"seed":1}	err:input path 'a\t.csv': no control, line-separator or bidirectional characters
+{"generator":"data.field","input":{"format":"a\t","path":"a.csv"},"seed":1}	err:data.field: format 'a\t' cannot hold grid data (use one of csv, pgm, npy, json)
+{"generator":"math.ulam","seed":1,"\u009f":1}	err:unknown recipe keys ['\x9f']
+{"generator":"math.ulam","params":{"\u009f":1},"seed":1}	err:math.ulam: unknown params ['\x9f'] (known: ['background', 'mode', 'modulus', 'ramp'])
+{"generator":"math.ulam","palette":"\u009f","seed":1}	err:unknown palette '\x9f' (built-in: mf32, mono4, sci)
+{"generator":"math.ulam","palette":{"colors":["#\u009f\u009f"]},"seed":1}	err:bad colour '\x9f\x9f': use #rrggbb
+{"generator":"math.ulam","palette":{"colors":["#000000"],"\u009f":1},"seed":1}	err:palette object: unknown keys ['\x9f'] (it takes name, colors and ramps)
+{"generator":"forge.tile.cave","params":{"ramp":"\u009f"},"seed":1}	err:param 'ramp': '\x9f' is not a valid str from ['stone', 'moss', 'sea', 'ember', 'sun', 'dusk', 'ink', 'bone', 'grey', 'all']
+{"generator":"data.field","input":{"path":"../\u009f"},"seed":1}	err:input path '../\x9f' must be relative, with '/', and stay inside its folder
+{"generator":"data.field","input":{"path":"\u009f.csv"},"seed":1}	err:input path '\x9f.csv': no control, line-separator or bidirectional characters
+{"generator":"data.field","input":{"path":"\u009f.csv","sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"seed":1}	err:input path '\x9f.csv': no control, line-separator or bidirectional characters
+{"generator":"data.field","input":{"format":"\u009f","path":"a.csv"},"seed":1}	err:data.field: format '\x9f' cannot hold grid data (use one of csv, pgm, npy, json)
+{"generator":"math.ulam","seed":1,"\u00a0":1}	err:unknown recipe keys ['\xa0']
+{"generator":"math.ulam","params":{"\u00a0":1},"seed":1}	err:math.ulam: unknown params ['\xa0'] (known: ['background', 'mode', 'modulus', 'ramp'])
+{"generator":"math.ulam","palette":"\u00a0","seed":1}	err:unknown palette '\xa0' (built-in: mf32, mono4, sci)
+{"generator":"math.ulam","palette":{"colors":["#\u00a0\u00a0"]},"seed":1}	err:bad colour '\xa0\xa0': use #rrggbb
+{"generator":"math.ulam","palette":{"colors":["#000000"],"\u00a0":1},"seed":1}	err:palette object: unknown keys ['\xa0'] (it takes name, colors and ramps)
+{"generator":"forge.tile.cave","params":{"ramp":"\u00a0"},"seed":1}	err:param 'ramp': '\xa0' is not a valid str from ['stone', 'moss', 'sea', 'ember', 'sun', 'dusk', 'ink', 'bone', 'grey', 'all']
+{"generator":"data.field","input":{"path":"../\u00a0"},"seed":1}	err:input path '../\xa0' must be relative, with '/', and stay inside its folder
+{"generator":"data.field","input":{"path":"\u00a0.csv"},"seed":1}	err:input '\xa0.csv' not found under '.'
+{"generator":"data.field","input":{"path":"\u00a0.csv","sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"seed":1}	err:input '\xa0.csv' not found under '.'
+{"generator":"data.field","input":{"format":"\u00a0","path":"a.csv"},"seed":1}	err:data.field: format '\xa0' cannot hold grid data (use one of csv, pgm, npy, json)
+{"generator":"math.ulam","seed":1,"\u2028":1}	err:unknown recipe keys ['\u2028']
+{"generator":"math.ulam","params":{"\u2028":1},"seed":1}	err:math.ulam: unknown params ['\u2028'] (known: ['background', 'mode', 'modulus', 'ramp'])
+{"generator":"math.ulam","palette":"\u2028","seed":1}	err:unknown palette '\u2028' (built-in: mf32, mono4, sci)
+{"generator":"math.ulam","palette":{"colors":["#\u2028\u2028"]},"seed":1}	err:bad colour '\u2028\u2028': use #rrggbb
+{"generator":"math.ulam","palette":{"colors":["#000000"],"\u2028":1},"seed":1}	err:palette object: unknown keys ['\u2028'] (it takes name, colors and ramps)
+{"generator":"forge.tile.cave","params":{"ramp":"\u2028"},"seed":1}	err:param 'ramp': '\u2028' is not a valid str from ['stone', 'moss', 'sea', 'ember', 'sun', 'dusk', 'ink', 'bone', 'grey', 'all']
+{"generator":"data.field","input":{"path":"../\u2028"},"seed":1}	err:input path '../\u2028' must be relative, with '/', and stay inside its folder
+{"generator":"data.field","input":{"path":"\u2028.csv"},"seed":1}	err:input path '\u2028.csv': no control, line-separator or bidirectional characters
+{"generator":"data.field","input":{"path":"\u2028.csv","sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"seed":1}	err:input path '\u2028.csv': no control, line-separator or bidirectional characters
+{"generator":"data.field","input":{"format":"\u2028","path":"a.csv"},"seed":1}	err:data.field: format '\u2028' cannot hold grid data (use one of csv, pgm, npy, json)
+{"generator":"math.ulam","seed":1,"x\u202egpj":1}	err:unknown recipe keys ['x\u202egpj']
+{"generator":"math.ulam","params":{"x\u202egpj":1},"seed":1}	err:math.ulam: unknown params ['x\u202egpj'] (known: ['background', 'mode', 'modulus', 'ramp'])
+{"generator":"math.ulam","palette":"x\u202egpj","seed":1}	err:unknown palette 'x\u202egpj' (built-in: mf32, mono4, sci)
+{"generator":"math.ulam","palette":{"colors":["#x\u202egpjx\u202egpj"]},"seed":1}	err:bad colour 'x\u202egpjx\u202egpj': use #rrggbb
+{"generator":"math.ulam","palette":{"colors":["#000000"],"x\u202egpj":1},"seed":1}	err:palette object: unknown keys ['x\u202egpj'] (it takes name, colors and ramps)
+{"generator":"forge.tile.cave","params":{"ramp":"x\u202egpj"},"seed":1}	err:param 'ramp': 'x\u202egpj' is not a valid str from ['stone', 'moss', 'sea', 'ember', 'sun', 'dusk', 'ink', 'bone', 'grey', 'all']
+{"generator":"data.field","input":{"path":"../x\u202egpj"},"seed":1}	err:input path '../x\u202egpj' must be relative, with '/', and stay inside its folder
+{"generator":"data.field","input":{"path":"x\u202egpj.csv"},"seed":1}	err:input path 'x\u202egpj.csv': no control, line-separator or bidirectional characters
+{"generator":"data.field","input":{"path":"x\u202egpj.csv","sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"seed":1}	err:input path 'x\u202egpj.csv': no control, line-separator or bidirectional characters
+{"generator":"data.field","input":{"format":"x\u202egpj","path":"a.csv"},"seed":1}	err:data.field: format 'x\u202egpj' cannot hold grid data (use one of csv, pgm, npy, json)
+{"generator":"math.ulam","seed":1,"\u2069":1}	err:unknown recipe keys ['\u2069']
+{"generator":"math.ulam","params":{"\u2069":1},"seed":1}	err:math.ulam: unknown params ['\u2069'] (known: ['background', 'mode', 'modulus', 'ramp'])
+{"generator":"math.ulam","palette":"\u2069","seed":1}	err:unknown palette '\u2069' (built-in: mf32, mono4, sci)
+{"generator":"math.ulam","palette":{"colors":["#\u2069\u2069"]},"seed":1}	err:bad colour '\u2069\u2069': use #rrggbb
+{"generator":"math.ulam","palette":{"colors":["#000000"],"\u2069":1},"seed":1}	err:palette object: unknown keys ['\u2069'] (it takes name, colors and ramps)
+{"generator":"forge.tile.cave","params":{"ramp":"\u2069"},"seed":1}	err:param 'ramp': '\u2069' is not a valid str from ['stone', 'moss', 'sea', 'ember', 'sun', 'dusk', 'ink', 'bone', 'grey', 'all']
+{"generator":"data.field","input":{"path":"../\u2069"},"seed":1}	err:input path '../\u2069' must be relative, with '/', and stay inside its folder
+{"generator":"data.field","input":{"path":"\u2069.csv"},"seed":1}	err:input path '\u2069.csv': no control, line-separator or bidirectional characters
+{"generator":"data.field","input":{"path":"\u2069.csv","sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"seed":1}	err:input path '\u2069.csv': no control, line-separator or bidirectional characters
+{"generator":"data.field","input":{"format":"\u2069","path":"a.csv"},"seed":1}	err:data.field: format '\u2069' cannot hold grid data (use one of csv, pgm, npy, json)
+{"generator":"math.ulam","seed":1,"\u206a":1}	err:unknown recipe keys ['\u206a']
+{"generator":"math.ulam","params":{"\u206a":1},"seed":1}	err:math.ulam: unknown params ['\u206a'] (known: ['background', 'mode', 'modulus', 'ramp'])
+{"generator":"math.ulam","palette":"\u206a","seed":1}	err:unknown palette '\u206a' (built-in: mf32, mono4, sci)
+{"generator":"math.ulam","palette":{"colors":["#\u206a\u206a"]},"seed":1}	err:bad colour '\u206a\u206a': use #rrggbb
+{"generator":"math.ulam","palette":{"colors":["#000000"],"\u206a":1},"seed":1}	err:palette object: unknown keys ['\u206a'] (it takes name, colors and ramps)
+{"generator":"forge.tile.cave","params":{"ramp":"\u206a"},"seed":1}	err:param 'ramp': '\u206a' is not a valid str from ['stone', 'moss', 'sea', 'ember', 'sun', 'dusk', 'ink', 'bone', 'grey', 'all']
+{"generator":"data.field","input":{"path":"../\u206a"},"seed":1}	err:input path '../\u206a' must be relative, with '/', and stay inside its folder
+{"generator":"data.field","input":{"path":"\u206a.csv"},"seed":1}	err:input '\u206a.csv' not found under '.'
+{"generator":"data.field","input":{"path":"\u206a.csv","sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"seed":1}	err:input '\u206a.csv' not found under '.'
+{"generator":"data.field","input":{"format":"\u206a","path":"a.csv"},"seed":1}	err:data.field: format '\u206a' cannot hold grid data (use one of csv, pgm, npy, json)

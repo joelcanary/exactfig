@@ -47,6 +47,10 @@ BLENDS = ("over", "under", "mask")
 MAX_LAYERS = 16
 MAX_ANIMATION_PIXELS = 64_000_000
 _HEX64 = re.compile(r"[0-9a-f]{64}")
+# characters a path may not hold: control characters, line and paragraph separators and bidirectional formatting.
+# They reached the messages that name the file, and the name of a written file, as they are. A fixed list, not
+# str.isprintable(), whose answer depends on the Unicode version of the Python that runs.
+_UNSHOWN = re.compile("[\x00-\x1f\x7f-\x9f\u200e\u200f\u2028-\u202e\u2066-\u2069]")
 
 
 def canonical(obj) -> bytes:
@@ -76,6 +80,8 @@ def _input(gen, inp, base) -> dict:
     if (not path or len(path) > 256 or path.startswith("/") or "\\" in path or ":" in path
             or any(s in ("", ".", "..") for s in parts)):
         raise ValueError(f"input path {ascii(path)} must be relative, with '/', and stay inside its folder")
+    if _UNSHOWN.search(path):
+        raise ValueError(f"input path {ascii(path)}: no control, line-separator or bidirectional characters")
     fmt = dataio.format_of(path, inp.get("format"))
     allowed = dataio.FORMATS[gen.data]
     if fmt not in allowed:
@@ -282,6 +288,8 @@ def output_name(name, kind: str) -> str:
     if (not name or len(name) > 256 or name.startswith("/") or "\\" in name or ":" in name
             or any(s in ("", ".", "..") for s in parts)):
         raise ValueError(f"output {ascii(name)} must be relative, with '/', and stay inside its folder")
+    if _UNSHOWN.search(name):
+        raise ValueError(f"output {ascii(name)}: no control, line-separator or bidirectional characters")
     ext = posixpath.splitext(name)[1].lower()
     if ext not in OUTPUT_EXTENSIONS[kind]:
         what = {"image": "an image", "animation": "an animation", "midi": "a MIDI file"}[kind]
