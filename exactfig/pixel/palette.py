@@ -204,7 +204,9 @@ class Palette:
 
     def nearest(self, rgb, among: list[int] | None = None) -> int:
         """Índice del color más cercano A LA VISTA (OKLab), opcionalmente solo entre `among`."""
-        key = (tuple(round(v, 6) for v in rgb), tuple(among) if among else None)
+        # the exact colour: a key rounded to 6 decimals gave two colours closer than that the answer of the first one
+        # asked, which need not be nearest to the second, so a pixel depended on the pixels before it
+        key = (tuple(rgb), tuple(among) if among else None)
         hit = self._cache.get(key)
         if hit is None:
             lab = oklab(rgb)

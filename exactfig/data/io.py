@@ -385,6 +385,17 @@ def _check_points(xs, ys, vs, path) -> Points:
 
 # ------------------------------------------------------------------------------------------------ Netpbm (PGM)
 
+_U64 = 2 ** 64 - 1
+
+
+def _netpbm_number(digits: bytes) -> tuple[int, str]:
+    """A number of a Netpbm header or ASCII raster (ASCII digits): its value, saturated at 2**64 - 1, and its exact text
+    without leading zeros, for the messages. int() of the digits refused more than 4300 of them (or what
+    PYTHONINTMAXSTRDIGITS says) with its own ValueError, naming neither the file nor the reason."""
+    t = digits.lstrip(b"0").decode("ascii") or "0"
+    return (min(int(t), _U64) if len(t) <= 20 else _U64), t
+
+
 def read_pgm(path: str) -> Grid:
     """A grid from a Netpbm greymap, ASCII (P2) or binary (P5), 8 or 16 bits (big-endian)."""
     data = _read(path)
@@ -404,12 +415,12 @@ def read_pgm(path: str) -> Grid:
             pos += 1
         if start == pos:
             raise DataError(f"{path}: bad PGM header")
-        head.append(int(data[start:pos]))
-    w, h, maxval = head
+        head.append(_netpbm_number(data[start:pos]))
+    (w, wt), (h, ht), (maxval, _) = head
     if not (w > 0 and h > 0 and 0 < maxval < 65536):
         raise DataError(f"{path}: bad PGM size or maxval")
     if w * h > MAX_CELLS:
-        raise DataError(f"{path}: {w}×{h} cells is more than the limit of {MAX_CELLS}")
+        raise DataError(f"{path}: {wt}×{ht} cells is more than the limit of {MAX_CELLS}")
     if magic == b"P5":
         pos += 1                                 # exactly one whitespace byte before the raster
         nb = 1 if maxval < 256 else 2
@@ -424,7 +435,7 @@ def read_pgm(path: str) -> Grid:
         for t in toks[:w * h]:
             if not t.isdigit():                  # bytes: ASCII digits only (int() would also take a sign or "_")
                 raise DataError(f"{path}: sample {ascii(t.decode('latin-1'))} is not a number")
-        vals = [int(t) for t in toks[:w * h]]
+        vals = [_netpbm_number(t)[0] for t in toks[:w * h]]
     if any(v > maxval for v in vals):
         raise DataError(f"{path}: a sample is larger than maxval {maxval}")
     rows = [[float(v) for v in vals[y * w:(y + 1) * w]] for y in range(h)]
@@ -712,12 +723,12 @@ def read_ppm(path: str) -> Image:
             pos += 1
         if start == pos:
             raise DataError(f"{path}: bad PPM header")
-        head.append(int(data[start:pos]))
-    w, h, maxval = head
+        head.append(_netpbm_number(data[start:pos]))
+    (w, wt), (h, ht), (maxval, _) = head
     if not (w > 0 and h > 0 and 0 < maxval < 256):
         raise DataError(f"{path}: only 8-bit PPM (maxval ≤ 255) is read")
     if w * h > MAX_IMAGE_PIXELS:
-        raise DataError(f"{path}: {w}×{h} pixels is more than the limit of {MAX_IMAGE_PIXELS}")
+        raise DataError(f"{path}: {wt}×{ht} pixels is more than the limit of {MAX_IMAGE_PIXELS}")
     if magic == b"P6":
         raw = data[pos + 1:pos + 1 + 3 * w * h]
         if len(raw) != 3 * w * h:
@@ -727,7 +738,10 @@ def read_ppm(path: str) -> Image:
         toks = data[pos:].split()
         if len(toks) < 3 * w * h:
             raise DataError(f"{path}: {len(toks)} samples, expected {3 * w * h}")
-        vals = [int(t) for t in toks[:3 * w * h]]
+        for t in toks[:3 * w * h]:
+            if not t.isdigit():                  # bytes: ASCII digits only (int() took a sign, "_" and other scripts)
+                raise DataError(f"{path}: sample {ascii(t.decode('latin-1'))} is not a number")
+        vals = [_netpbm_number(t)[0] for t in toks[:3 * w * h]]
     if any(v > maxval for v in vals):
         raise DataError(f"{path}: a sample is larger than maxval {maxval}")
     out = bytearray()

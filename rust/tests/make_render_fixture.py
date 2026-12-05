@@ -1843,6 +1843,108 @@ def write_catalogs():
         print(f"{path}: {len(rows)} lines, {bad} refused")
 
 
+# ------------------------------------------------------------------------------------------------ pictures
+
+IMAGE_FILES = ["i-grad.png", "i-alpha.png", "i-noise.ppm", "i-ascii.ppm", "i-one.png", "i-wide.png", "i-pal.png",
+               "i-big.png"]
+PER_IMAGE = 300
+
+
+def image_files(r):
+    """name -> bytes of the pictures data.image reads: a colour gradient, one with every alpha (transparent areas and
+    half-covered pixels), noise in a binary and an ASCII PPM (maxval 100), one pixel, a wide strip, an indexed PNG with
+    a transparent colour, and a larger one with hard edges for the outline."""
+    from exactfig.pixel import png
+
+    def rgba_png(w, h, f):
+        return png.encode_rgba(w, h, bytes(v for y in range(h) for x in range(w) for v in f(x, y)))
+
+    out = {}
+    out["i-grad.png"] = rgba_png(37, 23, lambda x, y: (x * 7 % 256, y * 11 % 256, (x * y) % 256, 255))
+    out["i-alpha.png"] = rgba_png(29, 31, lambda x, y: (200 - x * 3, 40 + y * 5, 128, (x * 37 + y * 23) % 256 if
+                                                         (x + y) % 5 else 0))
+    noise = [r.below(256) for _ in range(17 * 13 * 3)]
+    out["i-noise.ppm"] = b"P6\n# noise\n17 13\n255\n" + bytes(noise)
+    vals = [r.below(101) for _ in range(9 * 7 * 3)]
+    out["i-ascii.ppm"] = ("P3 9 7 100\n" + " ".join(map(str, vals)) + "\n").encode()
+    out["i-one.png"] = rgba_png(1, 1, lambda x, y: (12, 200, 99, 255))
+    out["i-wide.png"] = rgba_png(64, 3, lambda x, y: (x * 4, 255 - x * 4, y * 120, 255))
+    idx = [(x // 3 + y // 2) % 5 for y in range(11) for x in range(15)]
+    out["i-pal.png"] = png.encode_indexed(15, 11, idx, [(250, 0, 0), (0, 250, 0), (0, 0, 250), (250, 250, 0),
+                                                         (20, 20, 20)], 4)
+    out["i-big.png"] = rgba_png(160, 120, lambda x, y: ((255, 255, 255, 255) if (x // 20 + y // 15) % 2 else
+                                                        (x, y * 2, 255 - x, 255)))
+    return out
+
+
+def image_palette(r):
+    n = 2 + r.below(18)
+    cols = [f"#{r.below(256):02x}{r.below(256):02x}{r.below(256):02x}" for _ in range(n)]
+    ramps = {"all": list(range(n)), "ink": [r.below(n)]}
+    if r.below(2):
+        ramps["seq"] = sorted({r.below(n) for _ in range(1 + r.below(4))})
+    return {"name": "rand", "colors": cols, "ramps": ramps}
+
+
+def image_recipe(r, shas):
+    rec = recipe(r, "data.image")
+    p = rec["params"]
+    if r.below(3) == 0:
+        p["edges"] = True
+        p["edge_threshold"] = r.pick([0.01, 0.05, 0.1, 0.25, 0.4, 1.0])
+    if r.below(2) and "ramp" in p and r.below(4):
+        p["ramp"] = "all"
+    if r.below(4) == 0:
+        p["spread"] = r.pick([0.0, 16.0, 96.0, 255.0, 47.5])
+    k = r.below(10)
+    if k < 4 and "palette" not in rec or k == 0:
+        rec["palette"] = image_palette(r)
+    elif k == 1:
+        rec["palette"] = r.pick(["mono4", "sci"])
+    if r.below(5) == 0:
+        rec["size"] = [1 + r.below(90), 1 + r.below(90)]
+    name = r.pick(IMAGE_FILES)
+    inp = {"path": name, "sha256": shas[name]}
+    j = r.below(25)
+    if j == 0:
+        inp = {"path": "field.csv", "sha256": shas["field.csv"]}
+    elif j == 1:
+        inp["format"] = r.pick(["png", "ppm", "pgm", "csv"])
+    elif j == 2:
+        del inp["sha256"]
+    if "input" not in rec or r.below(12):
+        rec["input"] = inp
+    return rec
+
+
+def write_images():
+    r = SplitMix(0x5EED_0021)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        shas = {}
+        for name, raw in image_files(r).items():
+            with open(os.path.join(DATA_BASE, name), "wb") as fh:
+                fh.write(raw)
+            shas[name] = hashlib.sha256(raw).hexdigest()
+        with open(os.path.join(DATA_BASE, "field.csv"), "rb") as fh:
+            shas["field.csv"] = hashlib.sha256(fh.read()).hexdigest()
+        lines = []
+        for _ in range(PER_IMAGE):
+            rec = image_recipe(r, shas)
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            res = outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+    finally:
+        os.chdir(here)
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_image.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    bad = sum(1 for x in lines if "\terr:" in x)
+    print(f"{path}: {len(lines)} recipes, {bad} refused")
+
+
 def names():
     """Names that repr() quotes in different ways on different Pythons (U+10D41, new in Unicode 16), or that need an
     escape (a quote, DEL, NEL), in every message of a recipe that quotes a key, path, format, palette or colour."""
@@ -1910,6 +2012,7 @@ def main():
     write_ranks()
     write_pratts()
     write_catalogs()
+    write_images()
     write_names()
 
 

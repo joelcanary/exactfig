@@ -15,6 +15,8 @@ use std::collections::{BTreeMap, HashMap};
 
 pub const MAX_BYTES: u64 = 64 * 1024 * 1024;
 pub const MAX_CELLS: u64 = 4096 * 4096;
+/// Pixels of an `image` (`io.MAX_IMAGE_PIXELS`).
+pub const MAX_IMAGE_PIXELS: u64 = 4096 * 4096;
 /// Frames of a `frames` file.
 pub const MAX_FRAMES: usize = 1000;
 /// Boards (patterns, boxes) in one file, and the longest side of a board.
@@ -98,6 +100,16 @@ pub enum Data {
     /// Cell patterns in file order, each its live cells (x, y), sorted, its box moved to start at (0, 0)
     /// (`io.Catalog`).
     Patterns(Vec<Vec<(usize, usize)>>),
+    /// A decoded picture (`io.Image`).
+    Image(Image),
+}
+
+/// A decoded picture: width, height and RGBA8 bytes, row 0 at the top (`io.Image`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Image {
+    pub width: usize,
+    pub height: usize,
+    pub rgba: Vec<u8>,
 }
 
 /// A line of a `pratt` file: the prime p, its witness g (0 on the line of 2) and the factors (q, e) of p − 1.
@@ -135,6 +147,7 @@ pub fn formats(shape: &str) -> &'static [&'static str] {
         "curves" => &["ecpoints"],
         "primes" => &["pratt"],
         "patterns" => &["catalog"],
+        "image" => &["png", "ppm"],
         _ => &[],
     }
 }
@@ -191,6 +204,8 @@ pub fn load_bytes(path: &str, raw: &[u8], shape: &str, fmt: &str) -> Result<Data
         ("curves", "ecpoints") => read_ecpoints(path, raw).map(Data::Curves),
         ("primes", "pratt") => read_pratt(path, raw).map(Data::Primes),
         ("patterns", "catalog") => read_catalog(path, raw).map(Data::Patterns),
+        ("image", "png") => read_png(path, raw).map(Data::Image),
+        ("image", "ppm") => read_ppm(path, raw).map(Data::Image),
         _ => Err(format!(
             "{path}: {} cannot hold {shape} data (use one of {})",
             crate::pystr::py_ascii(fmt),
@@ -917,6 +932,97 @@ pub fn read_pgm(path: &str, data: &[u8]) -> Result<Grid, String> {
         width: w as usize,
         height: h as usize,
         values: vals.into_iter().map(|v| v as f64).collect(),
+    })
+}
+
+// ------------------------------------------------------------------------------------------------ images
+
+/// `io.read_png`: an 8-bit, non-interlaced PNG of any colour type, decoded by exactfig's own reader.
+pub fn read_png(path: &str, data: &[u8]) -> Result<Image, String> {
+    let (w, h, rgba) = crate::png::decode(data, Some(MAX_IMAGE_PIXELS)).map_err(|e| format!("{path}: {e}"))?;
+    if w as u64 * h as u64 > MAX_IMAGE_PIXELS {
+        return Err(format!(
+            "{path}: {w}×{h} pixels is more than the limit of {MAX_IMAGE_PIXELS}"
+        ));
+    }
+    Ok(Image {
+        width: w as usize,
+        height: h as usize,
+        rgba,
+    })
+}
+
+/// `io.read_ppm`: a Netpbm pixmap, ASCII (P3) or binary (P6), with maxval up to 255 (scaled to 0..255).
+pub fn read_ppm(path: &str, data: &[u8]) -> Result<Image, String> {
+    let magic = &data[..data.len().min(2)];
+    if magic != b"P3" && magic != b"P6" {
+        return Err(format!("{path}: not a PPM file (P3 or P6)"));
+    }
+    let mut pos = 2;
+    let mut head: Vec<(u64, String)> = Vec::new();
+    while head.len() < 3 {
+        while pos < data.len() && is_space_byte(data[pos]) {
+            pos += 1;
+        }
+        if data.get(pos) == Some(&b'#') {
+            while pos < data.len() && data[pos] != b'\n' && data[pos] != b'\r' {
+                pos += 1;
+            }
+            continue;
+        }
+        let start = pos;
+        while pos < data.len() && data[pos].is_ascii_digit() {
+            pos += 1;
+        }
+        if start == pos {
+            return Err(format!("{path}: bad PPM header"));
+        }
+        head.push(digits_value(&data[start..pos]));
+    }
+    let (w, h, maxval) = (head[0].0, head[1].0, head[2].0);
+    if !(w > 0 && h > 0 && 0 < maxval && maxval < 256) {
+        return Err(format!("{path}: only 8-bit PPM (maxval ≤ 255) is read"));
+    }
+    if w.saturating_mul(h) > MAX_IMAGE_PIXELS {
+        return Err(format!(
+            "{path}: {}×{} pixels is more than the limit of {MAX_IMAGE_PIXELS}",
+            head[0].1, head[1].1
+        ));
+    }
+    let n = (3 * w * h) as usize;
+    let vals: Vec<u64> = if magic == b"P6" {
+        let (a, b) = ((pos + 1).min(data.len()), (pos + 1 + n).min(data.len()));
+        let raw = &data[a..b];
+        if raw.len() != n {
+            return Err(format!("{path}: the raster is truncated"));
+        }
+        raw.iter().map(|&b| b as u64).collect()
+    } else {
+        let rest = if pos < data.len() { &data[pos..] } else { &[][..] };
+        let toks: Vec<&[u8]> = rest.split(|&b| is_space_byte(b)).filter(|t| !t.is_empty()).collect();
+        if toks.len() < n {
+            return Err(format!("{path}: {} samples, expected {n}", toks.len()));
+        }
+        for t in &toks[..n] {
+            if !t.iter().all(u8::is_ascii_digit) {
+                let s: String = t.iter().map(|&b| b as char).collect(); // latin-1
+                return Err(format!("{path}: sample {} is not a number", py_ascii(&s)));
+            }
+        }
+        toks[..n].iter().map(|t| digits_value(t).0).collect()
+    };
+    if vals.iter().any(|&v| v > maxval) {
+        return Err(format!("{path}: a sample is larger than maxval {maxval}"));
+    }
+    let mut rgba = Vec::with_capacity(n / 3 * 4);
+    for c in vals.chunks_exact(3) {
+        rgba.extend(c.iter().map(|&v| (v * 255 / maxval) as u8));
+        rgba.push(255);
+    }
+    Ok(Image {
+        width: w as usize,
+        height: h as usize,
+        rgba,
     })
 }
 

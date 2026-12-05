@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **Rust port: `data.image`**, with the `png` and `ppm` readers of `dataio` and the resampling (nearest, or the exact
+  area-weighted mean in linear light), RGB dithering (Bayer, serpentine Floyd–Steinberg) and Sobel outline it uses. The
+  three gallery pictures come out with the same pixels, 22 to 29 times faster than Python; 300 random recipes over
+  eight pictures (a gradient, every alpha, noise in binary and ASCII PPM, one pixel, a strip, an indexed PNG with a
+  transparent colour, hard edges) and 200 random or damaged PNG and PPM files give the same result or message as
+  Python; so did 1,800 recipes and 9,000 files more on three other seeds. Floyd–Steinberg asks for the colour rounded
+  half to even, as Python's round() does: its errors are sixteenths, so halves happen.
+
+- **Fixed: `Palette.nearest` cached its answer under the colour rounded to 6 decimals.** Two colours closer than that,
+  on either side of the line between two palette colours, got the answer of the one asked first, so a pixel of
+  `data.image` (whose colours are means and diffused errors, not whole numbers) could depend on the pixels before it.
+  The cache is keyed by the exact colour now (tests/test_image_input.py). No gallery picture changed: whole-number
+  colours were never affected.
+
+- **Fixed: the numbers of a PGM or PPM file were read with int()**, which refuses more than 4300 digits (or what
+  PYTHONINTMAXSTRDIGITS says) with its own ValueError, naming neither the file nor the reason; a sample of an ASCII PPM
+  also took a sign, `_` and the digits of other scripts, and `-1` raised the ValueError of bytes(). A number is read as
+  Rust reads it (its text without leading zeros, its value saturated at 2^64 − 1), and a PPM sample must be ASCII
+  digits, as a PGM sample already had to be.
+
 - **Fixed: an input path or output name could hold control characters**, line and paragraph separators and
   bidirectional overrides (U+202E), which reached every message that names the file, and the name of the written file,
   as they are: a tab, a new line or a right-to-left override in a recipe from someone else could break a log line or

@@ -40,7 +40,8 @@ fn py_min(a: f64, b: f64) -> f64 {
 
 // ------------------------------------------------------------------------------------------------ OKLab
 
-fn lin(c: f64) -> f64 {
+/// sRGB byte (0..255) → linear light.
+pub fn lin(c: f64) -> f64 {
     let c = c / 255.0;
     if c <= 0.04045 {
         c / 12.92
@@ -49,7 +50,8 @@ fn lin(c: f64) -> f64 {
     }
 }
 
-fn srgb(c: f64) -> f64 {
+/// Linear light → sRGB in 0..255 (clamped).
+pub fn srgb(c: f64) -> f64 {
     let c = if c <= 0.0031308 {
         12.92 * c
     } else {

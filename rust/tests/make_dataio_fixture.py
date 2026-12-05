@@ -16,6 +16,7 @@ Run from the repository root:  python rust/tests/make_dataio_fixture.py
 import hashlib
 import os
 import struct
+import zlib
 import sys
 import tempfile
 from fractions import Fraction
@@ -39,7 +40,7 @@ EXT = {"csv": [".csv", ".csv", ".tsv", ".txt", ".CSV", ".Txt"], "pgm": [".pgm", 
 ODD_NAMES = ["data", "data.dat", ".csv", "..json", "a..csv", "a.b.npy", "tabla-ñ.csv", "x.json.bak", "x.", "dató.json"]
 PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40,
        "frames-json": 90, "boards": 90, "boards3d": 90, "bfile": 90, "triangles": 90,
-       "coloring": 90, "ecpoints": 90, "pratt": 90, "catalog": 90}
+       "coloring": 90, "ecpoints": 90, "pratt": 90, "catalog": 90, "ppm": 110, "png": 90}
 RATIONAL_ODD = ["--3", "-3/-4", "+3", "3/", "/3", "1_0", "3/4/5", "--", "1/0", "-0/0", "0/7", "-0", "1.5", "\u0663",
                 "\uff15/2", "7" * 4001, "1/" + "3" * 3998, "6" * 4000, "3\u00b2", "\u22122"]
 BFILE_ODD = ["--2", "+3", "1.0", "1e3", "0x5", "\u0663", "1_0", "-", "007", "-0", "9" * 19, "-" + "9" * 18, "9" * 4001,
@@ -552,8 +553,95 @@ def coloring_file(r):
     return encode(r, end.join(out) + (end if r.below(3) else ""))
 
 
+PPM_ODD = ["-1", "+3", "1_0", "x", chr(0x663), "3.0", "0x1", "07", "9" * 5000, "0" * 30 + "5", "256"]
+
+
+def ppm_file(r):
+    """A Netpbm pixmap, ASCII (P3) or binary (P6), sometimes with a bad magic, header, sample or raster."""
+    w, h = 1 + r.below(4), 1 + r.below(4)
+    maxval = r.pick([1, 7, 255, 255, 255, 100]) if r.below(8) else r.pick([0, 256, 65535, 99999999999, int("9" * 50)])
+    binary = r.below(2) == 0
+    ws = lambda: r.pick([" ", "\n", "\t", "  ", "\r\n", "\x0b", "\x0c", "\n# c\n", " #c\r"])  # noqa: E731
+    dims = [str(w), str(h), str(maxval)]
+    if r.below(10) == 0:
+        dims[r.below(3)] = r.pick(["-3", "+3", "x", "3.0", "", "0", "9" * 5000, "0" * 40 + "2", "4097"])
+    if r.below(25) == 0:
+        dims[0], dims[1] = "5000", "5000"
+    head = (b"P6" if binary else b"P3") if r.below(20) else r.pick([b"P2", b"p6", b"P", b""])
+    head += "".join(ws() + d for d in dims).encode()
+    top = min(max(maxval, 1), 255)
+    vals = [r.below(top + 1) for _ in range(3 * w * h)]
+    if r.below(10) == 0:
+        vals[r.below(len(vals))] = top + 1
+    if binary:
+        head += r.pick([b"\n", b"\n", b" ", b"\r\n", b""])
+        body = bytes(v & 0xFF for v in vals)
+        if r.below(8) == 0:
+            body = body[:r.below(len(body) + 1)] if r.below(2) else body + b"\x00"
+    else:
+        toks = [str(v) for v in vals]
+        if r.below(6) == 0:
+            toks[r.below(len(toks))] = r.pick(PPM_ODD)
+        if r.below(10) == 0:
+            toks = toks[:-1]
+        body = ("".join(r.pick([" ", "\n", "\t", "  "]) + t for t in toks) + "\n").encode()
+    return head + body
+
+
+def png_chunk(kind, body):
+    return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+
+
+def png_file(r):
+    """A small PNG of every colour type, filtered rows, PLTE and tRNS, split IDAT; sometimes of a depth, type or
+    interlace exactfig does not read, too large, damaged or cut off."""
+    w, h = 1 + r.below(5), 1 + r.below(5)
+    if r.below(15) == 0:
+        w, h = r.pick([(0, 3), (3, 0), (5000, 5000), (4096, 4097)])
+    ctype = r.pick([0, 2, 3, 4, 6, 6, 2]) if r.below(12) else r.pick([1, 5, 7])
+    depth = 8 if r.below(12) else r.pick([1, 4, 16])
+    interlace = 0 if r.below(15) else 1
+    bpp = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(ctype, 1)
+    npal = 1 + r.below(6)
+    rows = b""
+    for _ in range(min(h, 6)):
+        filt = 0 if r.below(3) else r.pick([1, 2, 3, 4, 5])
+        n = min(w, 6) * bpp
+        rows += bytes([filt]) + bytes((r.below(npal + 1) if ctype == 3 and filt == 0 else r.below(256)) for _ in range(n))
+    if r.below(10) == 0:
+        rows = rows[:r.below(len(rows) + 1)]
+    idat = zlib.compress(rows, r.pick([0, 6, 9]))
+    if r.below(15) == 0:
+        idat = idat[:r.below(len(idat))]
+    chunks = [(b"IHDR", struct.pack(">IIBBBBB", w, h, depth, ctype, 0, 0, interlace))]
+    if r.below(10) == 0:
+        chunks.append((b"tEXt", b"Comment\x00exactfig"))
+    if ctype == 3 or r.below(6) == 0:
+        chunks.append((b"PLTE", bytes(r.below(256) for _ in range(3 * npal - (1 if r.below(12) == 0 else 0)))))
+    if r.below(4) == 0:
+        chunks.append((b"tRNS", bytes(r.below(256) for _ in range(r.below(npal + 3)))))
+    cut = sorted({0, len(idat)} | {r.below(len(idat) + 1) for _ in range(r.below(3))})
+    chunks += [(b"IDAT", idat[a:b]) for a, b in zip(cut, cut[1:])] or [(b"IDAT", b"")]
+    if r.below(8):
+        chunks.append((b"IEND", b""))
+    raw = b"\x89PNG\r\n\x1a\n" + b"".join(png_chunk(k, b) for k, b in chunks)
+    if r.below(10) == 0:
+        raw = raw[:r.below(len(raw) + 1)]
+    return raw
+
+
 def case(r, kind, i):
     """(shape, format, name, bytes)."""
+    if kind == "ppm":
+        raw = ppm_file(r)
+        fmt = r.pick(["ppm"] * 4 + [""] * 4 + ["png", "pgm"])
+        return "image", fmt, f"i{i:03d}{r.pick(['.ppm', '.PPM', '.pnm'])}", raw
+    if kind == "png":
+        raw = png_file(r)
+        if r.below(8) == 0:
+            raw = mutate(r, raw)
+        fmt = r.pick(["png"] * 4 + [""] * 4 + ["ppm", "csv"])
+        return "image", fmt, f"i{i:03d}{r.pick(['.png', '.PNG', '.img'])}", raw
     if kind == "triangles":
         raw = triangles_file(r)
         if r.below(6) == 0:
@@ -637,6 +725,8 @@ def canonical(d):
         parts = ["curves", str(len(d.curves))] + [f"{n}:" + ",".join(f"{x};{y}" for x, y in pts) for n, pts in d.curves]
     elif isinstance(d, io.Pratt):
         parts = ["primes", str(len(d.nodes))] + [f"{p}:{g}:" + ",".join(f"{q}^{e}" for q, e in fac) for p, g, fac in d.nodes]
+    elif isinstance(d, io.Image):
+        parts = ["image", str(d.width), str(d.height), hashlib.sha256(d.rgba).hexdigest()]
     elif isinstance(d, io.Catalog):
         parts = ["patterns", str(len(d.patterns))] + [";".join(f"{x},{y}" for x, y in c) for c in d.patterns]
     elif isinstance(d, io.Colorings):

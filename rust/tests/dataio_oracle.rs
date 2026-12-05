@@ -62,6 +62,14 @@ fn canonical(d: &Data) -> String {
                 format!("{p}:{g}:{}", f.join(","))
             }));
         }
+        Data::Image(img) => {
+            parts = vec![
+                "image".into(),
+                img.width.to_string(),
+                img.height.to_string(),
+                hex(&sha256(&img.rgba)),
+            ];
+        }
         Data::Patterns(pats) => {
             parts = vec!["patterns".into(), pats.len().to_string()];
             parts.extend(
@@ -126,7 +134,7 @@ fn data_files_read_as_python_reads_them() {
         }
         n += 1;
     }
-    assert!(n >= 1530, "only {n} files");
+    assert!(n >= 1730, "only {n} files");
     assert!(
         bad.is_empty(),
         "{} of {n} differ:\n{}",

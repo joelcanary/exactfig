@@ -738,7 +738,7 @@ random animations give Python's GIF bytes and frames, and 1,227 files, crafted o
 error), `palette` (OKLab both ways, the three built-in palettes rebuilt to the
 hex, the nearest colour: 2,320 cases), and `pxmath` and `canvas` (noise, Worley, automata, fractals, curves, dithering,
 Poisson disc, every drawing primitive, shading and outline: 4,203 cases, among them 120 random drawings compared pixel for
-pixel). Thirty-four generators run from recipe to PNG or GIF: `render` with the closed schemas of `registry`, the eight of
+pixel). Thirty-five generators run from recipe to PNG or GIF: `render` with the closed schemas of `registry`, the eight of
 `forge.*` (stone, terrain and cave tiles, critters, gems, trees, skies, Julia), six of `math.*` (`domain`, `logistic`,
 `ulam`, `modmult`, `fourier`, and `sandpile` with its exact group order, on integers of any size from `bigint`), the
 two that draw data, `data.field` and `data.scatter`, with their input files pinned by SHA-256, `data.dependent` and `data.dependent3d` (boards
@@ -749,15 +749,16 @@ progressions or sums before they are drawn), `data.rank` (lower bounds for the r
 curves, every sum of the points with the torsion checked outside 2E, with its witness), `data.pratt` (a
 certificate of primality checked line by line, with modular powers on integers of any size, and drawn as a tree),
 `data.catalog` (a catalogue of cell patterns simulated on the infinite plane before it is drawn: still lifes, strict or
-not, oscillators and ships), the readers of `dataio` (CSV, PGM, NPY and JSON, sequences of grids,
-boards, boxes, b-files, triangles, colourings, points of curves, Pratt certificates and catalogues of patterns, to
-the same values and the same messages: 1,530
+not, oscillators and ships), `data.image` (a PNG or PPM picture resampled in linear light and dithered to the
+palette, with a Sobel outline), the readers of `dataio` (CSV, PGM, NPY and JSON, sequences of grids, boards, boxes,
+b-files, triangles, colourings, points of curves, Pratt certificates, catalogues of patterns and PNG and PPM pictures,
+to the same values and the same messages: 1,730
 random or damaged
 files) and the exact Delaunay
 triangulation of `scatter`, `draw.annotate` with `compose`, which stacks any of them as layers, and seven animations,
 `anim.life`, `anim.wave`, `anim.lorenz`, `anim.diffuse`, `anim.epicycles`, `anim.frames` (grids computed
-elsewhere, by Lean for instance) and `anim.dependent3d`, written as GIF (the same bytes as Python's) or APNG. Their 52 gallery assets give
-the pixels of the manifest, and 4,124 random recipes, more than a third of them invalid
+elsewhere, by Lean for instance) and `anim.dependent3d`, written as GIF (the same bytes as Python's) or APNG. Their 55 gallery assets give
+the pixels of the manifest, and 4,424 random recipes, more than a third of them invalid
 on purpose, give the same pixels or the same error message as Python. Rust is 3 to
 50 times faster on the gallery and about 100 times on a large domain colouring
 (`cargo run --release --example render -- recipe.json out.png`, with `--base DIR` for the folder of the input files). The PNG bytes differ

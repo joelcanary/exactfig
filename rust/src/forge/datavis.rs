@@ -5,12 +5,17 @@
 //! scatter  scattered samples reconstructed on the raster (Delaunay piecewise-linear, or nearest sample), drawn like a
 //!          field, the samples marked if asked
 //!
+//! image    a true-colour picture resampled to the output size (nearest, or area-weighted in linear light), each pixel
+//!          the nearest colour of a ramp in OKLab (directly, after a Bayer offset, or with Floyd–Steinberg diffusion),
+//!          with a Sobel outline where OKLab lightness changes fast, if asked
+//!
 //! Pixels with no value stay transparent unless `nodata_ramp` is set.
 
 use super::{new_canvas, ramp};
 use crate::canvas::Canvas;
+use crate::convert;
 use crate::dataio::{Data, Grid, Points};
-use crate::dither::{to_ramp_diffused, to_ramp_ordered};
+use crate::dither::{rgb_diffused, rgb_ordered, to_ramp_diffused, to_ramp_ordered};
 use crate::field as f;
 use crate::fmath as fm;
 use crate::palette::Palette;
@@ -138,6 +143,42 @@ pub fn scatter(_seed: &str, pal: &Arc<Palette>, w: usize, h: usize, p: &Params, 
                 for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                     cv.set(i + dx, j + dy, Some(mark)).map_err(|e| e.0)?;
                 }
+            }
+        }
+    }
+    Ok(cv)
+}
+
+/// Generator data.image (`datavis.image`): a true-colour picture resampled to w×h (nearest, or area-weighted in linear
+/// light), each pixel mapped to the nearest palette colour of `ramp` in OKLab (directly, after a Bayer offset, or with
+/// Floyd–Steinberg error diffusion), and, if asked, a Sobel outline where OKLab lightness changes by more than
+/// `edge_threshold`.
+pub fn image(_seed: &str, pal: &Arc<Palette>, w: usize, h: usize, p: &Params, data: &Data) -> Result<Canvas, String> {
+    let Data::Image(img) = data else {
+        return Err("data.image needs an image".into());
+    };
+    let px = convert::resample(img.width, img.height, &img.rgba, w, h, p.str("resample") == "nearest");
+    let among = ramp(pal, p.str("ramp"))?;
+    let rgb: Vec<[f64; 3]> = px.iter().map(|c| c.unwrap_or([0.0; 3])).collect();
+    let idx = match p.str("dither") {
+        "bayer" => rgb_ordered(&rgb, w, h, pal, p.float("spread"), 8, Some(among)),
+        "floyd" => rgb_diffused(&rgb, w, h, pal, Some(among)),
+        _ => rgb
+            .iter()
+            .map(|c| pal.nearest(c.map(|v| fm::floor(v + 0.5)), Some(among)))
+            .collect(),
+    };
+    let mut cv = new_canvas(w, h, pal)?;
+    for (i, c) in px.iter().enumerate() {
+        cv.px[i] = c.map(|_| idx[i] as u8);
+    }
+    if p.bool("edges") {
+        let ink = ramp(pal, p.str("edge_ramp"))?[0] as u8;
+        let grad = convert::sobel(&convert::lightness(&px), w, h);
+        let t = p.float("edge_threshold");
+        for (i, &g) in grad.iter().enumerate() {
+            if !g.is_nan() && g > t {
+                cv.px[i] = Some(ink);
             }
         }
     }
