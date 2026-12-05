@@ -84,9 +84,9 @@ def _input(gen, inp, base) -> dict:
     if sha is None:
         if base is None:
             raise ValueError(f"input {path!r}: give its sha256, or render it from the folder that holds it")
-        if not os.path.isfile(os.path.join(base, path)):     # else open() raises FileNotFoundError, not a message
+        if not os.path.isfile(_under(base, path)):           # else open() raises FileNotFoundError, not a message
             raise ValueError(f"input {path!r} not found under {base!r}")
-        sha = dataio.sha256_file(os.path.join(base, path))
+        sha = dataio.sha256_file(_under(base, path))
     elif not isinstance(sha, str) or not _HEX64.fullmatch(sha):   # match() with $ took a trailing newline
         raise ValueError("input sha256 must be 64 lowercase hex digits")
     return {"path": path, "format": fmt, "sha256": sha}
@@ -177,8 +177,14 @@ def identity(r: dict) -> dict:
 
 # ------------------------------------------------------------------------------------------------ 2. inputs
 
+def _under(base: str, path: str) -> str:
+    """The file of a recipe's input: its path ('/' only) under the data folder, joined with '/' on every system, so a
+    message that names the file is the same everywhere (os.path.join puts a backslash there on Windows)."""
+    return posixpath.join(base, path)
+
+
 def _load(gen, inp, base):
-    path = os.path.join(base, inp["path"])
+    path = _under(base, inp["path"])
     if not os.path.isfile(path):
         raise ValueError(f"input {inp['path']!r} not found under {base!r}")
     got = dataio.sha256_file(path)

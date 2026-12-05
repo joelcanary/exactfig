@@ -71,7 +71,7 @@ pub struct Input {
     pub sha256: String,
 }
 
-/// os.path.join(base, path) for a relative path.
+/// `render._under`: posixpath.join(base, path) for a relative path, '/' on every system as in Python.
 pub fn join(base: &str, path: &str) -> String {
     if base.is_empty() || base.ends_with('/') {
         format!("{base}{path}")

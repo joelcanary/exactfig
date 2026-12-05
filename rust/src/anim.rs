@@ -182,23 +182,20 @@ fn lzw_decode(data: &[u8], min_size: u32, n: usize) -> R<Vec<u8>> {
         if code == eoi {
             break;
         }
-        let entry_code;
         match prev {
             None => {
                 if !in_table(code, avail) {
                     return Err("GIF: bad first code".into());
                 }
-                entry_code = code;
             }
             Some(p) => {
-                let new_first;
-                if in_table(code, avail) {
-                    new_first = first[code];
+                let new_first = if in_table(code, avail) {
+                    first[code]
                 } else if code == avail {
-                    new_first = first[p];
+                    first[p]
                 } else {
                     return Err("GIF: bad LZW code".into());
-                }
+                };
                 if avail < 4096 {
                     prefix[avail] = p;
                     last[avail] = new_first;
@@ -209,9 +206,9 @@ fn lzw_decode(data: &[u8], min_size: u32, n: usize) -> R<Vec<u8>> {
                         size += 1;
                     }
                 }
-                entry_code = code;
             }
         }
+        let entry_code = code;
         // the string of entry_code, written backwards then reversed (when code == avail it was just added)
         buf.clear();
         let mut c = entry_code;

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Fixed: a message naming an input file depended on the system.** The data folder and the recipe's path were joined
+  with `os.path.join`, which puts a backslash between them on Windows, so the same recipe gave another message there.
+  They are joined with `/` on every system now (the recipe's path already admits only `/`), as the Rust port does; its
+  fixtures found it on their first run on Windows.
+
 - **Rust port: `data.dependent3d` and `anim.dependent3d`**, with the `boards3d` reader of `dataio`. The gallery picture
   comes out with the same pixels and the turning box as the very same GIF file, 8 to 10 times faster than Python; 300 random recipes and 90
   random or damaged box files give the same result or message as Python, and so did 3,000 recipes and 9,000 files more
