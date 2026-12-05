@@ -1,6 +1,7 @@
 //! The pixel-art generators of `exactfig/forge/`, ported one file at a time.
 
 pub mod annotate;
+pub mod bits;
 pub mod datavis;
 pub mod dependent;
 pub mod dependent3d;
@@ -9,6 +10,7 @@ pub mod icons;
 pub mod mathviz;
 pub mod motion;
 pub mod sandpile;
+pub mod sequence;
 pub mod skies;
 pub mod sprites;
 pub mod tiles;

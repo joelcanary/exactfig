@@ -16,7 +16,8 @@
 //! - [`json`]: a JSON reader that gives the values `json.loads` gives (NaN and ±Infinity included, key order kept).
 //! - [`dither`]: a scalar field onto a palette ramp, ordered (Bayer) or by error diffusion.
 //! - [`registry`]: the closed parameter schemas of the ported generators, with Python's messages.
-//! - [`bigint`]: integers of any size (+, −, ×, floor division, decimal), as Python's `int`.
+//! - [`bigint`]: integers of any size (+, −, ×, floor division, decimal, bits, correctly rounded `float()` and true
+//!   division), as Python's `int`.
 //! - [`pystr`]: Python's text rules the data readers rely on (`strip`, `split`, `splitlines`, `float()`, `ascii()`).
 //! - [`dataio`]: the grid and points readers (CSV, PGM, NPY, JSON), with Python's doubles and messages.
 //! - [`field`]: scalar fields on the pixel grid: resampling, colour range, Horn's hill-shading, contour levels and
@@ -24,7 +25,7 @@
 //! - [`scatter`]: exact Delaunay triangulation, piecewise-linear and nearest-sample reconstruction.
 //! - [`forge`]: the pixel-art generators (stone, terrain and cave tiles, critters, gems, L-system trees, skies, Julia)
 //!   the pictures of classical mathematics (domain colouring, logistic map, Ulam spiral, times-table circle, Fourier,
-//!   the sandpile identity), the data generators (a gridded field, scattered samples, boards of k-dependent cells and boxes of cubes)
+//!   the sandpile identity), the data generators (a gridded field, scattered samples, boards of k-dependent cells and boxes of cubes, the terms of b-files as bars or in binary)
 //!   and the animations (Life-like
 //!   automata, waves, the Lorenz attractor, heat on a grid, epicycles, sequences of grids, a box of cubes turning).
 //! - [`anim`]: the GIF and APNG writers and readers (LZW included), with the frame hash of the animations.

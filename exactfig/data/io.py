@@ -1147,6 +1147,10 @@ class Sequence:
         return {"terms": len(self.terms), "n": [self.terms[0][0], self.terms[-1][0]]}
 
 
+_BFILE_INT = re.compile(r"-?[0-9]+")
+MAX_INDEX_DIGITS = 18          # an index fits in 64 bits
+
+
 def read_bfile(path: str) -> Sequence:
     """An OEIS b-file: `n a(n)` per line, consecutive n; `#` lines and blank lines are skipped."""
     out = []
@@ -1156,10 +1160,12 @@ def read_bfile(path: str) -> Sequence:
             continue
         toks = line.split()
         where = f"{path}, line {k}"
-        if len(toks) != 2 or not all(t.lstrip("-").isdigit() and t.isascii() for t in toks):
+        if len(toks) != 2 or not all(_BFILE_INT.fullmatch(t) for t in toks):   # lstrip("-") let "--2" through
             raise DataError(f"{where}: a b-file line is 'n a(n)', two integers")
         if len(toks[1]) > MAX_DIGITS:
             raise DataError(f"{where}: a term of more than {MAX_DIGITS} digits")
+        if len(toks[0].lstrip("-")) > MAX_INDEX_DIGITS:
+            raise DataError(f"{where}: an index of more than {MAX_INDEX_DIGITS} digits")
         n, v = int(toks[0]), int(toks[1])
         if out and n != out[-1][0] + 1:
             raise DataError(f"{where}: index {n} after {out[-1][0]}; a b-file lists consecutive indices")

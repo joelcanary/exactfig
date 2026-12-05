@@ -379,6 +379,149 @@ def write_boards():
     print(f"{path}: {len(lines)} recipes, {bad} refused")
 
 
+# ------------------------------------------------------------------------------------------------ b-files
+
+SEQ_FILES = ["q-mixed.txt", "q-big.txt", "q-neg.txt", "q-zero.txt", "q-one.txt", "q-many.txt", "q-pow.txt"]
+PER_SEQ = 400
+
+
+def seq_files(r):
+    """name -> (bytes, terms) of the b-files data.sequence and data.bits read: random terms, terms of thousands of
+    digits, negative ones and negative indices, all zero, a single term, 3000 terms (several per pixel column), and
+    integers whose ones are combs (2^n + 1, 2^n − 1, 2^3n + 2^n + 1)."""
+    def text(terms):
+        return ("# b-file for the Rust fixtures\n" + "".join(f"{n} {v}\n" for n, v in terms)).encode()
+
+    files = {
+        "q-mixed.txt": [(n, int("".join(str(r.below(10)) for _ in range(1 + r.below(30))))) for n in range(30)],
+        "q-big.txt": [(n, 7 ** (300 * n) + n) for n in range(1, 14)],
+        "q-neg.txt": [(n, (r.below(10 ** 6) - 5 * 10 ** 5) * r.pick([1, 10 ** 40])) for n in range(-5, 20)],
+        "q-zero.txt": [(n, 0) for n in range(3, 12)],
+        "q-one.txt": [(42, 123456789)],
+        "q-many.txt": [(n, r.below(10 ** r.below(25))) for n in range(1, 3001)],
+        "q-pow.txt": [(n, (1 << n) + 1 if n % 3 == 0 else (1 << n) - 1 if n % 3 == 1 else (1 << 3 * n) + (1 << n) + 1)
+                      for n in range(1, 41)],
+    }
+    return {name: (text(t), t) for name, t in files.items()}
+
+
+def comb_of(v):
+    """(start, step, count) when the ones of v > 0 are a comb, else None."""
+    u = [k for k, c in enumerate(reversed(bin(v)[2:])) if c == "1"]
+    if len(u) == 1:
+        return u[0], 1, 1
+    d = u[1] - u[0]
+    return (u[0], d, len(u)) if all(b - a == d for a, b in zip(u, u[1:])) else None
+
+
+def seq_recipe(r, shas, truth):
+    gname = r.pick(["data.sequence", "data.bits"])
+    rec = recipe(r, gname)
+    p = rec["params"]
+    if r.below(10) == 0:
+        path = r.pick(GRID_FILES + BOARD_FILES)
+    elif gname == "data.bits":                      # mostly the files whose terms are all positive
+        path = r.pick(["q-pow.txt"] * 3 + ["q-big.txt", "q-one.txt", "q-mixed.txt", "q-mixed.txt"] + SEQ_FILES)
+    else:
+        path = r.pick(SEQ_FILES)
+    terms = truth.get(path, [(0, 1)])
+    idx = [n for n, _ in terms]
+    if r.below(10):
+        rec["size"] = r.pick([[240 + r.below(300), 120 + r.below(300)], [480, 200], [480, 400], [160, 90]])
+        rec["scale"] = 1 + (r.below(5) == 0)
+    k = r.below(10)                                 # data.sequence states the file's ends, data.bits picks a window
+    p["first"] = -1 if k < 6 else (r.pick(idx) if gname == "data.bits" else idx[0]) if k < 9 else r.pick([0, idx[0] - 1])
+    k = r.below(10)
+    p["last"] = -1 if k < 6 else (r.pick(idx) if gname == "data.bits" else idx[-1]) if k < 9 else r.pick([0, idx[-1] + 1])
+    if gname == "data.bits":
+        if p["first"] < 0 and p["last"] < 0 and len(terms) > 12 and r.below(4):
+            a = r.below(len(terms) - 8)
+            p["first"], p["last"] = idx[a], idx[a + r.below(8)]
+        drawn = [(n, v) for n, v in terms
+                 if (p["first"] < 0 or n >= p["first"]) and (p["last"] < 0 or n <= p["last"])]
+        p["count"] = 0 if r.below(10) < 6 else len(drawn) if r.below(8) else r.below(9)
+        p["text_size"] = r.pick([1, 1, 2, 2, 3])
+        combs = [(n, comb_of(v)) for n, v in drawn if v > 0]
+        k = r.below(10)
+        if k < 4:
+            p["combs"] = ""
+        elif k < 8:
+            got = [f"{n}:{c[0]},{c[1]},{c[2]}" for n, c in combs if c]
+            if got and r.below(4) == 0:                 # one comb wrong
+                i = r.below(len(got))
+                n, rest = got[i].split(":")
+                s, d, c = map(int, rest.split(","))
+                got[i] = f"{n}:{r.pick([f'{s + 1},{d},{c}', f'{s},{d},{c + 1}', f'{s},{d + 1},{c}'])}"
+            p["combs"] = r.pick([";", "; "]).join(got)
+        else:
+            p["combs"] = r.pick(["5:8,19,3", "x", "1:0,1", "1:-1,1,1", "1:0,0,1", "2:1,1,1;2:1,1,1", "1:0,1,1",
+                                 "99999999999999999999:1,1,1", ";;", "1:0,1,1;" * 3])
+        p["complete"] = r.below(3) != 0
+        k = r.below(10)
+        if k < 5:
+            p["ones"] = ""
+        elif k < 8:
+            p["ones"] = ";".join(f"{n}:{bin(v).count('1') + (r.below(6) == 0)}" for n, v in drawn[:6] if v > 0)
+        else:
+            p["ones"] = r.pick(["1:1:1", "a:1", "1:", "3:-1", "4:2;4:2", "\u00e9:1" if r.below(3) == 0 else "1:1"])
+    else:
+        new = r.pick(idx) if r.below(3) else -1
+        p["new_from"] = new
+        k = r.below(10)
+        if k < 8 or new < 0:
+            p["terms"] = "" if new < 0 or k < 5 else ",".join(str(v) for n, v in terms if n >= new)[:4000]
+        elif k < 9:
+            got = [str(v) for n, v in terms if n >= new]
+            if got:
+                got[r.below(len(got))] = str(r.below(100))
+            p["terms"] = r.pick([",", ", "]).join(got)[:4000]
+        else:
+            p["terms"] = r.pick(["6,10,18", "1, 2, x", "\u0663,\uff15", ",,", "1__0", " 7 "])
+        p["count"] = 0 if r.below(10) < 6 else len(terms) if r.below(8) else r.below(40)
+        p["nonneg"] = r.below(3) != 0
+    inp = {"path": path, "sha256": shas[path]}
+    if r.below(16):
+        inp["format"] = "bfile"
+    elif r.below(2):
+        inp["format"] = r.pick(["csv", "json", "boards", ""])
+    if r.below(15) == 0:
+        inp["sha256"] = shas[r.pick(SEQ_FILES)]
+    if "input" not in rec or r.below(12):
+        rec["input"] = inp
+    return rec
+
+
+def write_sequences():
+    r = SplitMix(0x5EED_000F)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        shas, truth = {}, {}
+        for name, (raw, terms) in seq_files(r).items():
+            with open(os.path.join(DATA_BASE, name), "wb") as fh:
+                fh.write(raw)
+            shas[name] = hashlib.sha256(raw).hexdigest()
+            assert dataio.read_bfile(os.path.join(DATA_BASE, name)).terms == terms, name
+            truth[name] = terms
+        for name in GRID_FILES + BOARD_FILES:
+            with open(os.path.join(DATA_BASE, name), "rb") as fh:
+                shas[name] = hashlib.sha256(fh.read()).hexdigest()
+        lines = []
+        for _ in range(PER_SEQ):
+            rec = seq_recipe(r, shas, truth)
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            res = outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+    finally:
+        os.chdir(here)
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_seq.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    bad = sum(1 for x in lines if "\terr:" in x)
+    print(f"{path}: {len(lines)} recipes, {bad} refused")
+
+
 # ------------------------------------------------------------------------------------------------ boxes of cubes
 
 BOX_FILES = ["x-mixed.boards3d", "x-dup.boards3d", "x-small.boards3d", "x-empty.boards3d", "x-dense.boards3d",
@@ -880,6 +1023,7 @@ def main():
     write_anims()
     write_boards()
     write_boxes()
+    write_sequences()
 
 
 if __name__ == "__main__":

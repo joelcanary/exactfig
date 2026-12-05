@@ -1,0 +1,2 @@
+# b-file for the Rust fixtures
+42 123456789

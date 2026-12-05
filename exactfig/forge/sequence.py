@@ -31,11 +31,19 @@ def log10_int(v: int) -> float:
     return fm.log(float(lead)) / fm.log(10.0) + (bl - 53) * _LOG10_2
 
 
+def ascii_int(t: str) -> int:
+    """int(t) for ASCII text, else ValueError: int() also reads the digits of every script, and which characters are
+    digits depends on the Unicode version of the Python running it."""
+    if not t.isascii():
+        raise ValueError(t)
+    return int(t)
+
+
 def parse_terms(text: str) -> list[int]:
     try:
-        return [int(t) for t in text.replace(" ", "").split(",") if t]
+        return [ascii_int(t) for t in text.replace(" ", "").split(",") if t]
     except ValueError:
-        raise ValueError(f"terms {text[:40]!r}: write integers separated by commas, e.g. 6,10,18") from None
+        raise ValueError(f"terms {ascii(text[:40])}: write integers separated by commas, e.g. 6,10,18") from None
 
 
 def check(seq, p) -> dict:

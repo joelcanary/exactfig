@@ -369,7 +369,7 @@ pub const BG_RAMPS: [&str; 17] = [
 ];
 
 /// The generators of the Python package that the Rust port does not have yet (so the message can say so).
-pub const NOT_PORTED: [&str; 15] = [
+pub const NOT_PORTED: [&str; 13] = [
     "data.image",
     "data.catalog",
     "data.coloring",
@@ -380,8 +380,6 @@ pub const NOT_PORTED: [&str; 15] = [
     "data.circuit",
     "data.circuit_refutation",
     "data.refutation",
-    "data.sequence",
-    "data.bits",
     "data.bounds",
     "data.enclosures",
     "music.piece",
@@ -821,6 +819,49 @@ pub fn all() -> Vec<Generator> {
             size: (256, 256),
             max_size: 2048,
             draw: Draw::Data("boards", forge::dependent::dependent),
+        },
+        Generator {
+            name: "data.sequence",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("scale", P::str("log", &["log", "linear"])),
+                ("new_from", P::int(-1, -1, 1_000_000_000)),
+                ("terms", P::text("", 4000)),
+                ("first", P::int(-1, -1, 1_000_000_000)),
+                ("last", P::int(-1, -1, 1_000_000_000)),
+                ("count", P::int(0, 0, 100_000)),
+                ("nonneg", P::boolean(true)),
+                ("ramp_old", P::str("grey", &DATA_RAMPS)),
+                ("ramp_new", P::str("seq", &DATA_RAMPS)),
+                ("axis_ramp", P::str("grey", &DATA_RAMPS)),
+                ("background", P::str("ink", &nodata_ramps())),
+            ],
+            size: (480, 200),
+            max_size: 2048,
+            draw: Draw::Data("sequence", forge::sequence::sequence),
+        },
+        Generator {
+            name: "data.bits",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("combs", P::text("", 4000)),
+                ("complete", P::boolean(true)),
+                ("ones", P::text("", 4000)),
+                ("first", P::int(-1, -1, 1_000_000_000)),
+                ("last", P::int(-1, -1, 1_000_000_000)),
+                ("count", P::int(0, 0, 256)),
+                ("scale", P::str("each", &["each", "common"])),
+                ("text_size", P::int(2, 1, 4)),
+                ("ramp", P::str("seq", &DATA_RAMPS)),
+                ("zero_ramp", P::str("grey", &DATA_RAMPS)),
+                ("label_ramp", P::str("paper", &DATA_RAMPS)),
+                ("background", P::str("ink", &nodata_ramps())),
+            ],
+            size: (480, 160),
+            max_size: 2048,
+            draw: Draw::Data("sequence", forge::bits::bits),
         },
         Generator {
             name: "data.dependent3d",

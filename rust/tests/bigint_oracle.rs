@@ -1,5 +1,6 @@
-//! fixtures/bigint.txt: Python's int for +, −, ×, //, % and str() on random big integers, and the order of the
-//! sandpile group for n = 1..14. BigInt and forge::sandpile::group_order must give the same on every line.
+//! fixtures/bigint.txt: Python's int for +, −, ×, //, % and str() on random big integers, the order of the
+//! sandpile group for n = 1..14, and float(a), a / b, bit_length, the ones and >> (floats as the hex of their bits).
+//! BigInt and forge::sandpile::group_order must give the same on every line.
 
 use exactfig::bigint::BigInt;
 use exactfig::forge::sandpile::group_order;
@@ -11,9 +12,32 @@ fn big(s: &str) -> BigInt {
 
 #[test]
 fn bigint_matches_python_int() {
-    let (mut ops, mut orders) = (0, 0);
+    let (mut ops, mut orders, mut reals) = (0, 0, 0);
+    let bits = |v: Option<f64>| v.map_or("overflow".to_string(), |f| format!("{:016x}", f.to_bits()));
     for line in include_str!("fixtures/bigint.txt").lines() {
         let f: Vec<&str> = line.split(' ').collect();
+        if f[0] == "real" {
+            let (a, b) = (big(f[1]), big(f[2]));
+            assert_eq!(bits(a.to_f64()), f[3], "float({})", f[1]);
+            assert_eq!(bits(a.true_div(&b)), f[4], "{} / {}", f[1], f[2]);
+            assert_eq!(a.bit_length().to_string(), f[5], "({}).bit_length()", f[1]);
+            let ones = a.ones().iter().map(|k| k.to_string()).collect::<Vec<_>>().join(",");
+            assert_eq!(
+                if ones.is_empty() { "-".to_string() } else { ones },
+                f[6],
+                "ones of {}",
+                f[1]
+            );
+            assert_eq!(
+                a.abs().shr(f[7].parse().unwrap()).to_string(),
+                f[8],
+                "abs({}) >> {}",
+                f[1],
+                f[7]
+            );
+            reals += 1;
+            continue;
+        }
         if f[0] == "order" {
             let n: usize = f[1].parse().unwrap();
             assert_eq!(group_order(n).to_string(), f[2], "order of the {n}x{n} sandpile group");
@@ -38,7 +62,7 @@ fn bigint_matches_python_int() {
         assert_eq!(a.cmp(&b), want, "{} <=> {}", f[0], f[1]);
         ops += 1;
     }
-    assert_eq!((ops, orders), (2000, 14));
+    assert_eq!((ops, orders, reals), (2000, 14, 613));
 }
 
 #[test]

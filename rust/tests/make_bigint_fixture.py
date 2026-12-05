@@ -1,11 +1,14 @@
 """Write rust/tests/fixtures/bigint.txt: what Python's int gives for +, -, *, //, % and str() on random big integers
 (signed, 0 to 300 digits, with the edges of long division: powers of 2**32 and their neighbours, one-limb divisors,
-exact quotients), and the order of the sandpile group of the n x n grid for n = 1..14 (exactfig.forge.sandpile).
+exact quotients), the order of the sandpile group of the n x n grid for n = 1..14 (exactfig.forge.sandpile), and
+float(a), a / b, a.bit_length(), the ones of a and a >> k, floats written as the hex of their 64 bits: quotients that
+overflow, that are subnormal or round to 0, and ties (data.sequence and data.bits use them).
 rust/tests/bigint_oracle.rs must agree on every line.
 
 Run from the repository root:  python rust/tests/make_bigint_fixture.py
 """
 import os
+import struct
 import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
@@ -29,6 +32,9 @@ class SplitMix:
     def below(self, n):
         return self.next() % n
 
+    def pick(self, xs):
+        return xs[self.below(len(xs))]
+
 
 def number(r):
     kind = r.below(6)
@@ -40,6 +46,58 @@ def number(r):
         digits = r.below(301)
         v = int("".join(str(r.below(10)) for _ in range(digits)) or "0")
     return -v if r.below(2) else v
+
+
+def bits64(f):
+    return struct.pack(">d", f).hex()
+
+
+def quotient(a, b):
+    try:
+        return bits64(a / b)
+    except OverflowError:
+        return "overflow"
+
+
+def real_lines(r):
+    """float(), true division, bit_length, ones and >>: random sizes up to 400 digits each side (so quotients from
+    10^-800 to 10^800), ties at 53 bits and at the subnormal edge, and the limits of a double."""
+    out = []
+    for _ in range(REAL_CASES):
+        da, db = r.below(401), r.below(401)
+        a = int("".join(str(r.below(10)) for _ in range(da)) or "0")
+        b = int("".join(str(r.below(10)) for _ in range(db)) or "0") or 1
+        k = r.below(4)
+        if k == 0:                                    # a tie at 53 bits: an odd 54-bit number over a power of 2
+            a, b = (r.next() >> 10) | (1 << 53) | 1, 1 << r.below(80)
+        elif k == 1:                                  # around the subnormal and overflow edges
+            e = r.pick([-1076, -1075, -1074, -1073, -1023, -1022, -1021, 1022, 1023, 1024])
+            m = r.below(1 << 54) or 1
+            a, b = (m, 1 << (-e + 53)) if e < 0 else (m << e, 1 << 53)
+            if r.below(3) == 0:
+                a += r.below(3) - 1
+        if r.below(2):
+            a = -a
+        if r.below(4) == 0:
+            b = -b
+        try:
+            fa = bits64(float(a))
+        except OverflowError:
+            fa = "overflow"
+        aa = abs(a)
+        ones = ",".join(str(i) for i, c in enumerate(reversed(bin(aa)[2:])) if c == "1") or "-"
+        sh = r.below(aa.bit_length() + 40)
+        out.append(f"real {a} {b} {fa} {quotient(a, b)} {aa.bit_length()} {ones} {sh} {aa >> sh}")
+    for a, b in [(1, 1 << 1075), (3, 1 << 1076), (1, (1 << 1075) - 1), (1, (1 << 1075) + 1), (1, 1 << 1074),
+                 ((1 << 1024) - (1 << 970), 1), ((1 << 1024) - (1 << 970) - 1, 1), ((1 << 1024) - (1 << 971), 1),
+                 (1 << 1024, 1), (0, 5), (-1, 1 << 2000), (10 ** 400, 10 ** 92), (7, 10 ** 400)]:
+        out.append(f"real {a} {b} {quotient(a, 1)} {quotient(a, b)} {abs(a).bit_length()} "
+                   f"{','.join(str(i) for i, c in enumerate(reversed(bin(abs(a))[2:])) if c == '1') or '-'} 3 "
+                   f"{abs(a) >> 3}")
+    return out
+
+
+REAL_CASES = 600
 
 
 def main():
@@ -56,10 +114,11 @@ def main():
         lines.append(" ".join(map(str, (a, b, a + b, a - b, a * b, a // b, a % b))))
     for n in range(1, sandpile.MAX_N_ORDER + 1):
         lines.append(f"order {n} {sandpile.group_order(n)}")
+    lines += real_lines(SplitMix(0xB16_F10A7))
     path = os.path.join(ROOT, "rust", "tests", "fixtures", "bigint.txt")
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
-    print(f"{path}: {CASES} operations, {sandpile.MAX_N_ORDER} group orders")
+    print(f"{path}: {CASES} operations, {sandpile.MAX_N_ORDER} group orders, {REAL_CASES + 13} float cases")
 
 
 if __name__ == "__main__":

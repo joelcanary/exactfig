@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from ..pixel.canvas import Canvas
 from .annotate import _text, text_width
+from .sequence import ascii_int
 
 
 def ones(v: int) -> list[int]:
@@ -33,12 +34,12 @@ def parse_combs(text: str) -> list[tuple[int, int, int, int]]:
             continue
         try:
             n, rest = item.split(":")
-            start, step, count = (int(x) for x in rest.split(","))
-            n = int(n)
+            start, step, count = (ascii_int(x) for x in rest.split(","))
+            n = ascii_int(n)
         except ValueError:
-            raise ValueError(f"comb {item[:40]!r}: write n:start,step,count, e.g. 5:8,19,3") from None
+            raise ValueError(f"comb {ascii(item[:40])}: write n:start,step,count, e.g. 5:8,19,3") from None
         if start < 0 or step < 1 or count < 1:
-            raise ValueError(f"comb {item[:40]!r}: start is at least 0, step and count at least 1")
+            raise ValueError(f"comb {ascii(item[:40])}: start is at least 0, step and count at least 1")
         if n in seen:
             raise ValueError(f"combs: two combs for n = {n}")
         seen.add(n)
@@ -53,9 +54,9 @@ def parse_ones(text: str) -> list[tuple[int, int]]:
         if not item:
             continue
         try:
-            n, k = (int(x) for x in item.split(":"))
+            n, k = (ascii_int(x) for x in item.split(":"))
         except ValueError:
-            raise ValueError(f"ones {item[:40]!r}: write n:k, e.g. 5:3") from None
+            raise ValueError(f"ones {ascii(item[:40])}: write n:k, e.g. 5:3") from None
         if n in seen:
             raise ValueError(f"ones: n = {n} is stated twice")
         seen.add(n)

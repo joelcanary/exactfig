@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Rust port: `data.sequence` and `data.bits`**, with the `bfile` reader of `dataio` and, in the Rust `bigint`,
+  Python's `float(int)` and `int / int` correctly rounded (subnormals and overflow included: 613 cases against Python),
+  bit lengths and the bits themselves. The two gallery pictures come out with the same pixels, 6 to 7 times faster
+  than Python; 400 random recipes and 90 random or damaged b-files give the same result or message as Python, and so
+  did 4,500 recipes and 9,000 files more on three other seeds.
+
+- **Fixed: the b-file reader let "--2" through.** Its check stripped every leading minus sign, so `--2` passed and
+  `int()` then failed with its own message, which named neither the file nor the line; an integer is now an optional
+  `-` and ASCII digits. An index of more than 18 digits is refused by name: one of 5000 digits gave Python's own
+  digit-limit message.
+
+- **The integers of a recipe's `terms`, `combs` and `ones` are read in ASCII digits only**, and their messages quote the
+  text with `ascii()`: `int()` also reads the digits of every script (`٣,５` was read as `3,5`), and which characters
+  are digits depends on the Unicode version of the Python running it.
+
 - **Fixed: a message naming an input file depended on the system.** The data folder and the recipe's path were joined
   with `os.path.join`, which puts a backslash between them on Windows, so the same recipe gave another message there.
   They are joined with `/` on every system now (the recipe's path already admits only `/`), as the Rust port does; its

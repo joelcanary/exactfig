@@ -7,6 +7,7 @@
 //! Every reader gives the doubles Python gives and refuses a bad file with Python's message, word for word. A file is
 //! data, never code: the .npy header is read by a small grammar, nothing is evaluated, and sizes are capped.
 
+use crate::bigint::BigInt;
 use crate::json::{self, Json, ParseError};
 use crate::pystr::{py_ascii, py_float, split_ws, splitlines, strip};
 use std::collections::HashMap;
@@ -20,6 +21,10 @@ pub const MAX_PATTERNS: usize = 100_000;
 pub const MAX_PATTERN_SIDE: usize = 256;
 /// The longest side of a box of a `boards3d` file.
 pub const MAX_BOX_SIDE: usize = 64;
+/// The most terms of a b-file.
+pub const MAX_TERMS: usize = 100_000;
+/// The longest index of a b-file, in digits: it fits in 64 bits.
+pub const MAX_INDEX_DIGITS: usize = 18;
 pub const MAX_POINTS: usize = 200_000;
 pub const MAX_DIGITS: usize = 4000;
 pub const MAX_JSON_DEPTH: usize = 64;
@@ -75,6 +80,8 @@ pub enum Data {
     Boards(Vec<Board>),
     /// Boxes of cubes in file order (`io.Boxes`).
     Boxes(Vec<Box3>),
+    /// The terms (n, a(n)) of an integer sequence, n consecutive (`io.Sequence`).
+    Sequence(Vec<(i64, BigInt)>),
 }
 
 /// A box of a `boards3d` file: its declared sides (W, H, D) and its points (x, y, z), sorted.
@@ -100,6 +107,7 @@ pub fn formats(shape: &str) -> &'static [&'static str] {
         "frames" => &["json"],
         "boards" => &["boards"],
         "boxes" => &["boards3d"],
+        "sequence" => &["bfile"],
         _ => &[],
     }
 }
@@ -150,6 +158,7 @@ pub fn load_bytes(path: &str, raw: &[u8], shape: &str, fmt: &str) -> Result<Data
         ("frames", "json") => read_frames_json(path, raw).map(Data::Frames),
         ("boards", "boards") => read_boards(path, raw).map(Data::Boards),
         ("boxes", "boards3d") => read_boards3d(path, raw).map(Data::Boxes),
+        ("sequence", "bfile") => read_bfile(path, raw).map(Data::Sequence),
         _ => Err(format!(
             "{path}: {} cannot hold {shape} data (use one of {})",
             crate::json::py_str_repr(fmt),
@@ -233,6 +242,55 @@ pub fn read_boards(path: &str, raw: &[u8]) -> Result<Vec<Board>, String> {
     }
     if out.is_empty() {
         return Err(format!("{path}: no board"));
+    }
+    Ok(out)
+}
+
+/// An integer of a b-file: an optional '-' and ASCII digits (`io._BFILE_INT`).
+fn bfile_int(t: &str) -> bool {
+    let d = t.strip_prefix('-').unwrap_or(t);
+    !d.is_empty() && d.bytes().all(|c| c.is_ascii_digit())
+}
+
+/// `io.read_bfile`: an OEIS b-file, `n a(n)` per line, consecutive n; `#` lines and blank lines are skipped.
+pub fn read_bfile(path: &str, raw: &[u8]) -> Result<Vec<(i64, BigInt)>, String> {
+    let text = text(raw, path)?;
+    let mut out: Vec<(i64, BigInt)> = Vec::new();
+    for (k, raw_line) in splitlines(&text).into_iter().enumerate() {
+        let line = strip(raw_line);
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let toks = split_ws(line);
+        let at = format!("{path}, line {}", k + 1);
+        if toks.len() != 2 || !toks.iter().all(|t| bfile_int(t)) {
+            return Err(format!("{at}: a b-file line is 'n a(n)', two integers"));
+        }
+        if toks[1].len() > MAX_DIGITS {
+            return Err(format!("{at}: a term of more than {MAX_DIGITS} digits"));
+        }
+        if toks[0].trim_start_matches('-').len() > MAX_INDEX_DIGITS {
+            return Err(format!("{at}: an index of more than {MAX_INDEX_DIGITS} digits"));
+        }
+        let n: i64 = toks[0].parse().expect("at most 18 digits");
+        let v = match toks[1].strip_prefix('-') {
+            Some(d) => BigInt::from_decimal(true, d),
+            None => BigInt::from_decimal(false, toks[1]),
+        };
+        if let Some(last) = out.last().map(|t| t.0) {
+            if n != last + 1 {
+                return Err(format!(
+                    "{at}: index {n} after {last}; a b-file lists consecutive indices"
+                ));
+            }
+        }
+        out.push((n, v));
+        if out.len() > MAX_TERMS {
+            return Err(format!("{path}: more than {MAX_TERMS} terms"));
+        }
+    }
+    if out.is_empty() {
+        return Err(format!("{path}: no terms"));
     }
     Ok(out)
 }

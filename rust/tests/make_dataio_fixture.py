@@ -37,7 +37,9 @@ EXT = {"csv": [".csv", ".csv", ".tsv", ".txt", ".CSV", ".Txt"], "pgm": [".pgm", 
        "json": [".json", ".json", ".JSON"]}
 ODD_NAMES = ["data", "data.dat", ".csv", "..json", "a..csv", "a.b.npy", "tabla-ñ.csv", "x.json.bak", "x.", "dató.json"]
 PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40,
-       "frames-json": 90, "boards": 90, "boards3d": 90}
+       "frames-json": 90, "boards": 90, "boards3d": 90, "bfile": 90}
+BFILE_ODD = ["--2", "+3", "1.0", "1e3", "0x5", "\u0663", "1_0", "-", "007", "-0", "9" * 19, "-" + "9" * 18, "9" * 4001,
+             "-" + "9" * 4000, "\u22125", "\uff15", "2\u00b2"]
 BOX_HEADS = ["3x3", "3x3x", "3X3X3", "2x2x2x2", "a", "", "0x1x1", "1x1x0", "65x1x1", "1x1x65", "002x1x1", "64x1x1",
              "0" * 4400 + "1x1x1", "1x1x" + "7" * 4400, "\u0663x1x1", "1 x1x1"]
 # heads a `boards` line may start with: refused ones, and leading zeros or more than 4300 digits (int()'s own limit)
@@ -374,8 +376,45 @@ def boxes_file(r):
     return encode(r, end.join(out) + (end if r.below(3) else ""))
 
 
+def bfile_file(r):
+    """An OEIS b-file: `n a(n)` lines, now and then a damaged token, a gap or repeat, a third token or a lone one."""
+    end = r.pick(LINE_ENDS)
+    out = []
+    if r.below(3):
+        out.append(r.pick(["# A000045", "#", "# b-file for A175001"]))
+    n = r.pick([0, 1, -3, 10 ** 17, 5])
+    for _ in range(1 + r.below(12) if r.below(12) else 0):
+        v = r.pick([0, 1, 2, -1, 7, 10 ** 30, 2 ** 64 - 1, int("9" * r.below(60) or "0"), -(10 ** 20)])
+        k = r.below(14)
+        if k == 2:
+            n += r.pick([1, 2, -1, -2])                   # a gap or a repeat
+        a, b = str(n), str(v)
+        if k == 0:
+            a = r.pick(BFILE_ODD)
+        elif k == 1:
+            b = r.pick(BFILE_ODD)
+        line = a + r.pick([" ", "\t", "  ", "\u3000"]) + b
+        if k == 3:
+            line += " 5"
+        elif k == 4:
+            line = a
+        if r.below(10) == 0:
+            line = r.pick([" ", "\u3000"]) + line + r.pick(["", "\x1f"])
+        out.append(line)
+        if r.below(8) == 0:
+            out.append(r.pick(["", "  ", "# note"]))
+        n += 1
+    return encode(r, end.join(out) + (end if r.below(3) else ""))
+
+
 def case(r, kind, i):
     """(shape, format, name, bytes)."""
+    if kind == "bfile":
+        raw = bfile_file(r)
+        if r.below(6) == 0:
+            raw = mutate(r, raw)
+        fmt = r.pick(["bfile"] * 6 + ["", "csv", "json"])
+        return "sequence", fmt, f"q{i:03d}{r.pick(['.txt', '.bfile', '.b'])}", raw
     if kind == "boards3d":
         raw = boxes_file(r)
         if r.below(6) == 0:
@@ -415,6 +454,8 @@ def canonical(d):
         parts = ["boards", str(len(d.boards))]
         for w, h, cells in d.boards:
             parts += [str(w), str(h), str(len(cells))] + [f"{x},{y}" for x, y in cells]
+    elif isinstance(d, io.Sequence):
+        parts = ["sequence", str(len(d.terms))] + [f"{n}:{v}" for n, v in d.terms]
     elif isinstance(d, io.Boxes):
         parts = ["boxes", str(len(d.boxes))]
         for dims, cells in d.boxes:

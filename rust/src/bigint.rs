@@ -1,5 +1,5 @@
 //! Arbitrary-precision integers, without dependencies: what Python's `int` gives for +, −, ×, floor division `//`,
-//! `str()` and `int(str)`. Used where exactfig computes exactly with big numbers (the order of the sandpile group).
+//! `str()` and `int(str)`, and for `float(int)`, true division `/`, `bit_length()` and `>>`. Used where exactfig computes exactly with big numbers (the order of the sandpile group).
 //!
 //! Sign and magnitude; the magnitude is little-endian base-2³² limbs with no high zero limbs, so zero is the empty
 //! vector (and never negative). Division is Knuth's algorithm D (TAOCP vol. 2, §4.3.1).
@@ -263,6 +263,110 @@ impl BigInt {
 
     pub fn div_floor(&self, o: &BigInt) -> BigInt {
         self.divmod_floor(o).0
+    }
+
+    /// |self|.
+    pub fn abs(&self) -> BigInt {
+        BigInt::make(false, self.mag.clone())
+    }
+
+    /// Python's `int.bit_length()`: the number of bits of |self|, 0 for 0.
+    pub fn bit_length(&self) -> usize {
+        match self.mag.last() {
+            None => 0,
+            Some(&top) => 32 * (self.mag.len() - 1) + (32 - top.leading_zeros() as usize),
+        }
+    }
+
+    /// The positions of the ones of |self| in binary, from the units bit up.
+    pub fn ones(&self) -> Vec<usize> {
+        let mut out = Vec::new();
+        for (i, &x) in self.mag.iter().enumerate() {
+            let mut b = x;
+            while b != 0 {
+                out.push(32 * i + b.trailing_zeros() as usize);
+                b &= b - 1;
+            }
+        }
+        out
+    }
+
+    /// Python's `self >> k` for self ≥ 0 (the bits below k dropped).
+    pub fn shr(&self, k: usize) -> BigInt {
+        debug_assert!(!self.neg);
+        let (limbs, bits) = (k / 32, (k % 32) as u32);
+        if limbs >= self.mag.len() {
+            return BigInt::zero();
+        }
+        let src = &self.mag[limbs..];
+        let mag = (0..src.len())
+            .map(|i| {
+                let hi = src.get(i + 1).copied().unwrap_or(0);
+                if bits == 0 {
+                    src[i]
+                } else {
+                    (src[i] >> bits) | (hi << (32 - bits))
+                }
+            })
+            .collect();
+        BigInt::make(false, mag)
+    }
+
+    /// |self| as a u64, for |self| < 2^64.
+    fn low_u64(&self) -> u64 {
+        debug_assert!(self.mag.len() <= 2);
+        self.mag.first().copied().unwrap_or(0) as u64 | (self.mag.get(1).copied().unwrap_or(0) as u64) << 32
+    }
+
+    /// Python's `float(self)`: correctly rounded, ties to even; None where Python raises OverflowError.
+    pub fn to_f64(&self) -> Option<f64> {
+        self.true_div(&BigInt::from_i64(1))
+    }
+
+    /// Python's `self / o` on integers (true division): the exact quotient correctly rounded to a double, ties to even,
+    /// subnormals included; None where Python raises OverflowError. `o` is not 0.
+    pub fn true_div(&self, o: &BigInt) -> Option<f64> {
+        assert!(!o.is_zero(), "division by zero");
+        let neg = self.neg != o.neg;
+        let sign = |v: f64| if neg { -v } else { v };
+        if self.is_zero() {
+            return Some(sign(0.0));
+        }
+        let (a, b) = (self.abs(), o.abs());
+        // q = floor(a·2^s / b) has 55 or 56 bits; the bits dropped below it are "sticky"
+        let e = a.bit_length() as i64 - b.bit_length() as i64;
+        let s = 55 - e;
+        let (num, den) = if s >= 0 {
+            (a.shl(s as usize), b)
+        } else {
+            (a, b.shl((-s) as usize))
+        };
+        let (q, r) = num.divmod_floor(&den);
+        let (q, sticky) = (q.low_u64(), !r.is_zero());
+        let bq = 64 - q.leading_zeros() as i64;
+        let top = bq - 1 - s; // the exponent of the leading bit of a / b
+        if top > 1024 {
+            return None;
+        }
+        let p = if top >= -1022 { 53 } else { top + 1075 }; // the bits a double keeps at that exponent
+        let d = bq - p; // bits to drop, at least 2
+        let (m, exp) = if d >= 64 {
+            // a / b is below half the smallest subnormal: 0 (q < 2^56 ≤ 2^(d−8))
+            (0u64, 0i64)
+        } else {
+            let mut m = q >> d;
+            let rem = q & ((1u64 << d) - 1);
+            let half = 1u64 << (d - 1);
+            if rem > half || (rem == half && (sticky || m & 1 == 1)) {
+                m += 1;
+            }
+            (m, d - s)
+        };
+        let v = crate::fmath::scalbn(m as f64, exp as i32);
+        if v.is_infinite() {
+            return None;
+        }
+        Some(sign(v))
     }
 
     /// The integer whose decimal digits (ASCII, no sign, no separators) are `digits`.

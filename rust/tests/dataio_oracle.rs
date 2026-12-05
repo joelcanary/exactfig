@@ -37,6 +37,10 @@ fn canonical(d: &Data) -> String {
                 parts.extend(b.cells.iter().map(|(x, y)| format!("{x},{y}")));
             }
         }
+        Data::Sequence(terms) => {
+            parts = vec!["sequence".into(), terms.len().to_string()];
+            parts.extend(terms.iter().map(|(n, v)| format!("{n}:{v}")));
+        }
         Data::Boxes(boxes) => {
             parts = vec!["boxes".into(), boxes.len().to_string()];
             for b in boxes {
@@ -87,7 +91,7 @@ fn data_files_read_as_python_reads_them() {
         }
         n += 1;
     }
-    assert!(n >= 990, "only {n} files");
+    assert!(n >= 1080, "only {n} files");
     assert!(
         bad.is_empty(),
         "{} of {n} differ:\n{}",
