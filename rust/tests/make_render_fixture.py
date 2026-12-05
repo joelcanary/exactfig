@@ -14,10 +14,12 @@ a wrong type, an unknown key, a bad size or scale, a palette without the ramp), 
 Run from the repository root:  python rust/tests/make_render_fixture.py
 """
 import hashlib
+import itertools
 import json
 import os
 import struct
 import sys
+from fractions import Fraction
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
@@ -373,6 +375,239 @@ def write_boards():
     finally:
         os.chdir(here)
     path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_boards.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    bad = sum(1 for x in lines if "\terr:" in x)
+    print(f"{path}: {len(lines)} recipes, {bad} refused")
+
+
+# ------------------------------------------------------------------------------------------------ triangles and colourings
+
+TRI_FILES = ["t-small.txt", "t-157.txt", "t-bad.txt", "t-area.txt", "t-dup.txt", "t-nosq.txt", "t-frac.txt",
+             "t-neg.txt", "t-big.txt", "t-many.txt", "t-work.txt"]
+COL_FILES = ["c-vdw.txt", "c-schur.txt", "c-w8.txt", "c-s13.txt", "c-ws8.txt", "c-rand.txt", "c-long.txt", "c-mixed.txt"]
+PER_TRICOL = 400
+
+
+def squarefree_part(v):
+    """(m, s) with v = m·s² and m squarefree (trial division: v is small)."""
+    m, s, d = v, 1, 2
+    while d * d <= m:
+        while m % (d * d) == 0:
+            m //= d * d
+            s *= d
+        d += 1
+    return m, s
+
+
+def congruent(p, q):
+    """The triangle of the triple (p² − q², 2pq, p² + q²) scaled to the squarefree part m of its area: (m, a, b, c)."""
+    m, s = squarefree_part(p * q * (p * p - q * q))
+    return m, Fraction(p * p - q * q, s), Fraction(2 * p * q, s), Fraction(p * p + q * q, s)
+
+
+def tri_text(tris, head="# n a b c"):
+    return (head + "\n" + "".join(" ".join(map(str, t)) + "\n" for t in tris)).encode()
+
+
+def tri_files(r):
+    """name -> bytes of the triangle files: small and many congruent triangles, Zagier's 157 (the gallery's file), one
+    that is not right-angled, a wrong area, a repeated n, an area that is not squarefree, fractional, zero and negative
+    entries, areas of a hundred digits, and areas just below 10^18 whose squarefree checks exceed the file's budget."""
+    from exactfig.forge import triangle
+
+    def distinct(count, top):
+        out, seen = [], set()
+        while len(out) < count:
+            p = 2 + r.below(top)
+            t = congruent(p, 1 + r.below(p - 1))
+            if t[0] not in seen:
+                seen.add(t[0])
+                out.append(t)
+        return out
+
+    small, many = distinct(12, 14), distinct(120, 60)
+    work, seen = [], set()
+    while len(work) < 16:                       # squarefree areas of 2.4·10^17 to 10^18: about 8·10^5 steps each
+        p = 30000 + r.below(10000)
+        q = p // 3 + r.below(p // 6)
+        if (p - q) % 2 == 0:
+            continue
+        n = p * q * (p * p - q * q)
+        if n < 10 ** 18 and n not in seen and triangle.squarefree(n):
+            seen.add(n)
+            work.append((n, p * p - q * q, 2 * p * q, p * p + q * q))
+    big = []
+    for _ in range(3):
+        p = 10 ** 24 + r.below(10 ** 24)
+        q = 10 ** 23 + r.below(10 ** 23)
+        big.append((p * q * (p * p - q * q), p * p - q * q, 2 * p * q, p * p + q * q))
+    bad, area = list(small), list(small)
+    n, a, b, c = bad[5]
+    bad[5] = (n, a, b, c + Fraction(1, 7))
+    n, a, b, c = area[7]
+    area[7] = (n + 1, a, b, c)
+    with open(os.path.join(ROOT, "gallery", "data", "congruent-triangles.txt"), "rb") as fh:
+        zagier = fh.read()
+    return {
+        "t-small.txt": tri_text(small), "t-157.txt": zagier, "t-bad.txt": tri_text(bad), "t-area.txt": tri_text(area),
+        "t-dup.txt": tri_text(small[:6] + [small[2]] + small[6:]),
+        "t-nosq.txt": tri_text(small[:3] + [(24, 6, 8, 10)] + small[3:]),
+        "t-frac.txt": tri_text(small[:4] + [(Fraction(3, 2), Fraction(3, 2), 2, Fraction(5, 2))]),
+        "t-neg.txt": tri_text(small[:2] + [(6, -3, -4, 5)] + [(0, 0, 0, 0)]),
+        "t-big.txt": tri_text(big), "t-many.txt": tri_text(many, "! 120 triangles"), "t-work.txt": tri_text(work),
+    }
+
+
+def col_text(cols, head="# colourings"):
+    rows = ["".join(map(str, c)) if max(c) < 10 else " ".join(map(str, c)) for c in cols]
+    return (head + "\n" + "\n".join(rows) + "\n").encode()
+
+
+def col_files(r):
+    """name -> bytes of the colouring files: the gallery's two, every 2-colouring of 1..8 without a monochromatic
+    3-term progression, partitions of 1..13 into 3 sum-free sets and of 1..8 into 2 weakly sum-free sets, random ones
+    (which break every rule), a long one in up to 64 colours, and two lengths in one file."""
+    from exactfig.forge import coloring
+
+    def classes(col):
+        out = {}
+        for i, c in enumerate(col, 1):
+            out.setdefault(c, []).append(i)
+        return out.values()
+
+    def sumfree(n, k, want, distinct):
+        out, col = [], []
+
+        def go():
+            if len(out) >= want:
+                return
+            if len(col) == n:
+                out.append(tuple(col))
+                return
+            for c in range(k):
+                col.append(c)
+                if coloring.sum_in_class([i + 1 for i, v in enumerate(col) if v == c], distinct) is None:
+                    go()
+                col.pop()
+        go()
+        return out
+
+    w8 = [c for c in itertools.product((0, 1), repeat=8)
+          if all(coloring.progression(cells, 3) is None for cells in classes(c))]
+    out = {}
+    for name in ("vdw-2-3-3-3.txt", "schur-3.txt"):
+        with open(os.path.join(ROOT, "gallery", "data", name), "rb") as fh:
+            out["c-" + name.split("-")[0] + ".txt"] = fh.read()
+    out["c-w8.txt"] = col_text(w8)
+    out["c-s13.txt"] = col_text(sumfree(13, 3, 4, False))
+    out["c-ws8.txt"] = col_text(sumfree(8, 2, 3, True))
+    out["c-rand.txt"] = col_text([tuple(r.below(3) for _ in range(30)) for _ in range(5)])
+    top = r.pick([12, 12, 64])
+    out["c-long.txt"] = col_text([tuple(r.below(top) for _ in range(2000))], "! one long colouring")
+    out["c-mixed.txt"] = col_text([tuple(r.below(2) for _ in range(10)), tuple(r.below(2) for _ in range(12))])
+    return out
+
+
+def tri_recipe(r, shas, truth):
+    rec = recipe(r, "data.triangle")
+    p = rec["params"]
+    if r.below(12) == 0:
+        path = r.pick(COL_FILES + SEQ_FILES)
+    elif r.below(60) == 0:
+        path = "t-work.txt"
+    else:
+        path = r.pick([f for f in TRI_FILES if f != "t-work.txt"])
+    ns = truth.get(path, [6])
+    if r.below(10):
+        rec["size"] = r.pick([[640, 180], [256, 256], [512, 512], [100, 60], [2048, 400], [40 + r.below(400), 30 + r.below(300)]])
+        rec["scale"] = 1
+    p["count"] = 0 if r.below(10) < 5 else len(ns) if r.below(4) else r.below(20)
+    p["squarefree"] = r.below(5) != 0 if path not in ("t-big.txt",) else r.below(3) == 0
+    p["distinct"] = r.below(5) != 0
+    p["columns"] = 0 if r.below(10) < 6 else r.pick([1, 2, 4, len(ns), len(ns) + 3, 1000])
+    inp = {"path": path, "sha256": shas[path]}
+    if r.below(16):
+        inp["format"] = "triangles"
+    elif r.below(2):
+        inp["format"] = r.pick(["csv", "coloring", "bfile", ""])
+    if r.below(15) == 0:
+        inp["sha256"] = shas[r.pick(TRI_FILES)]
+    if "input" not in rec or r.below(12):
+        rec["input"] = inp
+    return rec
+
+
+def col_recipe(r, shas, truth):
+    rec = recipe(r, "data.coloring")
+    p = rec["params"]
+    path = r.pick(TRI_FILES[:2] + SEQ_FILES[:2]) if r.below(12) == 0 else r.pick(COL_FILES)
+    cols = truth[path] if path in COL_FILES else [(0,)]
+    if r.below(10) < 7:                          # mostly what the file satisfies
+        p["check"], p["lengths"], p["distinct"] = {
+            "c-vdw.txt": ("ap", "2,3,3,3", False), "c-schur.txt": ("schur", "3", False), "c-w8.txt": ("ap", "3", False),
+            "c-s13.txt": ("schur", "3", False), "c-ws8.txt": ("schur", "3", True),
+            "c-long.txt": ("ap", r.pick(["40", "3", "12"]), False),
+        }.get(path, (r.pick(["ap", "schur", "none"]), r.pick(["3", "2,3", "4"]), r.below(2) == 0))
+    elif r.below(3) == 0:
+        p["lengths"] = r.pick(["\u0663", "0", "1001", "2,3", "", "3,", "x", " 3 ", "+3", "1_0", "3" * 300])
+    top = max(max(c) for c in cols) + 1
+    k = r.below(10)
+    p["colors"] = 0 if k < 5 else top if k < 8 else r.pick([1, 2, top + 1, 64])
+    k = r.below(10)
+    p["length"] = 0 if k < 5 else len(cols[0]) if k < 8 else r.pick([1, len(cols[-1]), 5000])
+    p["count"] = 0 if r.below(10) < 6 else len(cols) if r.below(4) else r.below(8)
+    k = r.below(10)
+    p["proof_sha256"] = "" if k < 6 else hashlib.sha256(bytes([k])).hexdigest() if k < 9 else r.pick(["A" * 64, "abc", "g" * 64])
+    p["columns"] = 0 if r.below(10) < 6 else r.pick([1, 8, 13, 20, 50, 400, 5000])
+    p["separate"] = r.below(3) != 0
+    p["cell_gap"] = r.pick([0, 1, 1, 2, 3, 16])
+    p["ramp"] = r.pick(["cyc", "cyc", "cat", "seq", "all", "grey"])
+    if r.below(10):
+        rec["size"] = r.pick([[416, 32], [640, 40], [256, 64], [512, 256], [2000, 200], [60 + r.below(600), 20 + r.below(200)]])
+        rec["scale"] = 1
+    inp = {"path": path, "sha256": shas[path]}
+    if r.below(16):
+        inp["format"] = "coloring"
+    elif r.below(2):
+        inp["format"] = r.pick(["csv", "triangles", "bfile", ""])
+    if r.below(15) == 0:
+        inp["sha256"] = shas[r.pick(COL_FILES)]
+    if "input" not in rec or r.below(12):
+        rec["input"] = inp
+    return rec
+
+
+def write_tricol():
+    r = SplitMix(0x5EED_0010)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        shas, truth = {}, {}
+        files = dict(tri_files(r))
+        files.update(col_files(r))
+        for name, raw in files.items():
+            path = os.path.join(DATA_BASE, name)
+            with open(path, "wb") as fh:
+                fh.write(raw)
+            shas[name] = hashlib.sha256(raw).hexdigest()
+            if name.startswith("t-"):
+                truth[name] = [t[0] for t in dataio.read_triangles(path).triangles]
+            else:
+                truth[name] = dataio.read_coloring(path).colorings
+        for name in SEQ_FILES:
+            with open(os.path.join(DATA_BASE, name), "rb") as fh:
+                shas[name] = hashlib.sha256(fh.read()).hexdigest()
+        lines = []
+        for _ in range(PER_TRICOL):
+            rec = (tri_recipe if r.below(2) else col_recipe)(r, shas, truth)
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            res = outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+    finally:
+        os.chdir(here)
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_tricol.txt")
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
     bad = sum(1 for x in lines if "\terr:" in x)
@@ -1024,6 +1259,7 @@ def main():
     write_boards()
     write_boxes()
     write_sequences()
+    write_tricol()
 
 
 if __name__ == "__main__":

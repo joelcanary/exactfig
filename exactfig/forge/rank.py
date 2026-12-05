@@ -32,20 +32,10 @@ from fractions import Fraction
 
 from ..pixel.canvas import Canvas
 from .annotate import _text, text_width
+from .triangle import check_squarefree
 
 COORDS = ("x", "x-n", "x+n")
 NAMES = {"x": "X", "x-n": "X-N", "x+n": "X+N"}
-
-
-def squarefree(n: int) -> bool:
-    if n < 1:
-        return False
-    d = 2
-    while d * d <= n:
-        if n % (d * d) == 0:
-            return False
-        d += 1
-    return True
 
 
 def on_curve(P, n) -> bool:
@@ -121,14 +111,14 @@ def check(curves, p) -> dict:
     if p["curves"] and len(curves) != p["curves"]:
         raise ValueError(f"{len(curves)} curves in the file, the recipe states {p['curves']}")
     primes = odd_primes(p["max_prime"])
-    seen, tables, used = {}, [], 0
+    seen, tables, used, spent = {}, [], 0, [0]
     for c, (n, pts) in enumerate(curves, 1):
         where = f"curve {c} (n = {n})"
         if n.denominator != 1 or n < 1:
             raise ValueError(f"{where}: n must be a positive integer")
         n = int(n)
-        if p["squarefree"] and not squarefree(n):
-            raise ValueError(f"{where}: {n} is not squarefree (state the squarefree part, or set squarefree: false)")
+        if p["squarefree"]:
+            check_squarefree(n, where, spent)
         if n in seen:
             raise ValueError(f"{where}: n = {n} already appears as curve {seen[n]}")
         seen[n] = c

@@ -18,6 +18,7 @@ import os
 import struct
 import sys
 import tempfile
+from fractions import Fraction
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
@@ -37,7 +38,10 @@ EXT = {"csv": [".csv", ".csv", ".tsv", ".txt", ".CSV", ".Txt"], "pgm": [".pgm", 
        "json": [".json", ".json", ".JSON"]}
 ODD_NAMES = ["data", "data.dat", ".csv", "..json", "a..csv", "a.b.npy", "tabla-ñ.csv", "x.json.bak", "x.", "dató.json"]
 PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40,
-       "frames-json": 90, "boards": 90, "boards3d": 90, "bfile": 90}
+       "frames-json": 90, "boards": 90, "boards3d": 90, "bfile": 90, "triangles": 90,
+       "coloring": 90}
+RATIONAL_ODD = ["--3", "-3/-4", "+3", "3/", "/3", "1_0", "3/4/5", "--", "1/0", "-0/0", "0/7", "-0", "1.5", "\u0663",
+                "\uff15/2", "7" * 4001, "1/" + "3" * 3998, "6" * 4000, "3\u00b2", "\u22122"]
 BFILE_ODD = ["--2", "+3", "1.0", "1e3", "0x5", "\u0663", "1_0", "-", "007", "-0", "9" * 19, "-" + "9" * 18, "9" * 4001,
              "-" + "9" * 4000, "\u22125", "\uff15", "2\u00b2"]
 BOX_HEADS = ["3x3", "3x3x", "3X3X3", "2x2x2x2", "a", "", "0x1x1", "1x1x0", "65x1x1", "1x1x65", "002x1x1", "64x1x1",
@@ -407,8 +411,66 @@ def bfile_file(r):
     return encode(r, end.join(out) + (end if r.below(3) else ""))
 
 
+def triangles_file(r):
+    """`n a b c` lines: congruent triangles (scaled Pythagorean triples), now and then a damaged token, a wrong count."""
+    end = r.pick(LINE_ENDS)
+    out = []
+    if r.below(3):
+        out.append(r.pick(["# n a b c", "#", "! comment"]))
+    for _ in range(1 + r.below(8) if r.below(12) else 0):
+        p, q, s = 2 + r.below(40), 1 + r.below(20), 1 + r.below(30)
+        t = [str(Fraction(v, s)) for v in (p * q * (p * p - q * q), p * p - q * q, 2 * p * q, p * p + q * q)]
+        t[0] = str(Fraction(p * q * (p * p - q * q), s * s))
+        if r.below(10) == 0:
+            t[r.below(4)] = r.pick(RATIONAL_ODD)
+        if r.below(12) == 0:
+            t = t[:r.below(4)] if r.below(2) else t + ["5"]
+        out.append(r.pick([" ", "\t", "  ", "\u3000"]).join(t))
+        if r.below(8) == 0:
+            out.append(r.pick(["", "  ", "# note"]))
+    return encode(r, end.join(out) + (end if r.below(3) else ""))
+
+
+def coloring_file(r):
+    """Colourings: digits, or numbers separated by spaces or commas; now and then a bad token, a large colour, a line of
+    commas, a long line or a long number."""
+    end = r.pick(LINE_ENDS)
+    out = []
+    if r.below(3):
+        out.append(r.pick(["# vdW(2;3,3,3)", "#", "! c"]))
+    for _ in range(1 + r.below(6) if r.below(12) else 0):
+        n, top = 1 + r.below(40), r.pick([2, 3, 4, 10, 64])
+        cols = [r.below(top) for _ in range(n)]
+        k = r.below(16)
+        if k == 0:
+            line = r.pick([",", ", ,", "0,1,x", "0 1 \u0663", "01\u0661", "0 -1", "0 1.0", "0;1"])
+        elif k == 1:
+            line = r.pick(["0 64", "0 " + "0" * 4001, "0 " + "0" * 3999 + "7", "1" * 5001, " ".join(["1"] * 5001),
+                           "63", "0" * 5000, "0 000063", "0 100"])
+        elif max(cols) < 10 and r.below(2):
+            line = "".join(map(str, cols))
+        else:
+            line = r.pick([" ", ",", ", ", "\t", " , "]).join(map(str, cols))
+        out.append(line)
+        if r.below(8) == 0:
+            out.append(r.pick(["", "  ", "# note"]))
+    return encode(r, end.join(out) + (end if r.below(3) else ""))
+
+
 def case(r, kind, i):
     """(shape, format, name, bytes)."""
+    if kind == "triangles":
+        raw = triangles_file(r)
+        if r.below(6) == 0:
+            raw = mutate(r, raw)
+        fmt = r.pick(["triangles"] * 6 + ["", "csv", "coloring"])
+        return "triangles", fmt, f"t{i:03d}{r.pick(['.txt', '.tri'])}", raw
+    if kind == "coloring":
+        raw = coloring_file(r)
+        if r.below(6) == 0:
+            raw = mutate(r, raw)
+        fmt = r.pick(["coloring"] * 6 + ["", "csv", "triangles"])
+        return "colorings", fmt, f"c{i:03d}{r.pick(['.txt', '.col'])}", raw
     if kind == "bfile":
         raw = bfile_file(r)
         if r.below(6) == 0:
@@ -456,6 +518,10 @@ def canonical(d):
             parts += [str(w), str(h), str(len(cells))] + [f"{x},{y}" for x, y in cells]
     elif isinstance(d, io.Sequence):
         parts = ["sequence", str(len(d.terms))] + [f"{n}:{v}" for n, v in d.terms]
+    elif isinstance(d, io.Triangles):
+        parts = ["triangles", str(len(d.triangles))] + [",".join(map(str, t)) for t in d.triangles]
+    elif isinstance(d, io.Colorings):
+        parts = ["colorings", str(len(d.colorings))] + [".".join(map(str, c)) for c in d.colorings]
     elif isinstance(d, io.Boxes):
         parts = ["boxes", str(len(d.boxes))]
         for dims, cells in d.boxes:

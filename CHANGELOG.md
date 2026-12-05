@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **Rust port: `data.triangle` and `data.coloring`**, with the `triangles` and `coloring` readers of `dataio` and a Rust
+  `rational` (exact fractions, compared by cross-multiplication, written as Python's `Fraction`). The three gallery
+  pictures come out with the same pixels, 4 to 7 times faster than Python; 400 random recipes and 180 random or damaged
+  files give the same result or message as Python, and so did 4,500 recipes and 9,000 files more on three other seeds.
+
+- **Fixed: the squarefree check of `data.triangle` and `data.rank` had no limit.** It tried every d up to the square
+  root of n, so an area of 40 digits would never finish. It now divides only up to the cube root (what is left has at
+  most two prime factors, so it has a square factor only if it is a square: the same answers), refuses an n of more
+  than 18 digits by name, and stops a file at 10^7 trial divisions in all.
+
+- **Fixed: the progression and sum checks of `data.coloring` had no limit.** A large file of long colourings could
+  take hours; a file now stops at 10^8 steps, with a message.
+
+- **Fixed: the fraction reader let "--3" through** to `int()`, whose message named neither the file nor the line (as
+  the b-file reader did with "--2"); a number is now an optional `-`, ASCII digits and an optional `/` and digits. A
+  colouring line of commas only reached `max()` of nothing, a number of more than 4,300 digits reached `int()`'s own
+  limit, and a line of millions of digits was made into a list before its length was checked: all three are refused by
+  name now. The colouring `lengths` are read in ASCII digits only, quoted with `ascii()`.
+
 - **Rust port: `data.sequence` and `data.bits`**, with the `bfile` reader of `dataio` and, in the Rust `bigint`,
   Python's `float(int)` and `int / int` correctly rounded (subnormals and overflow included: 613 cases against Python),
   bit lengths and the bits themselves. The two gallery pictures come out with the same pixels, 6 to 7 times faster

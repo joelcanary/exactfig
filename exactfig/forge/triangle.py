@@ -18,26 +18,57 @@ the order of n in the file (smallest to largest) along the light part of the ram
 from __future__ import annotations
 
 from fractions import Fraction
+from math import isqrt
 
 from .. import fmath as fm
 from ..pixel.canvas import Canvas
 
 
-def squarefree(n: int) -> bool:
+MAX_SQUAREFREE = 10 ** 18          # n of at most 18 digits: trial division up to its cube root, at most 10^6 steps
+MAX_SQUAREFREE_WORK = 10 ** 7      # trial divisions in all, for the whole file (a few seconds of Python)
+
+
+def squarefree_steps(n: int) -> tuple[bool, int]:
+    """(no square d² > 1 divides n ≥ 1, the trial divisions made). Every prime up to the cube root of n is divided out
+    once (a second time means its square divides n); what is left has at most two prime factors, all above the cube
+    root, so it has a square factor only when it is itself a square."""
     if n < 1:
-        return False
-    d = 2
-    while d * d <= n:
-        if n % (d * d) == 0:
-            return False
+        return False, 0
+    m, d, steps = n, 2, 0
+    while d * d * d <= n:
+        steps += 1
+        if m % d == 0:
+            m //= d
+            if m % d == 0:
+                return False, steps
         d += 1
-    return True
+    r = isqrt(m)
+    return not (m > 1 and r * r == m), steps
+
+
+def squarefree(n: int) -> bool:
+    """No square d² > 1 divides n ≥ 1."""
+    return squarefree_steps(n)[0]
+
+
+def check_squarefree(n: int, where: str, spent: list[int]) -> None:
+    """ValueError unless n is squarefree, within MAX_SQUAREFREE and the work left in `spent` (shared by a file)."""
+    if n >= MAX_SQUAREFREE:
+        raise ValueError(f"{where}: more than 18 digits, too many to check that n is squarefree (set squarefree: "
+                         f"false)")
+    ok, steps = squarefree_steps(n)
+    spent[0] += steps
+    if spent[0] > MAX_SQUAREFREE_WORK:
+        raise ValueError(f"{where}: checking that every n is squarefree takes more than {MAX_SQUAREFREE_WORK} trial "
+                         f"divisions (set squarefree: false)")
+    if not ok:
+        raise ValueError(f"{where}: {n} is not squarefree (state the squarefree part, or set squarefree: false)")
 
 
 def check(tris, p) -> dict:
     if p["count"] and len(tris) != p["count"]:
         raise ValueError(f"{len(tris)} triangles in the file, the recipe states {p['count']}")
-    seen = {}
+    seen, spent = {}, [0]
     for k, (n, a, b, c) in enumerate(tris, 1):
         where = f"triangle {k} (n = {n})"
         if n.denominator != 1 or n < 1:
@@ -48,8 +79,8 @@ def check(tris, p) -> dict:
             raise ValueError(f"{where}: a² + b² − c² = {a * a + b * b - c * c}, not 0: not a right triangle")
         if a * b != 2 * n:
             raise ValueError(f"{where}: a·b/2 = {a * b / 2}, not {n}")
-        if p["squarefree"] and not squarefree(int(n)):
-            raise ValueError(f"{where}: {n} is not squarefree (state the squarefree part, or set squarefree: false)")
+        if p["squarefree"]:
+            check_squarefree(int(n), where, spent)
         if p["distinct"]:
             if n in seen:
                 raise ValueError(f"{where}: n = {n} already appears as triangle {seen[n]}")

@@ -922,12 +922,14 @@ def read_coloring(path: str) -> Colorings:
         where = f"{path}, line {k}"
         toks = line.replace(",", " ").split()
         if len(toks) == 1:
-            toks = list(toks[0])
-        if not all(t.isdigit() and t.isascii() for t in toks):
+            toks = toks[0]                              # one digit per number
+        if len(toks) > MAX_COLORING:
+            raise DataError(f"{where}: {len(toks)} numbers, more than {MAX_COLORING}")
+        if not toks or not all(t.isdigit() and t.isascii() for t in toks):
             raise DataError(f"{where}: a colouring is digits, or numbers separated by spaces or commas")
+        if any(len(t) > MAX_DIGITS for t in toks):
+            raise DataError(f"{where}: a number of more than {MAX_DIGITS} digits")
         cols = tuple(int(t) for t in toks)
-        if len(cols) > MAX_COLORING:
-            raise DataError(f"{where}: {len(cols)} numbers, more than {MAX_COLORING}")
         if max(cols) >= MAX_COLORS:
             raise DataError(f"{where}: colour {max(cols)}; at most {MAX_COLORS} colours (0..{MAX_COLORS - 1})")
         out.append(cols)
@@ -1056,13 +1058,15 @@ def read_instances(path: str) -> Instances:
     return Instances(w, h, sets["truth"], sets["prediction"], meta)
 
 
+_RATIONAL = re.compile(r"-?[0-9]+(/[0-9]+)?")
+
+
 def _rational(tok: str, where: str):
     """An exact rational from '12', '-3' or 'p/q' (no decimals: they would not be exact)."""
     from fractions import Fraction
     t = tok.strip()
     num, sep, den = t.partition("/")
-    ok = num.lstrip("-").isdigit() and num.isascii() and (not sep or (den.isdigit() and den.isascii()))
-    if not ok or len(t) > MAX_DIGITS:
+    if not _RATIONAL.fullmatch(t) or len(t) > MAX_DIGITS:
         raise DataError(f"{where}: {ascii(tok)} is not an integer or a fraction p/q")
     if sep and int(den) == 0:
         raise DataError(f"{where}: {ascii(tok)} has a zero denominator")

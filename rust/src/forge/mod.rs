@@ -2,6 +2,7 @@
 
 pub mod annotate;
 pub mod bits;
+pub mod coloring;
 pub mod datavis;
 pub mod dependent;
 pub mod dependent3d;
@@ -14,6 +15,7 @@ pub mod sequence;
 pub mod skies;
 pub mod sprites;
 pub mod tiles;
+pub mod triangle;
 
 use crate::canvas::Canvas;
 use crate::palette::Palette;

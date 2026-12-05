@@ -369,12 +369,10 @@ pub const BG_RAMPS: [&str; 17] = [
 ];
 
 /// The generators of the Python package that the Rust port does not have yet (so the message can say so).
-pub const NOT_PORTED: [&str; 13] = [
+pub const NOT_PORTED: [&str; 11] = [
     "data.image",
     "data.catalog",
-    "data.coloring",
     "data.instances",
-    "data.triangle",
     "data.rank",
     "data.pratt",
     "data.circuit",
@@ -819,6 +817,45 @@ pub fn all() -> Vec<Generator> {
             size: (256, 256),
             max_size: 2048,
             draw: Draw::Data("boards", forge::dependent::dependent),
+        },
+        Generator {
+            name: "data.coloring",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("check", P::str("ap", &["ap", "schur", "none"])),
+                ("lengths", P::text("3", 200)),
+                ("distinct", P::boolean(false)),
+                ("colors", P::int(0, 0, 64)),
+                ("length", P::int(0, 0, 5000)),
+                ("count", P::int(0, 0, 100_000)),
+                ("proof_sha256", P::text("", 64)),
+                ("columns", P::int(0, 0, 5000)),
+                ("separate", P::boolean(true)),
+                ("cell_gap", P::int(1, 0, 16)),
+                ("ramp", P::str("cyc", &DATA_RAMPS)),
+                ("background", P::str("ink", &nodata_ramps())),
+            ],
+            size: (256, 64),
+            max_size: 2048,
+            draw: Draw::Data("colorings", forge::coloring::coloring),
+        },
+        Generator {
+            name: "data.triangle",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("squarefree", P::boolean(true)),
+                ("distinct", P::boolean(true)),
+                ("count", P::int(0, 0, 100_000)),
+                ("columns", P::int(0, 0, 1000)),
+                ("ramp", P::str("seq", &DATA_RAMPS)),
+                ("edge_ramp", P::str("paper", &DATA_RAMPS)),
+                ("background", P::str("ink", &nodata_ramps())),
+            ],
+            size: (256, 256),
+            max_size: 2048,
+            draw: Draw::Data("triangles", forge::triangle::triangles),
         },
         Generator {
             name: "data.sequence",

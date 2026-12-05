@@ -41,6 +41,20 @@ fn canonical(d: &Data) -> String {
             parts = vec!["sequence".into(), terms.len().to_string()];
             parts.extend(terms.iter().map(|(n, v)| format!("{n}:{v}")));
         }
+        Data::Triangles(tris) => {
+            parts = vec!["triangles".into(), tris.len().to_string()];
+            parts.extend(
+                tris.iter()
+                    .map(|t| t.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(",")),
+            );
+        }
+        Data::Colorings(cols) => {
+            parts = vec!["colorings".into(), cols.len().to_string()];
+            parts.extend(
+                cols.iter()
+                    .map(|c| c.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(".")),
+            );
+        }
         Data::Boxes(boxes) => {
             parts = vec!["boxes".into(), boxes.len().to_string()];
             for b in boxes {
@@ -91,7 +105,7 @@ fn data_files_read_as_python_reads_them() {
         }
         n += 1;
     }
-    assert!(n >= 1080, "only {n} files");
+    assert!(n >= 1260, "only {n} files");
     assert!(
         bad.is_empty(),
         "{} of {n} differ:\n{}",

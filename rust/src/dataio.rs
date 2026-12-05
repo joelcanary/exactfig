@@ -10,6 +10,7 @@
 use crate::bigint::BigInt;
 use crate::json::{self, Json, ParseError};
 use crate::pystr::{py_ascii, py_float, split_ws, splitlines, strip};
+use crate::rational::Rational;
 use std::collections::HashMap;
 
 pub const MAX_BYTES: u64 = 64 * 1024 * 1024;
@@ -27,6 +28,8 @@ pub const MAX_TERMS: usize = 100_000;
 pub const MAX_INDEX_DIGITS: usize = 18;
 pub const MAX_POINTS: usize = 200_000;
 pub const MAX_DIGITS: usize = 4000;
+pub const MAX_COLORING: usize = 5000;
+pub const MAX_COLORS: u8 = 64;
 pub const MAX_JSON_DEPTH: usize = 64;
 
 pub const GRID_FORMATS: [&str; 4] = ["csv", "pgm", "npy", "json"];
@@ -82,6 +85,10 @@ pub enum Data {
     Boxes(Vec<Box3>),
     /// The terms (n, a(n)) of an integer sequence, n consecutive (`io.Sequence`).
     Sequence(Vec<(i64, BigInt)>),
+    /// Right triangles (n, a, b, c) in file order, exact fractions (`io.Triangles`).
+    Triangles(Vec<[Rational; 4]>),
+    /// Colourings of 1..n in file order, the colour of 1, of 2, … (`io.Colorings`).
+    Colorings(Vec<Vec<u8>>),
 }
 
 /// A box of a `boards3d` file: its declared sides (W, H, D) and its points (x, y, z), sorted.
@@ -108,6 +115,8 @@ pub fn formats(shape: &str) -> &'static [&'static str] {
         "boards" => &["boards"],
         "boxes" => &["boards3d"],
         "sequence" => &["bfile"],
+        "triangles" => &["triangles"],
+        "colorings" => &["coloring"],
         _ => &[],
     }
 }
@@ -159,6 +168,8 @@ pub fn load_bytes(path: &str, raw: &[u8], shape: &str, fmt: &str) -> Result<Data
         ("boards", "boards") => read_boards(path, raw).map(Data::Boards),
         ("boxes", "boards3d") => read_boards3d(path, raw).map(Data::Boxes),
         ("sequence", "bfile") => read_bfile(path, raw).map(Data::Sequence),
+        ("triangles", "triangles") => read_triangles(path, raw).map(Data::Triangles),
+        ("colorings", "coloring") => read_coloring(path, raw).map(Data::Colorings),
         _ => Err(format!(
             "{path}: {} cannot hold {shape} data (use one of {})",
             crate::json::py_str_repr(fmt),
@@ -291,6 +302,124 @@ pub fn read_bfile(path: &str, raw: &[u8]) -> Result<Vec<(i64, BigInt)>, String> 
     }
     if out.is_empty() {
         return Err(format!("{path}: no terms"));
+    }
+    Ok(out)
+}
+
+/// Whether `t` is ASCII digits, at least one.
+fn digits(t: &str) -> bool {
+    !t.is_empty() && t.bytes().all(|c| c.is_ascii_digit())
+}
+
+/// `io._rational`: an exact fraction from '12', '-3' or 'p/q' in ASCII digits (`io._RATIONAL`).
+fn rational(tok: &str, at: &str) -> Result<Rational, String> {
+    let t = strip(tok);
+    let (num, den) = match t.split_once('/') {
+        Some((n, d)) => (n, Some(d)),
+        None => (t, None),
+    };
+    if !digits(num.strip_prefix('-').unwrap_or(num)) || !den.is_none_or(digits) || t.len() > MAX_DIGITS {
+        return Err(format!("{at}: {} is not an integer or a fraction p/q", py_ascii(tok)));
+    }
+    let int = |s: &str| match s.strip_prefix('-') {
+        Some(d) => BigInt::from_decimal(true, d),
+        None => BigInt::from_decimal(false, s),
+    };
+    let d = den.map_or(BigInt::from_i64(1), int);
+    if d.is_zero() {
+        return Err(format!("{at}: {} has a zero denominator", py_ascii(tok)));
+    }
+    Ok(Rational::new(int(num), d))
+}
+
+/// `io.read_triangles`: one triangle per line, `n a b c` (integers or fractions p/q).
+pub fn read_triangles(path: &str, raw: &[u8]) -> Result<Vec<[Rational; 4]>, String> {
+    let text = text(raw, path)?;
+    let mut out = Vec::new();
+    for (k, raw_line) in splitlines(&text).into_iter().enumerate() {
+        let line = strip(raw_line);
+        if line.is_empty() || line.starts_with(['#', '!']) {
+            continue;
+        }
+        let toks = split_ws(line);
+        let at = format!("{path}, line {}", k + 1);
+        if toks.len() != 4 {
+            return Err(format!(
+                "{at}: a triangle is 'n a b c' (4 numbers), found {}",
+                toks.len()
+            ));
+        }
+        let v = [
+            rational(toks[0], &at)?,
+            rational(toks[1], &at)?,
+            rational(toks[2], &at)?,
+            rational(toks[3], &at)?,
+        ];
+        out.push(v);
+        if out.len() > MAX_TERMS {
+            return Err(format!("{path}: more than {MAX_TERMS} triangles"));
+        }
+    }
+    if out.is_empty() {
+        return Err(format!("{path}: no triangle"));
+    }
+    Ok(out)
+}
+
+/// `io.read_coloring`: one colouring per line, digits (`0112…`) or numbers separated by spaces or commas.
+pub fn read_coloring(path: &str, raw: &[u8]) -> Result<Vec<Vec<u8>>, String> {
+    let text = text(raw, path)?;
+    let mut out = Vec::new();
+    for (k, raw_line) in splitlines(&text).into_iter().enumerate() {
+        let line = strip(raw_line);
+        if line.is_empty() || line.starts_with(['#', '!']) {
+            continue;
+        }
+        let at = format!("{path}, line {}", k + 1);
+        let spaced = line.replace(',', " ");
+        let mut toks = split_ws(&spaced);
+        if toks.len() == 1 {
+            let one = toks[0]; // one digit per number
+            toks = one.char_indices().map(|(i, c)| &one[i..i + c.len_utf8()]).collect();
+        }
+        if toks.len() > MAX_COLORING {
+            return Err(format!("{at}: {} numbers, more than {MAX_COLORING}", toks.len()));
+        }
+        if toks.is_empty() || !toks.iter().all(|t| digits(t)) {
+            return Err(format!(
+                "{at}: a colouring is digits, or numbers separated by spaces or commas"
+            ));
+        }
+        if toks.iter().any(|t| t.len() > MAX_DIGITS) {
+            return Err(format!("{at}: a number of more than {MAX_DIGITS} digits"));
+        }
+        // the largest number, compared as decimal text without its leading zeros
+        let value = |t: &str| -> String {
+            let s = t.trim_start_matches('0');
+            if s.is_empty() {
+                "0".into()
+            } else {
+                s.into()
+            }
+        };
+        let top = toks
+            .iter()
+            .map(|t| value(t))
+            .max_by(|a, b| a.len().cmp(&b.len()).then(a.cmp(b)))
+            .expect("a number");
+        if top.len() > 2 || top.parse::<u8>().expect("two digits") >= MAX_COLORS {
+            return Err(format!(
+                "{at}: colour {top}; at most {MAX_COLORS} colours (0..{})",
+                MAX_COLORS - 1
+            ));
+        }
+        out.push(toks.iter().map(|t| value(t).parse::<u8>().expect("below 64")).collect());
+        if out.len() > MAX_PATTERNS {
+            return Err(format!("{path}: more than {MAX_PATTERNS} colourings"));
+        }
+    }
+    if out.is_empty() {
+        return Err(format!("{path}: no colouring"));
     }
     Ok(out)
 }

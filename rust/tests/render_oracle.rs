@@ -97,7 +97,7 @@ fn ported_gallery_recipes_match_the_manifest() {
     }
     // every ported generator is exercised by the gallery
     assert_eq!(seen.len(), ported.len(), "generators with a gallery recipe: {seen:?}");
-    assert!(checked >= 45, "only {checked} recipes checked");
+    assert!(checked >= 48, "only {checked} recipes checked");
 }
 
 #[test]
