@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+- **Rust port: `data.instances`**, with the `instances` reader of `dataio` (COCO RLE, as run lengths or pycocotools'
+  compressed strings, and cells). The two gallery pictures come out with the same pixels; 300 random recipes over eight
+  scenes (with and without a prediction, an overlap, an empty mask, no instance at all, IoU of exactly 1/2, 40
+  annotations and 36 predictions on 300 × 200) and 160 random or damaged files give the same result or message as
+  Python, and so did 1,800 recipes and 9,000 files more on three other seeds. PQ and its comparison with the stated
+  value are exact fractions on integers of any size, as in Python.
+
+- **Fixed: the stated PQ of `data.instances` was read with Fraction() and str.isdigit()**, which take the digits of
+  other scripts (which ones depends on the Unicode version of the Python running it), `_` between digits, and a sign
+  in a fraction. A decimal such as 0.4326 or .5, or a fraction such as 3/7, in ASCII digits, is what is read now
+  (tests/test_instances_input.py).
+
+- **Fixed: a compressed RLE string could hold a number of any length**, decoded in time quadratic in its length (300,000
+  characters took minutes). pycocotools reads a number into 64 bits; more than 13 characters (65 bits) are refused.
+
+- **Fixed: the RLE `size` of a mask was compared with Python's ==**, so `[true, 3]` and `[2.0, 3]` passed for `[2, 3]`,
+  and its message printed any JSON value with repr(). It must be two integers now, and the message says so.
+
+- **Fixed: the messages of `data.instances` quoted the recipe's `expect` and `pq` and the data's `meta` as they are**
+  (control characters, bidirectional overrides) or with repr(). They quote them with ascii() now, in Python and Rust.
+
+- **Fixed: the description (alt text) of `data.instances` with `show: prediction` on data without a prediction** raised
+  TypeError; it describes the truth now, the set the generator draws.
+
+- **Fixed: a `\uXXXX` escape that ends a JSON text had two messages**: Python 3.12 calls it an invalid escape,
+  3.14 an unterminated string. The newer message, on every Python (tests/test_data_port.py). Rust gave the column of
+  every invalid escape one character late, and called a backslash at the very end an invalid escape; it says what
+  Python says now. Found by the random files of `data.instances`.
+
+- **Fixed: a JSON text with a lone surrogate (`\ud83d` with no low half after it) was read**: json.loads keeps
+  it in the string, which cannot be written as UTF-8. Rust, which cannot hold it, refused the file at that point,
+  with its own message and before the errors after it that Python reports. Both refuse such a text now, once the
+  rest of it is valid, with one message; in recipes and manifests too.
+
+- **Fixed (Rust): the repr of a float exactly halfway between two shortest decimals** (1059438285926254.25) could end in
+  the odd digit; Python takes the even one. It matters where a message prints a float, as `expect` does with the
+  data's numbers. Checked against Python on 402,037 floats.
+
 - **Rust port: `data.image`**, with the `png` and `ppm` readers of `dataio` and the resampling (nearest, or the exact
   area-weighted mean in linear light), RGB dithering (Bayer, serpentine Floyd–Steinberg) and Sobel outline it uses. The
   three gallery pictures come out with the same pixels, 22 to 29 times faster than Python; 300 random recipes over

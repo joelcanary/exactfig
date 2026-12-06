@@ -24,6 +24,7 @@ unmatched annotations (false negatives), each in its own colour.
 """
 from __future__ import annotations
 
+import re
 from fractions import Fraction
 
 from ..pixel.canvas import Canvas
@@ -78,18 +79,21 @@ def panoptic_quality(pairs, n_truth: int, n_pred: int) -> dict:
             "sq": iou / tp if tp else None, "rq": Fraction(tp) / den if den else None}
 
 
+_DECIMAL = re.compile("[0-9]+(?:[.][0-9]*)?|[.][0-9]+")
+_FRACTION = re.compile("([0-9]+)/([0-9]+)")
+
+
 def _stated(text: str) -> tuple[Fraction, Fraction]:
-    """A stated value and the half-width it allows: '0.4326' → (0.4326, 0.00005); '3/7' → (3/7, 0)."""
+    """A stated value and the half-width it allows: '0.4326' → (0.4326, 0.00005); '3/7' → (3/7, 0). ASCII digits only:
+    Fraction() and str.isdigit() also take other scripts' digits (which ones depends on the Python version) and '_'."""
     t = text.strip()
-    try:
-        if "/" in t:
-            return Fraction(t), Fraction(0)
-        if not t.replace(".", "", 1).isdigit():
-            raise ValueError
-        digits = len(t.split(".")[1]) if "." in t else 0
-        return Fraction(t), Fraction(1, 2 * int("1" + "0" * digits))
-    except (ValueError, ZeroDivisionError):
-        raise ValueError(f"pq {text!r}: give a decimal such as 0.4326 or a fraction such as 3/7") from None
+    m = _FRACTION.fullmatch(t)
+    if m and int(m[2]):
+        return Fraction(int(m[1]), int(m[2])), Fraction(0)
+    if _DECIMAL.fullmatch(t):
+        scale = int("1" + "0" * len(t.partition(".")[2]))      # 10^digits (at most 40 of them)
+        return Fraction(int(t.replace(".", "")), scale), Fraction(1, 2 * scale)
+    raise ValueError(f"pq {ascii(text)}: give a decimal such as 0.4326 or a fraction such as 3/7")
 
 
 def _expectations(text: str) -> list[tuple[str, str]]:
@@ -97,7 +101,7 @@ def _expectations(text: str) -> list[tuple[str, str]]:
     for part in filter(None, (s.strip() for s in text.split(";"))):
         key, sep, value = part.partition("=")
         if not sep or not key.strip():
-            raise ValueError(f"expect {text!r}: write key=value pairs separated by ';'")
+            raise ValueError(f"expect {ascii(text)}: write key=value pairs separated by ';'")
         out.append((key.strip(), value.strip()))
     return out
 
@@ -116,9 +120,10 @@ def check(data, p) -> dict:
                                  "not overlap (set partition: false only to draw raw detections)")
     for key, value in _expectations(p["expect"]):
         if key not in data.meta:
-            raise ValueError(f"expect {key}={value}: the data has no {key!r} in its meta")
-        if str(data.meta[key]) != value:
-            raise ValueError(f"expect {key}={value}: the data says {key}={data.meta[key]}")
+            raise ValueError(f"expect {ascii(key + '=' + value)}: the data has no {ascii(key)} in its meta")
+        said = str(data.meta[key])
+        if said != value:
+            raise ValueError(f"expect {ascii(key + '=' + value)}: the data says {ascii(key + '=' + said)}")
     out = {"truth": len(data.truth)}
     if p["mode"] == "compare":
         if data.prediction is None:
@@ -135,7 +140,7 @@ def check(data, p) -> dict:
                 raise ValueError("PQ is undefined: no annotation and no prediction")
             value, slack = _stated(p["pq"])
             if abs(s["pq"] - value) > slack:
-                raise ValueError(f"PQ = {s['pq']} = {float(s['pq']):.6f} exactly, the recipe states {p['pq']}")
+                raise ValueError(f"PQ = {s['pq']} = {float(s['pq']):.6f} exactly, the recipe states {ascii(p['pq'])}")
         out.update(pairs=pairs, **s)
     return out
 

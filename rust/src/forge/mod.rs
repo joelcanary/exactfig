@@ -9,6 +9,7 @@ pub mod dependent;
 pub mod dependent3d;
 pub mod flora;
 pub mod icons;
+pub mod instances;
 pub mod mathviz;
 pub mod motion;
 pub mod pratt;

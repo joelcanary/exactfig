@@ -2,6 +2,8 @@
 //! exactfig.data.io.load) must read to the same values, or be refused with the same message.
 
 use exactfig::dataio::{self, Data};
+use exactfig::json::Json;
+use exactfig::pystr::py_ascii;
 use exactfig::sha256::{hex, sha256};
 
 fn unhex(s: &str) -> Vec<u8> {
@@ -92,6 +94,29 @@ fn canonical(d: &Data) -> String {
                 parts.extend(b.cells.iter().map(|(x, y, z)| format!("{x},{y},{z}")));
             }
         }
+        Data::Instances(d) => {
+            let meta = |k: &String, v: &Json| match v {
+                Json::Str(s) => format!("{}=s:{}", py_ascii(k), py_ascii(s)),
+                Json::Int(t) => format!("{}=i:{t}", py_ascii(k)),
+                Json::Float(x) => format!("{}=f:{}", py_ascii(k), bits(x)),
+                _ => unreachable!("meta holds strings and numbers"),
+            };
+            let masks = |ms: Option<&Vec<Vec<usize>>>| -> Vec<String> {
+                match ms {
+                    None => vec!["none".into()],
+                    Some(ms) => std::iter::once(ms.len().to_string())
+                        .chain(
+                            ms.iter()
+                                .map(|m| m.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(",")),
+                        )
+                        .collect(),
+                }
+            };
+            parts = vec!["instances".into(), d.width.to_string(), d.height.to_string()];
+            parts.extend(masks(Some(&d.truth)));
+            parts.extend(masks(d.prediction.as_ref()));
+            parts.extend(d.meta.iter().map(|(k, v)| meta(k, v)));
+        }
         Data::Frames(grids) => {
             parts = vec!["frames".into(), grids.len().to_string()];
             for g in grids {
@@ -134,7 +159,7 @@ fn data_files_read_as_python_reads_them() {
         }
         n += 1;
     }
-    assert!(n >= 1730, "only {n} files");
+    assert!(n >= 1890, "only {n} files");
     assert!(
         bad.is_empty(),
         "{} of {n} differ:\n{}",

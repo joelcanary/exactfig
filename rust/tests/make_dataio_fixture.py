@@ -14,6 +14,7 @@ and is a bug in the reader.
 Run from the repository root:  python rust/tests/make_dataio_fixture.py
 """
 import hashlib
+import json
 import os
 import struct
 import zlib
@@ -25,6 +26,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from exactfig.data import io  # noqa: E402
+dataio = io
 from make_render_fixture import SplitMix  # noqa: E402
 
 # tokens a number reader meets: what float() takes, what it takes only on some Pythons, and what it refuses
@@ -40,7 +42,8 @@ EXT = {"csv": [".csv", ".csv", ".tsv", ".txt", ".CSV", ".Txt"], "pgm": [".pgm", 
 ODD_NAMES = ["data", "data.dat", ".csv", "..json", "a..csv", "a.b.npy", "tabla-ñ.csv", "x.json.bak", "x.", "dató.json"]
 PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40,
        "frames-json": 90, "boards": 90, "boards3d": 90, "bfile": 90, "triangles": 90,
-       "coloring": 90, "ecpoints": 90, "pratt": 90, "catalog": 90, "ppm": 110, "png": 90}
+       "coloring": 90, "ecpoints": 90, "pratt": 90, "catalog": 90, "ppm": 110, "png": 90,
+       "instances": 160}
 RATIONAL_ODD = ["--3", "-3/-4", "+3", "3/", "/3", "1_0", "3/4/5", "--", "1/0", "-0/0", "0/7", "-0", "1.5", "\u0663",
                 "\uff15/2", "7" * 4001, "1/" + "3" * 3998, "6" * 4000, "3\u00b2", "\u22122"]
 BFILE_ODD = ["--2", "+3", "1.0", "1e3", "0x5", "\u0663", "1_0", "-", "007", "-0", "9" * 19, "-" + "9" * 18, "9" * 4001,
@@ -630,8 +633,149 @@ def png_file(r):
     return raw
 
 
+class Raw(str):
+    """A JSON token written as it is (a huge or odd number json.dumps would not write)."""
+
+
+def dump(r, v):
+    """JSON text of v, with Raw tokens kept and, now and then, non-ASCII written as it is."""
+    if isinstance(v, Raw):
+        return str(v)
+    if isinstance(v, dict):
+        return "{" + ", ".join(f"{json.dumps(k)}: {dump(r, x)}" for k, x in v.items()) + "}"
+    if isinstance(v, list):
+        return "[" + r.pick([",", ", "]).join(dump(r, x) for x in v) + "]"
+    return json.dumps(v, ensure_ascii=bool(r.below(2)))
+
+
+def rle_counts(cells, w, h):
+    """Uncompressed COCO RLE counts of a set of (x, y): down the columns, starting with background."""
+    counts, run, cur = [], 0, 0
+    for x in range(w):
+        for y in range(h):
+            v = int((x, y) in cells)
+            if v != cur:
+                counts.append(run)
+                run, cur = 0, v
+            run += 1
+    counts.append(run)
+    return counts
+
+
+def inst_mask(r, w, h):
+    """One mask of a w×h image: cells, RLE counts or a compressed RLE string, now and then damaged."""
+    cells = {(r.below(w), r.below(h)) for _ in range(r.below(6))}
+    k = r.below(10)
+    if k < 3:
+        lst = [[x, y] for x, y in cells]
+        if r.below(4) == 0 and lst:
+            lst.append(list(lst[0]))                          # a repeated cell
+        if r.below(7) == 0:
+            lst.append(r.pick([[w, 0], [0, h], [-1, 0], [True, 0], [0.0, 1], [1], [1, 2, 3], "ab", None,
+                               [Raw("9" * 40), 0], [0, Raw("-" + "9" * 30)], [Raw("-0"), 0], [Raw("1e0"), 0]]))
+        m = {"cells": lst if r.below(30) else r.pick(["x", None, {}, 3])}
+        if r.below(8) == 0:
+            m["size"] = "junk"                                # cells win over size and counts
+        return m
+    counts = rle_counts(cells, w, h)
+    size = [h, w]
+    j = r.below(14)
+    if j == 0:
+        size = r.pick([[w, h], [h + 1, w], [True, w], [float(h), w], [h], [h, w, 1], "x", None,
+                       [Raw("9" * 50), w], [Raw("-0"), w], [h, Raw(str(w) + ".0")]])
+    elif j == 1:
+        counts = counts + [r.below(3)]
+    elif j == 2:
+        counts[r.below(len(counts))] += r.pick([1, -1])
+    if k < 7:
+        m = {"size": size, "counts": counts}
+        if j == 3:
+            m["counts"][r.below(len(counts))] = r.pick([True, 1.0, -1, "3", None, Raw("9" * 45), Raw("-0"),
+                                                        Raw(str(10 ** 31))])
+        elif j == 4:
+            m["counts"] = r.pick([None, "", {}, 5, []])
+        elif j == 5:
+            del m["size"]
+        return m
+    s = dataio.rle_string_from_counts(counts)
+    if j == 3:
+        at = r.below(len(s) + 1)
+        s = s[:at] + r.pick(["/", "p", "\x7f", "é", "\U00010d41", " ", "‮"]) + s[at:]
+    elif j == 4:
+        s = s + r.pick(["P", "PP", "o"])                      # ends inside a number
+    elif j == 5:
+        s = "P" * r.pick([12, 13, 14, 40]) + "0" + s
+    elif j == 6:
+        s = dataio.rle_string_from_counts([1, -2, w * h + 1] if r.below(2) else [w * h, 0, 0, 5, -5])
+    elif j == 7:
+        s = dataio.rle_string_from_counts([0, 2 ** 64, 2 ** 64, 7])
+    return {"size": size, "counts": s}
+
+
+B = chr(92)
+ESCAPES = [B + "x", B + "u12", B + "u0e9", B + "u00e9", B + "ud83d" + B + "ude00", B + "ud83d" + B + "u12",
+           B + "u0041", B, B + "u", B + "uZZZZ", B + '"' + B + "u00e9", B + "u00" + chr(0xe9) + "1",
+           B + "ud83d", B + "udc00x", B + "ud83d" + B + "u0041", B + "ud83d" + B + "u12ce"]
+
+
+def instances_file(r):
+    """An instances file: width, height, truth, maybe a prediction and meta, now and then a broken part."""
+    w, h = 1 + r.below(7), 1 + r.below(6)
+    obj = {"width": w, "height": h}
+    k = r.below(16)
+    if k == 0:
+        obj[r.pick(["width", "height"])] = r.pick([0, -2, True, 2.0, "3", None, Raw("9" * 50), Raw("-0"),
+                                                    Raw("1e1")])
+    elif k == 1:
+        obj["width"], obj["height"] = r.pick([(2049, 2048), (2048, 2048), (4194305, 1), (1, 4194304)])
+        w, h = obj["width"], obj["height"]
+    obj["truth"] = [inst_mask(r, w, h) for _ in range(r.below(4))] if w * h < 1000 else []
+    if r.below(3):
+        obj["prediction"] = [inst_mask(r, w, h) for _ in range(r.below(4))] if w * h < 1000 else []
+    if r.below(3):
+        meta = {}
+        for _ in range(r.below(4)):
+            key = r.pick(["date", "panel", "n", "x", "café", "", "a=b"])
+            meta[key] = r.pick(["2019-05-03", "left", "", "‮abc", 7, -3, 0.1, 1e300, -0.0, 2.5e-7,
+                                Raw("1e400"), Raw("NaN"), Raw("-Infinity"), Raw("9" * 60), Raw("1E5"),
+                                Raw("1059438285926254.25")])
+        if r.below(8) == 0:
+            meta["bad"] = r.pick([True, None, [1], {"a": 1}])
+        obj["meta"] = meta if r.below(15) else r.pick([None, [], "x"])
+    if k == 2:
+        obj["extra"] = 1
+    elif k == 3:
+        del obj["truth"]
+    elif k == 4:
+        obj[r.pick(["truth", "prediction"])] = r.pick([None, {}, "x", 3])
+    elif k == 5 and r.below(3) == 0:
+        obj["truth"] = [0] * r.pick([10000, 10001])           # the length is checked before the masks
+    elif k == 6:
+        obj["truth"] = obj.get("truth", []) + [r.pick([3, "x", None, [], [[0, 0]], True])]
+    if k == 7:
+        text = r.pick(["[]", "3", "null", '"x"', "{}", '{"truth": []}'])
+    else:
+        text = dump(r, obj)
+    if k in (8, 9):
+        # a broken escape inside a string, or one that ends the text (Python 3.12 and 3.14 differ there)
+        esc = r.pick(ESCAPES)
+        if k == 8:
+            quotes = [i for i, c in enumerate(text) if c == '"']
+            at = r.pick(quotes) + 1
+            text = text[:at] + esc + text[at:]
+        else:
+            text = text[:r.below(len(text))] + r.pick(['"', '["', '{"a": 1, "']) + esc
+    return text.encode()
+
+
 def case(r, kind, i):
     """(shape, format, name, bytes)."""
+    if kind == "instances":
+        raw = instances_file(r)
+        if r.below(10) == 0:
+            raw = mutate(r, raw)
+        fmt = r.pick(["instances"] * 6 + ["", "json", "csv"])
+        return "instances", fmt, f"n{i:03d}{r.pick(['.json', '.inst'])}", raw
     if kind == "ppm":
         raw = ppm_file(r)
         fmt = r.pick(["ppm"] * 4 + [""] * 4 + ["png", "pgm"])
@@ -725,6 +869,15 @@ def canonical(d):
         parts = ["curves", str(len(d.curves))] + [f"{n}:" + ",".join(f"{x};{y}" for x, y in pts) for n, pts in d.curves]
     elif isinstance(d, io.Pratt):
         parts = ["primes", str(len(d.nodes))] + [f"{p}:{g}:" + ",".join(f"{q}^{e}" for q, e in fac) for p, g, fac in d.nodes]
+    elif isinstance(d, io.Instances):
+        def meta(k, v):
+            kind = "s" if isinstance(v, str) else "i" if isinstance(v, int) else "f"
+            return f"{ascii(k)}={kind}:" + (ascii(v) if kind == "s" else str(v) if kind == "i" else bits(v))
+
+        def masks(ms):
+            return ["none"] if ms is None else [str(len(ms))] + [",".join(map(str, m)) for m in ms]
+        parts = (["instances", str(d.width), str(d.height)] + masks(d.truth) + masks(d.prediction)
+                 + [meta(k, v) for k, v in d.meta.items()])
     elif isinstance(d, io.Image):
         parts = ["image", str(d.width), str(d.height), hashlib.sha256(d.rgba).hexdigest()]
     elif isinstance(d, io.Catalog):

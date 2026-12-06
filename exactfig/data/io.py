@@ -239,6 +239,44 @@ def _json_depth(text: str) -> int:
     return deepest
 
 
+def _open_string(text: str, end: int) -> int:
+    """The opening quote of the JSON string still open at `end` (the text before `end` is valid JSON so far)."""
+    start, i = -1, 0
+    while i < end:
+        c = text[i]
+        if start < 0:
+            if c == '"':
+                start = i
+        elif c == "\\":
+            i += 1
+        elif c == '"':
+            start = -1
+        i += 1
+    return start
+
+
+_ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|.)", re.S)
+LONE_SURROGATE = "a \\uXXXX escape gives a lone surrogate, which is not a character"
+
+
+def _lone_surrogate(text: str) -> bool:
+    """Whether a \\uXXXX escape of a valid JSON text gives a lone surrogate: a high one not followed at once by a low
+    one, or a low one on its own. json.loads keeps it in the string; UTF-8 cannot write it, and Rust cannot hold it."""
+    pending = -1                                         # where a high surrogate's escape ends, waiting for its low one
+    for m in _ESCAPE.finditer(text):
+        u = int(m[1], 16) if m[1] else -1
+        if pending >= 0:
+            if m.start() == pending and 0xDC00 <= u < 0xE000:
+                pending = -1
+                continue
+            return True
+        if 0xD800 <= u < 0xDC00:
+            pending = m.end()
+        elif 0xDC00 <= u < 0xE000:
+            return True
+    return pending >= 0
+
+
 def parse_json(text: str, path: str, error=DataError):
     """json.loads(text), the same on every Python: a file nested more than MAX_JSON_DEPTH deep or with an integer of more
     than MAX_DIGITS digits is refused (json.loads raises RecursionError for the first on some versions, int() refuses
@@ -253,7 +291,7 @@ def parse_json(text: str, path: str, error=DataError):
         return int(s)
 
     try:
-        return json.loads(text, parse_int=integer)
+        obj = json.loads(text, parse_int=integer)
     except json.JSONDecodeError as ex:
         msg, pos = ex.msg, ex.pos
         # Python 3.13 names a trailing comma at the comma ("Illegal trailing comma before end of array"); 3.12 reports
@@ -264,9 +302,17 @@ def parse_json(text: str, path: str, error=DataError):
             if before.endswith(","):
                 pos = len(before) - 1
                 msg = "Illegal trailing comma before end of " + ("array" if closing == "]" else "object")
+        # A \uXXXX escape that ends the text: Python 3.12 calls it invalid (it wants something after the four digits),
+        # 3.14 reads it and finds the string unterminated. The newer message, on every Python.
+        if (msg == "Invalid \\uXXXX escape" and pos + 5 == len(text) and text[pos] == "u"
+                and all(c in "0123456789abcdefABCDEF" for c in text[pos + 1:])):
+            msg, pos = "Unterminated string starting at", _open_string(text, pos)
         line = text.count("\n", 0, pos) + 1
         col = pos - text.rfind("\n", 0, pos)
         raise error(f"{path}: not valid JSON ({msg}, line {line}, column {col})") from None
+    if "\\u" in text and _lone_surrogate(text):
+        raise error(f"{path}: not valid JSON ({LONE_SURROGATE})")
+    return obj
 
 
 def _json(path: str):
@@ -957,13 +1003,17 @@ def read_coloring(path: str) -> Colorings:
 
 def rle_counts_from_string(s: str) -> list[int]:
     """The run lengths of a compressed COCO RLE string (the encoding of pycocotools' rleToString: 5 bits per character
-    plus a continuation bit, signed, and from the third count on a difference from the count two places before)."""
+    plus a continuation bit, signed, and from the third count on a difference from the count two places before). A
+    number takes at most 13 characters (65 bits; pycocotools reads it into 64): longer ones are refused, as they would
+    otherwise make the decoding quadratic in their length."""
     counts, p = [], 0
     while p < len(s):
         x, k, more = 0, 0, True
         while more:
             if p >= len(s):
                 raise ValueError("a compressed RLE string ends in the middle of a number")
+            if k == 13:
+                raise ValueError("a number of a compressed RLE string is longer than 13 characters")
             c = ord(s[p]) - 48
             if not 0 <= c < 64:
                 raise ValueError(f"character {ascii(s[p])} cannot appear in a compressed RLE string")
@@ -1011,6 +1061,8 @@ def _mask_pixels(m, w: int, h: int, where: str) -> list[int]:
             out.add(y * w + x)
         return sorted(out)
     size, counts = m.get("size"), m.get("counts")
+    if not (isinstance(size, list) and len(size) == 2 and all(type(v) is int for v in size)):
+        raise DataError(f"{where}: an RLE mask has \"size\": [H, W], two integers ([{h}, {w}] for this image)")
     if size != [h, w]:
         raise DataError(f"{where}: RLE size {size} is not the image's [H, W] = [{h}, {w}]")
     if isinstance(counts, str):

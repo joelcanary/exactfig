@@ -174,9 +174,11 @@ def _spin3d(p, data, w, h):
 def _instances(p, data, w, h):
     from .instances import match, panoptic_quality
     if p["mode"] == "instances":
-        masks = data.truth if p["show"] == "truth" else data.prediction
+        # the set the generator draws: the truth when the data has no prediction, whatever `show` says
+        shown = "truth" if p["show"] == "truth" or data.prediction is None else "prediction"
+        masks = data.truth if shown == "truth" else data.prediction
         sep = ", no two sharing a pixel" if p["partition"] else ""
-        return (f"{len(masks)} instance masks ({p['show']}) of a {data.width} × {data.height} image, none empty{sep}, "
+        return (f"{len(masks)} instance masks ({shown}) of a {data.width} × {data.height} image, none empty{sep}, "
                 f"each in its own hue.")
     q = panoptic_quality(match(data.truth, data.prediction), len(data.truth), len(data.prediction))
     pq = f"{float(q['pq']):.4f} (exactly {q['pq'].numerator}/{q['pq'].denominator})" if q["pq"] is not None else "undefined"

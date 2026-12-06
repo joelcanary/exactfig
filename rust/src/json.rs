@@ -135,7 +135,12 @@ pub enum ParseError {
         pos: usize,
     },
     LongInt(usize),
+    /// A \uXXXX escape gave a lone surrogate (`io.LONE_SURROGATE`).
+    LoneSurrogate,
 }
+
+/// `io.LONE_SURROGATE`.
+pub const LONE_SURROGATE: &str = "a \\uXXXX escape gives a lone surrogate, which is not a character";
 
 /// Parse a JSON text.
 pub fn parse(text: &str) -> Result<Json, JsonError> {
@@ -144,6 +149,7 @@ pub fn parse(text: &str) -> Result<Json, JsonError> {
             JsonError(format!("{msg}: line {line} column {col} (char {pos})"))
         }
         ParseError::LongInt(n) => JsonError(format!("an integer of {n} digits")),
+        ParseError::LoneSurrogate => JsonError(LONE_SURROGATE.into()),
     })
 }
 
@@ -154,12 +160,18 @@ pub fn parse_limited(text: &str, max_digits: Option<usize>) -> Result<Json, Pars
         s: text.as_bytes(),
         i: 0,
         max_digits,
+        lone: false,
     };
     p.ws();
     let v = p.value(0)?;
     p.ws();
     if p.i != p.s.len() {
         return p.fail("Extra data");
+    }
+    if p.lone {
+        // json.loads keeps a lone surrogate and reads on; exactfig refuses a text with one once the rest is valid
+        // (io.parse_json), so an error after it is the one Python reports
+        return Err(ParseError::LoneSurrogate);
     }
     Ok(v)
 }
@@ -223,6 +235,8 @@ struct Parser<'a> {
     s: &'a [u8],
     i: usize,
     max_digits: Option<usize>,
+    /// Whether a \uXXXX escape gave a lone surrogate.
+    lone: bool,
 }
 
 const MAX_DEPTH: usize = 512;
@@ -382,7 +396,11 @@ impl Parser<'_> {
                 self.i += 4;
                 Ok(v)
             }
-            None => self.fail("Invalid \\uXXXX escape"),
+            None => {
+                // json's C scanner names the 'u' of the escape
+                self.i -= 1;
+                self.fail("Invalid \\uXXXX escape")
+            }
         }
     }
 
@@ -405,6 +423,10 @@ impl Parser<'_> {
                     let e = self.s.get(self.i).copied();
                     self.i += 1;
                     match e {
+                        None => {
+                            self.i = start;
+                            return self.fail("Unterminated string starting at");
+                        }
                         Some(b'"') => out.push('"'),
                         Some(b'\\') => out.push('\\'),
                         Some(b'/') => out.push('/'),
@@ -427,12 +449,15 @@ impl Parser<'_> {
                             }
                             match char::from_u32(u) {
                                 Some(ch) => out.push(ch),
-                                // Python keeps a lone surrogate; a Rust string cannot hold one
-                                None => return self.fail("Lone surrogate in \\u escape (not supported)"),
+                                None => {
+                                    out.push('\u{fffd}');
+                                    self.lone = true;
+                                }
                             }
                         }
                         _ => {
-                            self.i -= 1;
+                            // json's C scanner names the backslash
+                            self.i -= 2;
                             return self.fail("Invalid \\escape");
                         }
                     }

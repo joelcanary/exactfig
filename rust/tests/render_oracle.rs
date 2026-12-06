@@ -97,7 +97,7 @@ fn ported_gallery_recipes_match_the_manifest() {
     }
     // every ported generator is exercised by the gallery
     assert_eq!(seen.len(), ported.len(), "generators with a gallery recipe: {seen:?}");
-    assert!(checked >= 54, "only {checked} recipes checked");
+    assert!(checked >= 56, "only {checked} recipes checked");
 }
 
 #[test]
@@ -128,8 +128,8 @@ fn errors_say_what_python_says() {
         "scale must be an integer 1..16 (nearest neighbour)"
     );
     assert_eq!(
-        bad(r#"{"generator": "data.instances", "seed": 1}"#),
-        "generator 'data.instances' is not ported to Rust yet"
+        bad(r#"{"generator": "data.circuit", "seed": 1}"#),
+        "generator 'data.circuit' is not ported to Rust yet"
     );
     assert_eq!(
         bad(r#"{"generator": "data.field", "seed": 1}"#),

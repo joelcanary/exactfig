@@ -1945,6 +1945,204 @@ def write_images():
     print(f"{path}: {len(lines)} recipes, {bad} refused")
 
 
+INSTANCE_FILES = ["n-scene.json", "n-truth.json", "n-overlap.json", "n-empty.json", "n-big.json", "n-null.json",
+                  "n-zero.json", "n-half.json"]
+PER_INSTANCES = 300
+
+
+def blobs(r, w, h, k, taken=None):
+    """k disjoint random blobs on a w×h grid, as sorted sets of (x, y); pixels in `taken` are left to their owner."""
+    owner = {}
+    for lab in range(k):
+        x, y = r.below(w), r.below(h)
+        for _ in range(3 + r.below(30)):
+            if taken is None or (x, y) not in taken:
+                owner.setdefault((x, y), lab)
+            x = min(w - 1, max(0, x + r.below(3) - 1))
+            y = min(h - 1, max(0, y + r.below(3) - 1))
+    out = [set() for _ in range(k)]
+    for c, lab in owner.items():
+        out[lab].add(c)
+    return [sorted(m) for m in out if m]
+
+
+def coco(cells, w, h, how):
+    """A mask in one of the three encodings."""
+    if how == 0:
+        return {"cells": [[x, y] for x, y in cells]}
+    s = set(cells)
+    counts, run, cur = [], 0, 0
+    for x in range(w):
+        for y in range(h):
+            v = int((x, y) in s)
+            if v != cur:
+                counts.append(run)
+                run, cur = 0, v
+            run += 1
+    counts.append(run)
+    return {"size": [h, w], "counts": counts if how == 1 else dataio.rle_string_from_counts(counts)}
+
+
+def near(r, m, w, h):
+    """A prediction of m: most of its cells, and a few around."""
+    out = {c for c in m if r.below(6)}
+    for _ in range(r.below(4)):
+        x, y = r.pick(m)
+        out.add((min(w - 1, x + 1), y))
+    return sorted(out) or m[:1]
+
+
+def instance_files(r):
+    """name -> JSON text of the scenes data.instances reads."""
+    def scene(w, h, kt, extra, meta=None, pred=True):
+        truth = blobs(r, w, h, kt)
+        obj = {"width": w, "height": h, "truth": [coco(m, w, h, r.below(3)) for m in truth]}
+        if pred:
+            ps = [near(r, m, w, h) for m in truth if r.below(5)]
+            taken = {c for m in ps for c in m}
+            ps += blobs(r, w, h, extra, taken)
+            seen, disjoint = set(), []
+            for m in ps:
+                m = [c for c in m if c not in seen]
+                seen.update(m)
+                if m:
+                    disjoint.append(m)
+            obj["prediction"] = [coco(m, w, h, r.below(3)) for m in disjoint]
+        if meta is not None:
+            obj["meta"] = meta
+        return obj
+
+    out = {}
+    out["n-scene.json"] = scene(24, 18, 5, 2, {"panel": "left", "date": "2019-05-03", "n": 7, "x": 0.1,
+                                               "big": 1e300, "neg": -0.0, "uni": "café‮", "tie": 1059438285926254.25})
+    out["n-truth.json"] = scene(10, 10, 4, 0, {"panel": "single"}, pred=False)
+    ov = scene(12, 9, 3, 1)
+    ov["truth"].append({"cells": [[x, y] for x in range(3) for y in range(3)]})
+    out["n-overlap.json"] = ov
+    em = scene(8, 8, 2, 1)
+    em["prediction"].insert(1, {"size": [8, 8], "counts": [64]})
+    out["n-empty.json"] = em
+    out["n-big.json"] = scene(300, 200, 40, 6, {"panel": "big"})
+    out["n-null.json"] = {"width": 5, "height": 4, "truth": [{"cells": [[0, 0], [1, 0]]}], "prediction": None,
+                          "meta": {}}
+    out["n-zero.json"] = {"width": 3, "height": 3, "truth": [], "prediction": [], "meta": {"n": 0}}
+    out["n-half.json"] = {"width": 4, "height": 2, "truth": [{"cells": [[0, 0], [1, 0]]}, {"cells": [[3, 1]]}],
+                          "prediction": [{"cells": [[0, 0], [1, 0], [0, 1], [1, 1]]}, {"cells": [[3, 1], [2, 1]]}]}
+    return {k: json.dumps(v, ensure_ascii=False).encode() for k, v in out.items()}
+
+
+def instance_stats(name):
+    """(TP, FP, FN, PQ) of a scene, or None where it cannot be compared."""
+    from exactfig.forge import instances as I
+    try:
+        d = dataio.load(os.path.join(DATA_BASE, name), "instances", "instances")
+        if d.prediction is None:
+            return None
+        s = I.panoptic_quality(I.match(d.truth, d.prediction), len(d.truth), len(d.prediction))
+        return s["tp"], s["fp"], s["fn"], s["pq"]
+    except Exception:
+        return None
+
+
+def pq_text(r, pq):
+    """A statement of PQ: true (as a fraction or rounded to some digits), a little off, or not a number."""
+    k = r.below(12)
+    if pq is None or k == 0:
+        return r.pick(["0.5", "1/2", "٠.٥", "1_0/30", "3/0", ".", "5.", " 0.4 ", "-1/2", "+0.5", "1e-1",
+                       "0.٣", "1/2 ", "１/2", "0" * 39 + "1", "abc"])
+    if k < 4:
+        return f"{pq.numerator}/{pq.denominator}" if k < 3 else f"{pq.numerator * 3}/{pq.denominator * 3}"
+    digits = 1 + r.below(9)
+    q = Fraction(round(pq * 10 ** digits), 10 ** digits)
+    if k == 10:
+        q += Fraction(r.pick([1, -1]), 10 ** digits)
+    if k == 11:
+        q += Fraction(1, 10 ** (digits + 1))
+    q = max(q, Fraction(0))
+    whole, frac = divmod(q.numerator * 10 ** digits // q.denominator, 10 ** digits)
+    return f"{whole}.{frac:0{digits}d}" if r.below(6) else f".{frac:0{digits}d}" if whole == 0 else f"{whole}."
+
+
+INSTANCE_META = {"n-scene.json": "date=2019-05-03;panel=left", "n-truth.json": "panel=single",
+                 "n-big.json": "panel=big", "n-zero.json": "n=0"}
+
+
+def instances_recipe(r, shas, stats):
+    """Mostly recipes that draw (true statements), else one false or malformed statement, or a scene that breaks a
+    rule (an empty mask, an overlap, no prediction)."""
+    rec = recipe(r, "data.instances")
+    p = rec["params"]
+    name = r.pick(INSTANCE_FILES + ["n-scene.json", "n-big.json", "n-half.json", "n-scene.json", "n-truth.json"])
+    if r.below(4):
+        p["mode"] = r.pick(["compare", "compare", "instances"])
+    if isinstance(p.get("partition"), bool):
+        p["partition"] = r.below(10) != 0
+    s = stats.get(name)
+    for i, key in enumerate(("tp", "fp", "fn")):
+        if s is not None and r.below(3) == 0:
+            p[key] = max(-1, s[i] + (r.pick([1, -1]) if r.below(8) == 0 else 0))
+        elif isinstance(p.get(key), int):
+            del p[key]
+    if r.below(3) == 0:
+        p["pq"] = pq_text(r, s[3] if s else None)
+    elif isinstance(p.get("pq"), str):
+        del p["pq"]
+    j = r.below(10)
+    if j < 2 and name in INSTANCE_META:
+        p["expect"] = INSTANCE_META[name]
+    elif j == 2:
+        p["expect"] = r.pick(["panel=left", "n=7", "x=0.1", "big=1e+300", "neg=-0.0", "tie=1059438285926254.2",
+                              "tie=1059438285926254.3", "uni=caf\u00e9\u202e", "panel=right", "side=left", "nonsense",
+                              "a;\u2028", ";;", " panel = left ; ", "panel=left;=x", "d\x7f=1", "panel=left;date=2020"])
+    elif isinstance(p.get("expect"), str):
+        del p["expect"]
+    if r.below(10) == 0:
+        rec["palette"] = r.pick(["mono4", image_palette(r)])
+    if r.below(4) == 0:
+        p["background"] = r.pick(["", "ink", "paper", "seq", "cat"])
+    if r.below(4) == 0:
+        p["ramp"] = r.pick(["cyc", "cat", "seq", "all"])
+    if r.below(5) == 0:
+        rec["size"] = r.pick([[480, 360], [7, 5], [300, 200], [1, 1], [64, 48]])
+    inp = {"path": name, "sha256": shas[name], "format": "instances"}
+    k = r.below(30)
+    if k == 0:
+        del inp["format"]
+    elif k == 1:
+        inp["format"] = r.pick(["json", "png"])
+    if "input" not in rec or r.below(12):
+        rec["input"] = inp
+    return rec
+
+
+def write_instances():
+    r = SplitMix(0x5EED_0022)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        shas = {}
+        for name, raw in instance_files(r).items():
+            with open(os.path.join(DATA_BASE, name), "wb") as fh:
+                fh.write(raw)
+            shas[name] = hashlib.sha256(raw).hexdigest()
+        stats = {name: instance_stats(name) for name in INSTANCE_FILES}
+        lines = []
+        for _ in range(PER_INSTANCES):
+            rec = instances_recipe(r, shas, stats)
+            # ASCII: one recipe holds DEL, which a fixture file should not carry raw
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+            res = outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+    finally:
+        os.chdir(here)
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_instances.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    bad = sum(1 for x in lines if "\terr:" in x)
+    print(f"{path}: {len(lines)} recipes, {bad} refused")
+
+
 def names():
     """Names that repr() quotes in different ways on different Pythons (U+10D41, new in Unicode 16), or that need an
     escape (a quote, DEL, NEL), in every message of a recipe that quotes a key, path, format, palette or colour."""
@@ -2013,6 +2211,7 @@ def main():
     write_pratts()
     write_catalogs()
     write_images()
+    write_instances()
     write_names()
 
 

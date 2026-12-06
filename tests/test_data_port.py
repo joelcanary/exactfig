@@ -105,6 +105,32 @@ class TestDataPort(unittest.TestCase):
         with self.assertRaisesRegex(io.DataError, r"\(Expecting value, line 1, column 2\)"):
             io.parse_json("[,]", "t.json")
 
+    def test_an_escape_that_ends_the_text_has_one_message(self):
+        # Python 3.12 calls a \uXXXX escape at the very end invalid; 3.14 reads it and finds the string unterminated
+        b = chr(92)
+        for text, msg in (('["' + b + "u0041", "Unterminated string starting at, line 1, column 2"),
+                          ('{"a": 1, "b' + b + "ud83d" + b + "ude00", "Unterminated string starting at, line 1, column 10"),
+                          ('["a' + b + '"' + b + "u00e9", "Unterminated string starting at, line 1, column 2"),
+                          ('["' + b + "u004", "Invalid " + b + "uXXXX escape, line 1, column 4"),
+                          ('["' + b + "u004g", "Invalid " + b + "uXXXX escape, line 1, column 4"),
+                          ('["ab' + b + "x", "Invalid " + b + "escape, line 1, column 5")):
+            with self.assertRaises(io.DataError, msg=text) as cm:
+                io.parse_json(text, "t.json")
+            self.assertEqual(str(cm.exception), f"t.json: not valid JSON ({msg})")
+
+    def test_a_lone_surrogate_is_refused(self):
+        # json.loads keeps one in the string, where UTF-8 cannot write it; even in a value a repeated key replaces
+        b = chr(92)
+        for text in ('["' + b + 'ud83d"]', '{"' + b + 'udc00": 1}', '["' + b + 'ud83d' + b + 'u0041"]',
+                     '["' + b + 'ude00' + b + 'ud83d"]', '{"a": ["' + b + 'ud800"], "a": 1}', '["x' + b + 'ud83d"]'):
+            with self.assertRaises(io.DataError, msg=text) as cm:
+                io.parse_json(text, "t.json")
+            self.assertEqual(str(cm.exception), f"t.json: not valid JSON ({io.LONE_SURROGATE})")
+        for text in ('["' + b + 'ud83d' + b + 'ude00"]', '["' + b + b + 'ud800"]', '["' + b + 'u0041' + b + b + '"]'):
+            io.parse_json(text, "t.json")
+        with self.assertRaisesRegex(io.DataError, "Expecting value, line 1, column 12"):
+            io.parse_json('["' + b + 'ud83d", x]', "t.json")         # an error after it is reported first
+
     def test_recipes_and_manifests_share_the_json_limits(self):
         from exactfig import render
         p = self.path("deep.json", "[" * 100 + "]" * 100)

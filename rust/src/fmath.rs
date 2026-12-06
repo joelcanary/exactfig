@@ -42,7 +42,12 @@ const fn d(hi: u32, lo: u32) -> f64 {
 pub const PI: f64 = std::f64::consts::PI;
 pub const TAU: f64 = 2.0 * std::f64::consts::PI;
 
-/// Python's `repr` of a float, enough for the error messages (`1e+300`, `-0.0`, `inf`, `nan`).
+/// Python's `repr` of a float (`1e+300`, `-0.0`, `inf`, `nan`): the shortest digits that read back as `x`, written
+/// fixed between 1e-4 and 1e16 and with an exponent of at least two digits outside.
+///
+/// Rust finds the same shortest digits, but when `x` lies exactly halfway between two of them (1059438285926254.25
+/// between ...254.2 and ...254.3) it does not always take the one Python takes: Python's dtoa takes the even last
+/// digit, as round-half-even does.
 pub fn py_repr(x: f64) -> String {
     if x.is_nan() {
         return "nan".into();
@@ -50,14 +55,95 @@ pub fn py_repr(x: f64) -> String {
     if x.is_infinite() {
         return if x > 0.0 { "inf".into() } else { "-inf".into() };
     }
-    let s = format!("{:?}", x);
-    if s.contains('e') {
-        let (m, e) = s.split_once('e').unwrap();
-        let e: i32 = e.parse().unwrap();
-        let m = m.strip_suffix(".0").unwrap_or(m);
-        return format!("{}e{}{:02}", m, if e < 0 { '-' } else { '+' }, e.abs());
+    let short = format!("{:e}", x.abs());
+    let (mantissa, exp) = short.split_once('e').unwrap();
+    let mut digits: Vec<u8> = mantissa.bytes().filter(|b| b.is_ascii_digit()).collect();
+    let mut exp: i32 = exp.parse().unwrap();
+    // The exact value of a double has at most 767 significant digits; past them the formatter writes zeros.
+    let exact = format!("{:.800e}", x.abs());
+    let exact: Vec<u8> = exact
+        .split_once('e')
+        .unwrap()
+        .0
+        .bytes()
+        .filter(|b| b.is_ascii_digit())
+        .collect();
+    let end = exact.iter().rposition(|&b| b != b'0').map_or(0, |i| i + 1);
+    let n = digits.len();
+    if end == n + 1 && exact[n] == b'5' && exact[n - 1] % 2 == 1 {
+        // A tie, and the truncated candidate is odd: the even one is a unit up in the last place.
+        let mut up = exact[..n].to_vec();
+        let mut up_exp = exp;
+        let mut i = n;
+        loop {
+            if i == 0 {
+                up.insert(0, b'1');
+                up.pop();
+                up_exp += 1;
+                break;
+            }
+            i -= 1;
+            if up[i] == b'9' {
+                up[i] = b'0';
+            } else {
+                up[i] += 1;
+                break;
+            }
+        }
+        while up.len() > 1 && up.last() == Some(&b'0') {
+            up.pop();
+        }
+        let text = format!(
+            "{}e{}",
+            String::from_utf8(up.clone()).unwrap(),
+            up_exp - up.len() as i32 + 1
+        );
+        if text.parse::<f64>() == Ok(x.abs()) {
+            digits = up;
+            exp = up_exp;
+        }
+    } else if end == n + 1 && exact[n] == b'5' && exact[n - 1] % 2 == 0 && digits[..] != exact[..n] {
+        // A tie, and the truncated candidate is even.
+        let text = format!(
+            "{}e{}",
+            String::from_utf8(exact[..n].to_vec()).unwrap(),
+            exp - n as i32 + 1
+        );
+        if text.parse::<f64>() == Ok(x.abs()) {
+            digits = exact[..n].to_vec();
+            while digits.len() > 1 && digits.last() == Some(&b'0') {
+                digits.pop();
+            }
+        }
     }
-    s
+    let sign = if x.is_sign_negative() { "-" } else { "" };
+    let d = String::from_utf8(digits).unwrap();
+    if (-4..16).contains(&exp) {
+        let e = exp as usize;
+        if exp >= 0 {
+            if d.len() > e + 1 {
+                format!("{}{}.{}", sign, &d[..e + 1], &d[e + 1..])
+            } else {
+                format!("{}{}{}.0", sign, d, "0".repeat(e + 1 - d.len()))
+            }
+        } else {
+            format!("{}0.{}{}", sign, "0".repeat((-exp - 1) as usize), d)
+        }
+    } else {
+        let frac = if d.len() > 1 {
+            format!(".{}", &d[1..])
+        } else {
+            String::new()
+        };
+        format!(
+            "{}{}{}e{}{:02}",
+            sign,
+            &d[..1],
+            frac,
+            if exp < 0 { '-' } else { '+' },
+            exp.abs()
+        )
+    }
 }
 
 pub fn sqrt(x: f64) -> f64 {
