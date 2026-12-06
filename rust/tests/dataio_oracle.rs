@@ -94,6 +94,13 @@ fn canonical(d: &Data) -> String {
                 parts.extend(b.cells.iter().map(|(x, y, z)| format!("{x},{y},{z}")));
             }
         }
+        Data::Circuit(c) => {
+            parts = vec!["circuit".into(), c.inputs.to_string(), c.output.clone()];
+            parts.extend(c.gates.iter().map(|(nm, t, a, b)| {
+                let t: String = t.iter().map(|&v| if v { '1' } else { '0' }).collect();
+                format!("{nm}={t}:{a},{b}")
+            }));
+        }
         Data::Instances(d) => {
             let meta = |k: &String, v: &Json| match v {
                 Json::Str(s) => format!("{}=s:{}", py_ascii(k), py_ascii(s)),
@@ -159,7 +166,7 @@ fn data_files_read_as_python_reads_them() {
         }
         n += 1;
     }
-    assert!(n >= 1890, "only {n} files");
+    assert!(n >= 2040, "only {n} files");
     assert!(
         bad.is_empty(),
         "{} of {n} differ:\n{}",

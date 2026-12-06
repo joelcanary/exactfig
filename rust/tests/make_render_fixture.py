@@ -2143,6 +2143,140 @@ def write_instances():
     print(f"{path}: {len(lines)} recipes, {bad} refused")
 
 
+CIRCUIT_FILES = ["g-mod3.circuit", "g-maj3.circuit", "g-par8.circuit", "g-dead.circuit", "g-input.circuit",
+                 "g-rand6.circuit", "g-rand10.circuit", "g-par20.circuit", "g-over.circuit", "g-one.circuit"]
+PER_CIRCUITS = 300
+
+
+def circuit_files(r):
+    """name -> text of the circuits data.circuit reads: the gallery's MOD_3, textbook ones, a dead gate, no gate at all,
+    random ones (6 and 10 inputs, unused gates and repeated operations), parity on 20 inputs, and one whose truth tables
+    are past MAX_CIRCUIT_BITS."""
+    def chain(n):
+        return "\n".join([f"inputs {n}", "g2 = xor x1 x2"] + [f"g{i} = xor g{i - 1} x{i}" for i in range(3, n + 1)]
+                         + [f"output g{n}"]) + "\n"
+
+    def rand(n, k):
+        names = [f"x{i}" for i in range(1, n + 1)]
+        lines = [f"inputs {n}"]
+        ops = ["and", "or", "xor", "nand", "nor", "xnor", "andnot", "notand", "ornot", "notor", "t0000", "t1111"]
+        for g in range(k):
+            a, b = r.pick(names[-6:]), r.pick(names)
+            lines.append(f"r{g} = {r.pick(ops)} {a} {b}")
+            names.append(f"r{g}")
+        return "\n".join(lines + [f"output {names[-1]}"]) + "\n"
+
+    with open(os.path.join(ROOT, "gallery", "data", "mod3-1-n5.circuit"), encoding="utf-8") as fh:
+        mod3 = fh.read()
+    return {"g-mod3.circuit": mod3,
+            "g-maj3.circuit": "inputs 3\na = and x1 x2\nx = xor x1 x2\nb = and x3 x\nm = or a b\noutput m\n",
+            "g-par8.circuit": chain(8),
+            "g-dead.circuit": "inputs 2\nd = and x1 x2\ng = xor x1 x2\noutput g\n",
+            "g-input.circuit": "inputs 3\noutput x2\n",
+            "g-rand6.circuit": rand(6, 30),
+            "g-rand10.circuit": rand(10, 120),
+            "g-par20.circuit": chain(20),
+            "g-over.circuit": "inputs 20\n" + "".join(f"g{k} = xor x1 x2\n" for k in range(2100)) + "output g0\n",
+            "g-one.circuit": "inputs 1\nn = nand x1 x1\noutput n\n"}
+
+
+def circuit_truth(name):
+    """(inputs, gates, hex truth table of the output) of a circuit, or None."""
+    from exactfig.forge import circuit as CI
+    try:
+        c = dataio.load(os.path.join(DATA_BASE, name), "circuit", "circuit")
+        if (c.inputs + len(c.gates)) << c.inputs > CI.MAX_CIRCUIT_BITS:
+            return c.inputs, len(c.gates), None
+        return c.inputs, len(c.gates), format(CI.evaluate(c)[c.output], "x")
+    except Exception:
+        return None
+
+
+CIRCUIT_SPECS = {"g-mod3.circuit": "mod 3 1", "g-maj3.circuit": "threshold 2", "g-par8.circuit": "parity",
+                 "g-dead.circuit": "parity", "g-par20.circuit": "parity", "g-one.circuit": "threshold 0"}
+CIRCUIT_ODD_SPECS = ["", "  ", "mod 3 3", "mod 1 0", "mod 3", "mod 3 \u0661", "mod\u00a03 1", "mod 0003 01",
+                     "threshold 1234567", "threshold 123456", "threshold", "parity 1", "majority", "f\u00e9 1",
+                     "table", "table 0x", "table zz", "table \uff21\uff22", "table 0X1F", "table 0x" + "0" * 300 + "1",
+                     "table " + "f" * 390, "table 1 2", "TABLE 1", "table \u00e9" * 30, "mod 3 1 " + "\u00e9" * 80,
+                     "table 0x1ff", "table 100000000", "threshold 9", "mod 2 1", "table -1", "table +1", "table 1_0"]
+
+
+def circuit_recipe(r, shas, facts):
+    """Mostly recipes that draw (the true function, inputs and gates or 0), else a wrong or malformed function, a wrong
+    count, a dead gate under strict, or a circuit too large to check."""
+    rec = recipe(r, "data.circuit")
+    p = rec["params"]
+    name = r.pick(CIRCUIT_FILES + ["g-mod3.circuit", "g-rand6.circuit", "g-rand10.circuit", "g-maj3.circuit"])
+    f = facts.get(name)
+    k = r.below(12)
+    if k < 9 and f is not None and f[2] is not None:
+        p["function"] = CIRCUIT_SPECS[name] if name in CIRCUIT_SPECS and r.below(2) else \
+            r.pick(["table ", "table 0x", "table 0X", "table 000"]) + (f[2] if r.below(4) else f[2].upper())
+    elif k < 10:
+        p["function"] = r.pick(CIRCUIT_ODD_SPECS)
+    elif k < 11:
+        p["function"] = r.pick(["parity", "mod 3 0", "mod 3 2", "threshold 3", "table 1", "table 0"])
+    for i, key in enumerate(("inputs", "gates")):
+        if f is not None and r.below(3) == 0:
+            p[key] = max(0, f[i] + (r.pick([1, -1]) if r.below(10) == 0 else 0))
+        elif r.below(30) and key in p:
+            del p[key]
+    if "strict" in p and name == "g-dead.circuit" and r.below(2):
+        p["strict"] = False
+    if name in ("g-rand6.circuit", "g-rand10.circuit") and r.below(8):
+        p["strict"] = False
+    if r.below(10) == 0:
+        rec["palette"] = r.pick(["mono4", image_palette(r)])
+    elif r.below(3):
+        rec["palette"] = "sci"
+    if r.below(4) == 0:
+        p["background"] = r.pick(["", "ink", "paper", "seq", "cat"])
+    for key in ("ramp", "input_ramp", "edge_ramp", "mark_ramp"):
+        if r.below(6) == 0:
+            p[key] = r.pick(["cyc", "cat", "seq", "grey", "paper", "all"])
+    if r.below(4) == 0:
+        rec["size"] = r.pick([[480, 320], [7, 5], [300, 200], [1, 1], [64, 48], [2048, 40], [33, 700], [900, 300]])
+    elif name == "g-par20.circuit":
+        rec["size"] = r.pick([[64, 48], [300, 60], [128, 128]])
+    inp = {"path": name, "sha256": shas[name], "format": "circuit"}
+    k = r.below(30)
+    if k == 0:
+        del inp["format"]
+    elif k == 1:
+        inp["format"] = r.pick(["json", "pratt"])
+    if "input" not in rec or r.below(12):
+        rec["input"] = inp
+    return rec
+
+
+def write_circuits():
+    r = SplitMix(0x5EED_0023)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        shas = {}
+        for name, text in circuit_files(r).items():
+            raw = text.encode()
+            with open(os.path.join(DATA_BASE, name), "wb") as fh:
+                fh.write(raw)
+            shas[name] = hashlib.sha256(raw).hexdigest()
+        facts = {name: circuit_truth(name) for name in CIRCUIT_FILES}
+        lines = []
+        for _ in range(PER_CIRCUITS):
+            rec = circuit_recipe(r, shas, facts)
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+            res = outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+    finally:
+        os.chdir(here)
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_circuit.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    bad = sum(1 for x in lines if "\terr:" in x)
+    print(f"{path}: {len(lines)} recipes, {bad} refused")
+
+
 def names():
     """Names that repr() quotes in different ways on different Pythons (U+10D41, new in Unicode 16), or that need an
     escape (a quote, DEL, NEL), in every message of a recipe that quotes a key, path, format, palette or colour."""
@@ -2212,6 +2346,7 @@ def main():
     write_catalogs()
     write_images()
     write_instances()
+    write_circuits()
     write_names()
 
 

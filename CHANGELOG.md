@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- **Rust port: `data.circuit`**, with the `circuit` reader of `dataio`. Truth tables are words of 64 inputs. The three
+  gallery pictures come out with the same pixels; 300 random recipes over ten circuits (the gallery's MOD_3, the
+  majority of 3, parity on 8 and 20 inputs, a dead gate, no gate, random ones on 6 and 10 inputs, one past the new limit)
+  and 150 random or damaged files give the same result or message as Python, and so did 1,800 recipes and 9,000 files
+  more on three other seeds.
+
+- **Fixed: `data.circuit` built its truth tables one bit at a time**, copying a Python integer of 2^n bits for each bit:
+  checking parity on 20 inputs (19 gates) took 88 seconds. The inputs are built by doubling and the function byte by
+  byte now (0.2 seconds), with the same tables (tests/test_circuit.py). Drawing the truth row painted a rectangle per
+  input, 2^20 of them over each other at n = 20 (160 seconds at 2048 pixels); it paints a rectangle per run of columns of
+  one colour now, with the same pixels (9 seconds).
+
+- **Fixed: nothing bounded the memory of the circuit check**, which keeps the truth table of every input and gate:
+  100,000 gates on 20 inputs asked for 12.8 GB. A circuit whose (inputs + gates) × 2^n passes MAX_CIRCUIT_BITS = 2^31
+  bits (256 MiB) is refused by name.
+
+- **Fixed: an `inputs` count of more than 4300 digits** stopped the circuit reader with int()'s own ValueError instead
+  of a reading error; leading zeros are skipped and a longer count is out of range, as any count above 20.
+
+- **Fixed: the messages of `data.circuit` quoted the recipe's function with repr()**; with ascii() now, in Python and
+  Rust.
+
 - **Rust port: `data.instances`**, with the `instances` reader of `dataio` (COCO RLE, as run lengths or pycocotools'
   compressed strings, and cells). The two gallery pictures come out with the same pixels; 300 random recipes over eight
   scenes (with and without a prediction, an overlap, an empty mask, no instance at all, IoU of exactly 1/2, 40

@@ -1,0 +1,21 @@
+inputs 20
+g2 = xor x1 x2
+g3 = xor g2 x3
+g4 = xor g3 x4
+g5 = xor g4 x5
+g6 = xor g5 x6
+g7 = xor g6 x7
+g8 = xor g7 x8
+g9 = xor g8 x9
+g10 = xor g9 x10
+g11 = xor g10 x11
+g12 = xor g11 x12
+g13 = xor g12 x13
+g14 = xor g13 x14
+g15 = xor g14 x15
+g16 = xor g15 x16
+g17 = xor g16 x17
+g18 = xor g17 x18
+g19 = xor g18 x19
+g20 = xor g19 x20
+output g20

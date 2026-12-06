@@ -5,7 +5,10 @@
 - the gallery circuit computes MOD_3 with residue 1 on 5 inputs, evaluated here input by input with Python's own
   operators (not the bit-parallel evaluation), and nothing else of its kind (residues 0, 2, parity, majority);
 - textbook circuits: the chain of n − 1 XORs is parity, and (x1 ∧ x2) ∨ (x3 ∧ (x1 ⊕ x2)) is the majority of 3;
-- every way of spoiling a circuit is refused for its own reason."""
+- every way of spoiling a circuit is refused for its own reason;
+- twenty inputs are checked at once (the tables were built bit by bit, minutes at n = 20), a circuit whose truth tables
+  would not fit is refused by name, an `inputs` count of thousands of digits is a reading error, and the function is
+  quoted in ASCII."""
 import json
 import os
 import shutil
@@ -128,6 +131,25 @@ class TestCircuit(unittest.TestCase):
         for text, msg in bad:
             with self.assertRaisesRegex(io.DataError, msg):
                 self.read(text)
+
+    def test_twenty_inputs_and_the_limits(self):
+        lines = ["inputs 20", "g2 = xor x1 x2"] + [f"g{i} = xor g{i - 1} x{i}" for i in range(3, 21)] + ["output g20"]
+        c = self.read("\n".join(lines) + "\n")
+        self.assertEqual(CI.check(c, params(function="parity", gates=19)), {"inputs": 20, "gates": 19, "depth": 19})
+        x20 = CI.evaluate(c)["x20"]
+        self.assertEqual(x20, ((1 << (1 << 19)) - 1) << (1 << 19))
+        self.assertEqual(CI.target("threshold 20", 20), 1 << ((1 << 20) - 1))
+        wide = self.read("inputs 20\n" + "".join(f"g{k} = xor x1 x2\n" for k in range(2100)) + "output g0\n")
+        with self.assertRaisesRegex(ValueError, "2120 truth tables .* more than 2147483648 bits"):
+            CI.check(wide, params(function="parity", strict=False))
+        self.assertEqual(self.read("inputs " + "0" * 5000 + "3\noutput x1\n").inputs, 3)
+        with self.assertRaisesRegex(io.DataError, "between 1 and 20 inputs"):
+            self.read("inputs 1" + "0" * 5000 + "\noutput x1\n")
+        for spec, quoted in (("mod 3 \u0661", "'\\u0661'"), ("table \u00e9", "'\\xe9'"), ("f\u00e9 1", "'f\\xe9 1'")):
+            with self.assertRaises(ValueError) as e:
+                CI.target(spec, 3)
+            self.assertIn(quoted, str(e.exception))
+            self.assertTrue(str(e.exception).isascii())
 
     def test_recipe_renders(self):
         with open(os.path.join(ROOT, "examples", "recipes", "mod3-circuit.json"), encoding="utf-8") as fh:

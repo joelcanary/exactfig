@@ -1379,7 +1379,8 @@ def read_circuit(path: str) -> Circuit:
         if n is None:
             if len(toks) != 2 or toks[0] != "inputs" or not (toks[1].isdigit() and toks[1].isascii()):
                 raise DataError(f"{where}: the first line is `inputs n`")
-            n = int(toks[1])
+            digits = toks[1].lstrip("0")         # int() refuses more than 4300 digits with its own error
+            n = int(digits or "0") if len(digits) <= 6 else MAX_CIRCUIT_INPUTS + 1
             if not 1 <= n <= MAX_CIRCUIT_INPUTS:
                 raise DataError(f"{where}: between 1 and {MAX_CIRCUIT_INPUTS} inputs")
             known = {f"x{i}": f"line {k}" for i in range(1, n + 1)}

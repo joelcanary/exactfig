@@ -3,6 +3,7 @@
 pub mod annotate;
 pub mod bits;
 pub mod catalog;
+pub mod circuit;
 pub mod coloring;
 pub mod datavis;
 pub mod dependent;

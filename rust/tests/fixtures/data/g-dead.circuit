@@ -1,0 +1,4 @@
+inputs 2
+d = and x1 x2
+g = xor x1 x2
+output g

@@ -1,0 +1,32 @@
+inputs 6
+r0 = xnor x4 x5
+r1 = xor x3 x1
+r2 = xor x5 x1
+r3 = nand r2 r1
+r4 = andnot r0 r0
+r5 = and r2 r0
+r6 = ornot r4 x5
+r7 = notand r1 r6
+r8 = xor r3 x1
+r9 = or r4 x2
+r10 = t0000 r8 x4
+r11 = nor r9 r3
+r12 = ornot r10 r4
+r13 = andnot r7 x2
+r14 = or r12 r1
+r15 = xor r13 r4
+r16 = t0000 r10 r6
+r17 = ornot r13 r9
+r18 = t0000 r12 r13
+r19 = t0000 r15 x1
+r20 = ornot r14 r9
+r21 = or r15 r10
+r22 = t1111 r21 x2
+r23 = xor r21 x1
+r24 = notor r19 r16
+r25 = xor r19 r22
+r26 = notand r23 r6
+r27 = notand r26 r17
+r28 = xnor r26 r2
+r29 = andnot r27 r11
+output r29

@@ -34,6 +34,17 @@ from .. import fmath as fm
 from ..pixel.canvas import Canvas
 
 MAX_TABLE_HEX = 1 << 18          # hex digits of a `table` function (2^20 inputs need 2^18)
+MAX_CIRCUIT_BITS = 1 << 31       # (inputs + gates) × 2^n: the check keeps the truth table of every input and gate
+
+
+def _table(n: int, test) -> int:
+    """The integer whose bit m is test(number of ones of m), for m = 0..2^n − 1 (built byte by byte: setting the bits
+    of a Python integer one at a time copies it every time, which took minutes at n = 20)."""
+    out = bytearray(((1 << n) + 7) // 8)
+    for m in range(1 << n):
+        if test(bin(m).count("1")):
+            out[m >> 3] |= 1 << (m & 7)
+    return int.from_bytes(out, "little")
 
 
 def target(spec: str, n: int) -> int:
@@ -45,7 +56,7 @@ def target(spec: str, n: int) -> int:
 
     def nat(t, what):
         if not (t.isdigit() and t.isascii()) or len(t) > 6:
-            raise ValueError(f"function {spec[:60]!r}: {what} {t[:20]!r} is not a natural number")
+            raise ValueError(f"function {ascii(spec[:60])}: {what} {ascii(t[:20])} is not a natural number")
         return int(t)
 
     if kind == "table":
@@ -54,7 +65,7 @@ def target(spec: str, n: int) -> int:
         h = args[0].lower()
         h = h[2:] if h.startswith("0x") else h
         if not h or len(h) > MAX_TABLE_HEX or any(c not in "0123456789abcdef" for c in h):
-            raise ValueError(f"function `table`: {args[0][:40]!r} is not a hexadecimal number")
+            raise ValueError(f"function `table`: {ascii(args[0][:40])} is not a hexadecimal number")
         t = int(h, 16)
         if t >> (1 << n):
             raise ValueError(f"function `table`: the table has bits beyond input {(1 << n) - 1} (n = {n})")
@@ -70,12 +81,8 @@ def target(spec: str, n: int) -> int:
         k = nat(args[0], "the threshold")
         test = lambda s: s >= k
     else:
-        raise ValueError(f"function {spec[:60]!r}: use mod M R, threshold K, parity or table HEX")
-    t = 0
-    for i in range(1 << n):
-        if test(bin(i).count("1")):
-            t |= 1 << i
-    return t
+        raise ValueError(f"function {ascii(spec[:60])}: use mod M R, threshold K, parity or table HEX")
+    return _table(n, test)
 
 
 def evaluate(circ) -> dict:
@@ -84,10 +91,11 @@ def evaluate(circ) -> dict:
     full = (1 << (1 << n)) - 1
     val = {}
     for i in range(1, n + 1):
-        t = 0
-        for m in range(1 << n):
-            if m >> (i - 1) & 1:
-                t |= 1 << m
+        half = 1 << (i - 1)                      # x_i is 0 on 2^(i−1) inputs, then 1 on as many, and so on
+        t, length = ((1 << half) - 1) << half, 2 * half
+        while length < 1 << n:
+            t |= t << length
+            length *= 2
         val[f"x{i}"] = t
     for name, table, a, b in circ.gates:
         va, vb = val[a], val[b]
@@ -112,6 +120,10 @@ def check(circ, p) -> dict:
         raise ValueError(f"the circuit has {n} inputs, the recipe states {p['inputs']}")
     if p["gates"] and len(circ.gates) != p["gates"]:
         raise ValueError(f"the circuit has {len(circ.gates)} gates, the recipe states {p['gates']}")
+    tables = n + len(circ.gates)
+    if tables * (1 << n) > MAX_CIRCUIT_BITS:
+        raise ValueError(f"{tables} truth tables (inputs and gates) of {1 << n} bits each: more than "
+                         f"{MAX_CIRCUIT_BITS} bits, which the check would keep at once")
     if p["strict"]:
         args = {name: (a, b) for name, _, a, b in circ.gates}
         used, todo = {circ.output}, [circ.output]
@@ -211,10 +223,21 @@ def circuit(seed, pal, w, h, p, data) -> Canvas:
     cells = 1 << n
     span = w - 2 * pad
     on, off = mark[len(mark) // 2], er[len(er) // 4]    # version 2: the darkest step was nearly the background (0.027)
+    last = {}                                    # column → the last cell drawn over it (a later cell paints over)
     for m in range(cells):
         x0 = pad + span * m // cells
         x1 = pad + span * (m + 1) // cells - 1
         if x1 - x0 >= 2:
             x1 -= 1                                                  # a one-pixel gap between cells that are wide
-        cv.rect(x0, h - pad - strip, max(x0, x1), h - pad - 1, on if out >> m & 1 else off)
+        for x in range(x0, max(x0, x1) + 1):
+            last[x] = m
+    cols = sorted(last)                          # one rectangle per run of columns of one colour: the same pixels as a
+    k = 0                                        # rectangle per cell, without painting 2^20 of them over each other
+    while k < len(cols):
+        col = on if out >> last[cols[k]] & 1 else off
+        j = k
+        while j + 1 < len(cols) and cols[j + 1] == cols[j] + 1 and (on if out >> last[cols[j + 1]] & 1 else off) == col:
+            j += 1
+        cv.rect(cols[k], h - pad - strip, cols[j], h - pad - 1, col)
+        k = j + 1
     return cv

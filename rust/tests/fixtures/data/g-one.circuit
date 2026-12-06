@@ -1,0 +1,3 @@
+inputs 1
+n = nand x1 x1
+output n

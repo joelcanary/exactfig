@@ -1,0 +1,9 @@
+inputs 8
+g2 = xor x1 x2
+g3 = xor g2 x3
+g4 = xor g3 x4
+g5 = xor g4 x5
+g6 = xor g5 x6
+g7 = xor g6 x7
+g8 = xor g7 x8
+output g8

@@ -43,7 +43,7 @@ ODD_NAMES = ["data", "data.dat", ".csv", "..json", "a..csv", "a.b.npy", "tabla-Ã
 PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40,
        "frames-json": 90, "boards": 90, "boards3d": 90, "bfile": 90, "triangles": 90,
        "coloring": 90, "ecpoints": 90, "pratt": 90, "catalog": 90, "ppm": 110, "png": 90,
-       "instances": 160}
+       "instances": 160, "circuit": 150}
 RATIONAL_ODD = ["--3", "-3/-4", "+3", "3/", "/3", "1_0", "3/4/5", "--", "1/0", "-0/0", "0/7", "-0", "1.5", "\u0663",
                 "\uff15/2", "7" * 4001, "1/" + "3" * 3998, "6" * 4000, "3\u00b2", "\u22122"]
 BFILE_ODD = ["--2", "+3", "1.0", "1e3", "0x5", "\u0663", "1_0", "-", "007", "-0", "9" * 19, "-" + "9" * 18, "9" * 4001,
@@ -768,8 +768,76 @@ def instances_file(r):
     return text.encode()
 
 
+CIRCUIT_ODD = {
+    "name": ["9g", "g\u00e9", "\u00e9", "_", "_9", "a" * 64, "a" * 65, "x1", "x0", "x21", "g-1", "\u0661", "G", "output",
+             "inputs", "\uff47"],
+    "op": ["maj", "AND", "t0110", "t01100", "t011", "t0120", "T0110", "t01\u0661\u0660", "\uff54" + "0110", "xor\u200b",
+           "t\u00e90110"[:5], "and"],
+    "arg": ["x0", "x99", "h", "g\u00e9", "\u00e9", "x1", "X1", "x\u0661"],
+    "head": ["inputs 0", "inputs 21", "inputs 20", "inputs 00003", "inputs " + "0" * 4400 + "3", "inputs 1" + "0" * 4400,
+             "inputs \uff13", "inputs \u0663", "inputs -3", "inputs +3", "inputs 3 4", "Inputs 3", "inputs", "inputs 3.0",
+             "inputs 1" + "0" * 6, "inputs 0000020", "output x1"],
+}
+
+
+def circuit_file(r):
+    """A `circuit` file: `inputs n`, gates, `output`; comments and blank lines, separators of every kind, now and then a
+    damaged head, name, operation or argument, a repeated name, a missing or doubled `output`, or text after it."""
+    end = r.pick(LINE_ENDS)
+    n = 1 + r.below(8)
+    names = [f"x{i}" for i in range(1, n + 1)]
+    out = []
+    if r.below(3) == 0:
+        out.append(r.pick(["# a circuit", "#", "! circuit", "  # indented"]))
+    out.append(f"inputs {n}" if r.below(10) else r.pick(CIRCUIT_ODD["head"]))
+    ops = ["and", "or", "xor", "nand", "nor", "xnor", "andnot", "notand", "ornot", "notor", "t0110", "t1000", "t0000",
+           "t1111"]
+    for g in range(r.below(14)):
+        name = f"g{g}" if r.below(3) else r.pick(["a", "b_", "_c", "Z9", "gate_" + str(g), "g" + str(g) + "_x"])
+        op, a, b = r.pick(ops), r.pick(names), r.pick(names)
+        k = r.below(30)
+        if k == 0:
+            name = r.pick(CIRCUIT_ODD["name"])
+        elif k == 1:
+            op = r.pick(CIRCUIT_ODD["op"])
+        elif k == 2:
+            a = r.pick(CIRCUIT_ODD["arg"])
+        elif k == 3:
+            name = r.pick(names)
+        sep = r.pick([" ", " ", "  ", "\t", "\u3000", "\u00a0", " \u2003"])
+        toks = [name, "=", op, a, b]
+        j = r.below(40)
+        if j == 0:
+            toks = toks[:-1]
+        elif j == 1:
+            toks = toks + ["x1"]
+        elif j == 2:
+            toks[1] = r.pick(["==", ":=", "-"])
+        out.append(sep.join(toks))
+        if name not in names:
+            names.append(name)
+        if r.below(10) == 0:
+            out.append(r.pick(["", "   ", "# note", "!"]))
+    k = r.below(16)
+    if k == 0:
+        pass
+    elif k == 1:
+        out.append(f"output {r.pick(['h', 'x0', 'g' + chr(0xE9), 'x1 x2'])}")
+    else:
+        out.append(f"output {names[-1]}")
+        if k == 2:
+            out.append(r.pick([f"output {names[0]}", "g99 = and x1 x1", "# fine", ""]))
+    return encode(r, end.join(out) + (end if r.below(3) else ""))
+
+
 def case(r, kind, i):
     """(shape, format, name, bytes)."""
+    if kind == "circuit":
+        raw = circuit_file(r)
+        if r.below(10) == 0:
+            raw = mutate(r, raw)
+        fmt = r.pick(["circuit"] * 6 + ["", "csv", "pratt"])
+        return "circuit", fmt, f"g{i:03d}{r.pick(['.circuit', '.txt', '.c'])}", raw
     if kind == "instances":
         raw = instances_file(r)
         if r.below(10) == 0:
@@ -878,6 +946,8 @@ def canonical(d):
             return ["none"] if ms is None else [str(len(ms))] + [",".join(map(str, m)) for m in ms]
         parts = (["instances", str(d.width), str(d.height)] + masks(d.truth) + masks(d.prediction)
                  + [meta(k, v) for k, v in d.meta.items()])
+    elif isinstance(d, io.Circuit):
+        parts = ["circuit", str(d.inputs), d.output] + [f"{nm}={t}:{a},{b}" for nm, t, a, b in d.gates]
     elif isinstance(d, io.Image):
         parts = ["image", str(d.width), str(d.height), hashlib.sha256(d.rgba).hexdigest()]
     elif isinstance(d, io.Catalog):
