@@ -40,9 +40,7 @@ from __future__ import annotations
 
 from ..pixel.canvas import Canvas
 from .circuit import target
-from .refutation import check_lrat
-
-MAX_FORMULA = 4_000_000          # clauses, an upper bound on what the pure-Python checker is meant for
+from .refutation import MAX_FORMULA, check_lrat
 
 
 def layout(n: int, s: int):

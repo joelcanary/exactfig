@@ -20,8 +20,10 @@ so the figure cannot show a proof of something else:
                 accepted when it adds the empty clause.
   steps         the number of added clauses (0 = any)
 
-A refusal names the proof step and why it fails. Checking is linear in the size of the proof; the pure-Python checker
-is meant for proofs of up to a few million steps (larger ones belong to a verified checker such as cake_lpr).
+A refusal names the proof step and why it fails. The formula is refused above MAX_FORMULA clauses (it is built in
+memory first), and the check stops once it has looked at MAX_CHECK_WORK literals: each added clause and each hint clause
+it is checked against count in full. Real proofs look at about 50 literals per step, so the pure-Python checker is meant
+for proofs of up to a few million steps (larger ones belong to a verified checker such as cake_lpr).
 
 The picture: one row per number 1..n, one column per slice of the added clauses in proof order; a cell takes the colour
 that the clauses of its slice mention most for that number (colours as in data.coloring), and the last column, where the
@@ -32,9 +34,33 @@ from __future__ import annotations
 from ..pixel.canvas import Canvas
 from .coloring import parse_lengths
 
+MAX_FORMULA = 4_000_000          # clauses: the formula is built in memory before the proof is read against it
+MAX_CHECK_WORK = 500_000_000     # literals the check looks at: every added clause and every hint, in full
+
+
+def formula_size(check: str, ks: list[int], r: int, n: int, distinct: bool = False) -> int:
+    """The number of clauses `formula` writes, counted without writing them."""
+    count = n
+    if check == "ap":
+        for c in range(r):
+            k = ks[c] if len(ks) > 1 else ks[0]
+            for d in range(1, n):
+                if n - (k - 1) * d < 1:
+                    break
+                count += n - (k - 1) * d
+    elif check == "schur":
+        for xx in range(1, n + 1):
+            count += r * max(0, n - 2 * xx + 1 - (1 if distinct else 0))
+    return count
+
 
 def formula(check: str, ks: list[int], r: int, n: int, distinct: bool = False) -> list[tuple[int, ...]]:
     """The clauses, in the documented order, of "1..n can be coloured with r colours under `check`"."""
+    size = formula_size(check, ks, r, n, distinct)
+    if size > MAX_FORMULA:
+        raise ValueError(f"the formula of the claim on 1..{n} with {r} colours would have {size} clauses "
+                         f"(more than {MAX_FORMULA})")
+
     def x(i, c):
         return (i - 1) * r + c + 1
     out = [tuple(x(i, c) for c in range(r)) for i in range(1, n + 1)]
@@ -59,6 +85,8 @@ def check_lrat(clauses, steps, nvars: int) -> int:
     """Index of the step that adds the empty clause; ValueError naming the first step that does not check."""
     db = {i + 1: c for i, c in enumerate(clauses)}
     top = len(clauses)
+    work = 0
+    over = f"looks at more than {MAX_CHECK_WORK} literals to get this far; check it with a verified checker"
     for k, st in enumerate(steps, 1):
         if st[0] == "d":
             for i in st[1]:
@@ -72,6 +100,9 @@ def check_lrat(clauses, steps, nvars: int) -> int:
             raise ValueError(f"{where}: a RAT step (negative hint); only reverse unit propagation is accepted")
         if any(l == 0 or abs(l) > nvars for l in lits):
             raise ValueError(f"{where}: a literal outside the formula's {nvars} variables")
+        work += len(lits)
+        if work > MAX_CHECK_WORK:
+            raise ValueError(f"{where}: the proof {over}")
         true = {-l for l in lits}                     # the clause assumed false
         if any(-l in true for l in true):
             conflict = True                           # a tautology needs no hints
@@ -81,6 +112,9 @@ def check_lrat(clauses, steps, nvars: int) -> int:
                 d = db.get(h)
                 if d is None:
                     raise ValueError(f"{where}: hint {h} is not a clause at this point")
+                work += len(d)
+                if work > MAX_CHECK_WORK:
+                    raise ValueError(f"{where}: the proof {over}")
                 free, nfree = 0, 0
                 for l in d:
                     if l in true:
@@ -134,14 +168,21 @@ def refutation(seed, pal, w, h, p, data) -> Canvas:
     mark = mark[len(mark) // 2]
     mark_w = max(1, w // 128)
     cols = w - 2 * mark_w                                         # at the right: a gap and the empty clause
-    counts = [[[0] * r for _ in range(n)] for _ in range(cols)]
+    counts, last = [], None
     total = len(added)
     for b in range(cols):                                         # each column: its slice of the proof, at least one
         j0 = b * total // cols                                    # clause, so a short proof is stretched, not striped
-        for lits in added[j0:max(j0 + 1, (b + 1) * total // cols)]:
+        j1 = max(j0 + 1, (b + 1) * total // cols)
+        if (j0, j1) == last:                                      # stretched: the clause of the column before, counted
+            counts.append(counts[-1])                             # once (a long clause is not recounted per column)
+            continue
+        last = (j0, j1)
+        cnt = [[0] * r for _ in range(n)]
+        for lits in added[j0:j1]:
             for l in lits:
                 v = abs(l) - 1
-                counts[b][v // r][v % r] += 1
+                cnt[v // r][v % r] += 1
+        counts.append(cnt)
     cv = Canvas(w, h, pal)
     if p["background"]:
         cv.rect(0, 0, w - 1, h - 1, pal.ramp(p["background"])[0])

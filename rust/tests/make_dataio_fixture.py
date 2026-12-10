@@ -43,7 +43,7 @@ ODD_NAMES = ["data", "data.dat", ".csv", "..json", "a..csv", "a.b.npy", "tabla-�
 PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40,
        "frames-json": 90, "boards": 90, "boards3d": 90, "bfile": 90, "triangles": 90,
        "coloring": 90, "ecpoints": 90, "pratt": 90, "catalog": 90, "ppm": 110, "png": 90,
-       "instances": 160, "circuit": 150}
+       "instances": 160, "circuit": 150, "lrat": 150}
 RATIONAL_ODD = ["--3", "-3/-4", "+3", "3/", "/3", "1_0", "3/4/5", "--", "1/0", "-0/0", "0/7", "-0", "1.5", "\u0663",
                 "\uff15/2", "7" * 4001, "1/" + "3" * 3998, "6" * 4000, "3\u00b2", "\u22122"]
 BFILE_ODD = ["--2", "+3", "1.0", "1e3", "0x5", "\u0663", "1_0", "-", "007", "-0", "9" * 19, "-" + "9" * 18, "9" * 4001,
@@ -830,8 +830,52 @@ def circuit_file(r):
     return encode(r, end.join(out) + (end if r.below(3) else ""))
 
 
+LRAT_ODD = ["\u0663", "+5", "1_0", "-", "--3", "1.0", "0x5", "007", "-0", "9" * 18, "9" * 19, "0" * 30 + "7",
+            "7" * 4400, "\uff15", "3\u00b2", "\u22123", "d", "c", "a", "-" + "1" * 19, "-0000000000000000000000012"]
+
+
+def lrat_file(r):
+    """Textual LRAT: added clauses `id lit … 0 hint … 0`, deletions `id d id … 0` and comments; now and then a damaged
+    number, a token too many or too few, an extra zero, or the head of a binary proof."""
+    end = r.pick(LINE_ENDS)
+    out = []
+    if r.below(3) == 0:
+        out.append(r.pick(["c LRAT", "c", "c from a solver", "  c indented"]))
+    cid = 20 + r.below(30)
+    for _ in range(r.below(12)):
+        cid += 1
+        if r.below(5) == 0:
+            toks = [str(cid), "d"] + [str(1 + r.below(cid)) for _ in range(r.below(4))] + ["0"]
+        else:
+            lits = [str(r.pick([-1, 1]) * (1 + r.below(40))) for _ in range(r.below(5))]
+            hints = [str(r.pick([1, 1, 1, -1]) * (1 + r.below(cid - 1))) for _ in range(r.below(6))]
+            toks = [str(cid)] + lits + ["0"] + hints + ["0"]
+        k = r.below(12)
+        if k == 0:
+            toks[r.below(len(toks))] = r.pick(LRAT_ODD)
+        elif k == 1:
+            del toks[r.below(len(toks))]
+        elif k == 2:
+            toks.insert(r.below(len(toks) + 1), "0")
+        elif k == 3:
+            toks[0] = r.pick(["0", "-5", "x", "00", str(cid)])
+        out.append(r.pick([" ", " ", "  ", "\t", "\u3000", "\u00a0"]).join(toks))
+        if r.below(10) == 0:
+            out.append(r.pick(["", "  ", "c note", "c"]))
+    raw = encode(r, end.join(out) + (end if r.below(3) else ""))
+    if r.below(25) == 0:
+        raw = r.pick([b"a", b"d", b"\x00", b"1 2 0 0\x00"]) + raw
+    return raw
+
+
 def case(r, kind, i):
     """(shape, format, name, bytes)."""
+    if kind == "lrat":
+        raw = lrat_file(r)
+        if r.below(10) == 0:
+            raw = mutate(r, raw)
+        fmt = r.pick(["lrat"] * 6 + ["", "csv", "circuit"])
+        return "proof", fmt, f"l{i:03d}{r.pick(['.lrat', '.txt', '.proof'])}", raw
     if kind == "circuit":
         raw = circuit_file(r)
         if r.below(10) == 0:
@@ -946,6 +990,11 @@ def canonical(d):
             return ["none"] if ms is None else [str(len(ms))] + [",".join(map(str, m)) for m in ms]
         parts = (["instances", str(d.width), str(d.height)] + masks(d.truth) + masks(d.prediction)
                  + [meta(k, v) for k, v in d.meta.items()])
+    elif isinstance(d, io.Proof):
+        def j(v):
+            return ",".join(map(str, v))
+        parts = ["proof", str(len(d.steps))] + [f"a{s[1]}:{j(s[2])}:{j(s[3])}" if s[0] == "a" else f"d:{j(s[1])}"
+                                               for s in d.steps]
     elif isinstance(d, io.Circuit):
         parts = ["circuit", str(d.inputs), d.output] + [f"{nm}={t}:{a},{b}" for nm, t, a, b in d.gates]
     elif isinstance(d, io.Image):

@@ -106,6 +106,8 @@ pub enum Data {
     Instances(Instances),
     /// A Boolean circuit of two-input gates in file order (`io.Circuit`).
     Circuit(Circuit),
+    /// An LRAT proof in file order (`io.Proof`).
+    Proof(Proof),
 }
 
 /// A decoded picture: width, height and RGBA8 bytes, row 0 at the top (`io.Image`).
@@ -151,6 +153,7 @@ pub fn formats(shape: &str) -> &'static [&'static str] {
         "curves" => &["ecpoints"],
         "primes" => &["pratt"],
         "circuit" => &["circuit"],
+        "proof" => &["lrat"],
         "patterns" => &["catalog"],
         "image" => &["png", "ppm"],
         "instances" => &["instances"],
@@ -214,6 +217,7 @@ pub fn load_bytes(path: &str, raw: &[u8], shape: &str, fmt: &str) -> Result<Data
         ("image", "ppm") => read_ppm(path, raw).map(Data::Image),
         ("instances", "instances") => read_instances(path, raw).map(Data::Instances),
         ("circuit", "circuit") => read_circuit(path, raw).map(Data::Circuit),
+        ("proof", "lrat") => read_lrat(path, raw).map(Data::Proof),
         _ => Err(format!(
             "{path}: {} cannot hold {shape} data (use one of {})",
             crate::pystr::py_ascii(fmt),
@@ -1889,6 +1893,106 @@ pub fn read_circuit(path: &str, raw: &[u8]) -> Result<Circuit, String> {
         gates,
         output,
     })
+}
+
+// ------------------------------------------------------------------------------------------------ LRAT proofs
+
+/// Steps of a `proof` file.
+pub const MAX_PROOF_STEPS: usize = 2_000_000;
+
+/// One step of an LRAT proof (`io.Proof`): an added clause (id, literals, hints), or the ids a deletion removes.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Step {
+    Add(i64, Vec<i64>, Vec<i64>),
+    Delete(Vec<i64>),
+}
+
+/// An LRAT proof in file order (`io.Proof`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Proof {
+    pub steps: Vec<Step>,
+}
+
+/// `io._lrat_int`: ASCII digits after an optional minus, leading zeros skipped, at most 18 digits; None if `t` is not
+/// one.
+fn lrat_int(t: &str, at: &str) -> Result<Option<i64>, String> {
+    let (neg, d) = match t.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, t),
+    };
+    if d.is_empty() || !d.bytes().all(|c| c.is_ascii_digit()) {
+        return Ok(None);
+    }
+    let d = d.trim_start_matches('0');
+    if d.len() > 18 {
+        return Err(format!("{at}: a number of more than 18 digits"));
+    }
+    let v: i64 = if d.is_empty() {
+        0
+    } else {
+        d.parse().expect("at most 18 ASCII digits")
+    };
+    Ok(Some(if neg { -v } else { v }))
+}
+
+/// `io.read_lrat`: textual LRAT, `id lit … 0 hint … 0` adds a clause, `id d id … 0` deletes clauses; `c …` is a
+/// comment. Binary LRAT is refused with a hint.
+pub fn read_lrat(path: &str, raw: &[u8]) -> Result<Proof, String> {
+    if raw[..raw.len().min(4096)].contains(&0) || matches!(raw.first(), Some(b'a' | b'd')) {
+        return Err(format!(
+            "{path}: binary LRAT; write the proof as text (e.g. CaDiCaL --lrat --binary=false)"
+        ));
+    }
+    let text = text(raw, path)?;
+    let mut steps = Vec::new();
+    for (k, line) in splitlines(&text).into_iter().enumerate() {
+        let toks = split_ws(line);
+        if toks.is_empty() || toks[0] == "c" {
+            continue;
+        }
+        let at = format!("{path}, line {}", k + 1);
+        let deletion = toks.len() >= 2 && toks[1] == "d";
+        let mut nums = Vec::with_capacity(toks.len());
+        for (i, t) in toks.iter().enumerate() {
+            if !(deletion && i == 1) {
+                nums.push(lrat_int(t, &at)?);
+            }
+        }
+        if deletion {
+            let bad = nums.iter().any(|v| v.is_none())
+                || nums.len() < 2
+                || nums[nums.len() - 1] != Some(0)
+                || nums[..nums.len() - 1].iter().any(|v| v.is_some_and(|v| v < 1));
+            if bad {
+                return Err(format!("{at}: a deletion is 'id d id … 0'"));
+            }
+            steps.push(Step::Delete(
+                nums[1..nums.len() - 1].iter().flatten().copied().collect(),
+            ));
+        } else {
+            if nums.iter().any(|v| v.is_none()) {
+                return Err(format!("{at}: an LRAT line is integers, 'id lit … 0 hint … 0'"));
+            }
+            let nums: Vec<i64> = nums.into_iter().flatten().collect();
+            let zeros = nums.iter().filter(|&&v| v == 0).count();
+            if nums.len() < 3 || nums[0] < 1 || nums[nums.len() - 1] != 0 || zeros != 2 {
+                return Err(format!("{at}: an added clause is 'id lit … 0 hint … 0' (two zeros)"));
+            }
+            let z = nums.iter().position(|&v| v == 0).expect("two zeros");
+            steps.push(Step::Add(
+                nums[0],
+                nums[1..z].to_vec(),
+                nums[z + 1..nums.len() - 1].to_vec(),
+            ));
+        }
+        if steps.len() > MAX_PROOF_STEPS {
+            return Err(format!("{path}: more than {MAX_PROOF_STEPS} proof steps"));
+        }
+    }
+    if steps.is_empty() {
+        return Err(format!("{path}: no proof step"));
+    }
+    Ok(Proof { steps })
 }
 
 #[cfg(test)]

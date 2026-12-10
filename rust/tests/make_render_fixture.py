@@ -2277,6 +2277,120 @@ def write_circuits():
     print(f"{path}: {len(lines)} recipes, {bad} refused")
 
 
+REFUTATION_FILES = ["f-schur3.lrat", "f-w23.lrat", "f-w24.lrat", "f-flip.lrat", "f-short.lrat", "f-long.lrat",
+                    "f-del.lrat", "f-rat.lrat"]
+PER_REFUTATIONS = 300
+
+
+def refutation_files():
+    """name -> text of the proofs data.refutation reads: S(3) = 13 from the gallery, W(2;3) = 9 and W(2;4) = 35 from
+    CaDiCaL, a flipped literal, one without its empty clause, one whose first added clause repeats a literal 20,000
+    times (a short proof stretched over many columns), one that deletes every clause it can, and a RAT step."""
+    def read(*parts):
+        with open(os.path.join(ROOT, *parts), encoding="utf-8") as fh:
+            return fh.read()
+    w23 = read("tests", "data", "w2-3-n9.lrat")
+    lines = [l.split() for l in w23.splitlines() if l.strip()]
+    first = lines[0]                                    # '42 -16 -17 -18 0 32 7 21 … 0'
+    z = first.index("0")
+    flip = [" ".join([first[0], str(-int(first[1]))] + first[2:])] + [" ".join(t) for t in lines[1:]]
+    rat = [" ".join(first[:z + 1] + ["-" + first[z + 1]] + first[z + 2:])] + [" ".join(t) for t in lines[1:]]
+
+    def shift(t):                                      # make room for one more clause with id 42
+        if t[1] == "d":
+            return [str(int(t[0]) + 1), "d"] + [str(int(v) + (int(v) >= 42)) for v in t[2:-1]] + ["0"]
+        nums = [int(v) for v in t]
+        zz = nums.index(0)
+        return ([str(nums[0] + 1)] + [str(v) for v in nums[1:zz + 1]]
+                + [str(v + (v >= 42)) for v in nums[zz + 1:-1]] + ["0"])
+    long = ["42 " + " ".join(["1"] * 20000) + " 2 0 1 0"] + [" ".join(shift(t)) for t in lines]
+    dels = []
+    for t in lines:
+        dels.append(" ".join(t))
+        if t[1] != "d":
+            dels.append(f"{t[0]} d 1 2 3 0")
+    return {"f-schur3.lrat": read("gallery", "data", "schur-3-n14.lrat"), "f-w23.lrat": w23,
+            "f-w24.lrat": read("tests", "data", "w2-4-n35.lrat"), "f-flip.lrat": "\n".join(flip) + "\n",
+            "f-short.lrat": "\n".join(" ".join(t) for t in lines[:-1]) + "\n", "f-long.lrat": "\n".join(long) + "\n",
+            "f-del.lrat": "\n".join(dels) + "\n", "f-rat.lrat": "\n".join(rat) + "\n"}
+
+
+REFUTATION_CLAIMS = {"f-schur3.lrat": ("schur", "3", 3, 14, False), "f-w23.lrat": ("ap", "3", 2, 9, False),
+                     "f-w24.lrat": ("ap", "4", 2, 35, False), "f-flip.lrat": ("ap", "3", 2, 9, False),
+                     "f-short.lrat": ("ap", "3", 2, 9, False), "f-long.lrat": ("ap", "3", 2, 9, False),
+                     "f-del.lrat": ("ap", "3", 2, 9, False), "f-rat.lrat": ("ap", "3", 2, 9, False)}
+REFUTATION_ODD = [("ap", "3,3", 2, 9, False), ("ap", "3", 3, 9, False), ("ap", "3", 2, 8, False),
+                  ("ap", "2,3", 2, 9, False), ("ap", "1", 64, 5000, False), ("ap", "2", 64, 400, False),
+                  ("schur", "3", 3, 13, False), ("schur", "3", 3, 14, True), ("schur", "", 64, 5000, False),
+                  ("ap", "3,x", 2, 9, False), ("ap", "1001", 2, 9, False), ("ap", "", 0, 9, False),
+                  ("ap", "3,3,3", 2, 9, False), ("ap", "3", 0, 9, False), ("ap", "3", 2, 0, False),
+                  ("ap", "\u0663", 2, 9, False), ("ap", "3", 70, 9, False), ("ap", "1", 1, 3000, False)]
+
+
+def refutation_recipe(r, shas):
+    """Mostly the claim each proof proves (so it draws), else a nearby or malformed claim, a formula past MAX_FORMULA,
+    a wrong step count, sizes that do not fit, other ramps and palettes."""
+    rec = recipe(r, "data.refutation")
+    p = rec["params"]
+    name = r.pick(REFUTATION_FILES + ["f-schur3.lrat", "f-w23.lrat", "f-w24.lrat", "f-long.lrat"] * 3)
+    chk, ks, cols, n, dist = REFUTATION_CLAIMS[name] if r.below(10) < 8 else r.pick(REFUTATION_ODD)
+    p.update(check=chk, lengths=ks, colors=cols, length=n, distinct=dist)
+    for key in ("lengths", "colors", "distinct"):
+        if r.below(12) == 0:
+            del p[key]
+    if r.below(8) == 0:
+        p["steps"] = r.pick([0, 1, 26, 27, 311, 312, 700])
+    elif isinstance(p.get("steps"), int) and not isinstance(p.get("steps"), bool):
+        p["steps"] = 0
+    if r.below(10) == 0:
+        rec["palette"] = r.pick(["mono4", "mf32"])
+    elif r.below(3):
+        rec["palette"] = "sci"
+    if r.below(4) == 0:
+        p["background"] = r.pick(["", "ink", "paper", "seq", "cat"])
+    for key, usual in (("ramp", "cyc"), ("mark_ramp", "paper")):
+        if isinstance(p.get(key), str):
+            p[key] = r.pick(["cyc", "cat", "seq", "grey", "paper", "all", "div"]) if r.below(6) == 0 else usual
+    rec["size"] = r.pick([[512, 112], [416, 112], [512, 112], [416, 112], [300, 90], [7, 5], [3, 40], [4, 9], [1, 1],
+                          [64, 48], [2048, 40], [900, 300], [2048, 36], [130, 18]])
+    inp = {"path": name, "sha256": shas[name], "format": "lrat"}
+    k = r.below(30)
+    if k == 0:
+        del inp["format"]
+    elif k == 1:
+        inp["format"] = r.pick(["json", "circuit"])
+    if "input" not in rec or r.below(12):
+        rec["input"] = inp
+    return rec
+
+
+def write_refutations():
+    r = SplitMix(0x5EED_0024)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        shas = {}
+        for name, text in refutation_files().items():
+            raw = text.encode()
+            with open(os.path.join(DATA_BASE, name), "wb") as fh:
+                fh.write(raw)
+            shas[name] = hashlib.sha256(raw).hexdigest()
+        lines = []
+        for _ in range(PER_REFUTATIONS):
+            rec = refutation_recipe(r, shas)
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+            res = outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+    finally:
+        os.chdir(here)
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_refutation.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    bad = sum(1 for x in lines if "\terr:" in x)
+    print(f"{path}: {len(lines)} recipes, {bad} refused")
+
+
 def names():
     """Names that repr() quotes in different ways on different Pythons (U+10D41, new in Unicode 16), or that need an
     escape (a quote, DEL, NEL), in every message of a recipe that quotes a key, path, format, palette or colour."""
@@ -2347,6 +2461,7 @@ def main():
     write_images()
     write_instances()
     write_circuits()
+    write_refutations()
     write_names()
 
 

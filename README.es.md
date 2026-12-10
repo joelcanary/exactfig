@@ -780,7 +780,7 @@ de GIF y APNG, LZW incluido: 300 animaciones aleatorias dan los bytes GIF y los 
 fabricados o dañados, los mismos fotogramas o el mismo error), `palette` (OKLab en los dos
 sentidos, las tres paletas incluidas reconstruidas hasta el hexadecimal, el color más cercano: 2.320 casos), y `pxmath` y
 `canvas` (ruido, Worley, autómatas, fractales, curvas, tramado, disco de Poisson, todas las primitivas de dibujo, el
-sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Treinta y siete
+sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Treinta y ocho
 generadores ya van de la receta al PNG o al GIF: `render` con los esquemas cerrados de `registry`, los ocho de `forge.*`
 (baldosas de piedra, terreno y cueva, bichos, gemas, árboles, cielos, Julia), seis de `math.*` (`domain`, `logistic`,
 `ulam`, `modmult`, `fourier`, y `sandpile` con el orden exacto de su grupo, sobre enteros de cualquier tamaño de
@@ -797,12 +797,14 @@ naves), `data.image` (una imagen PNG o PPM remuestreada en luz lineal y tramada 
 Sobel), `data.instances` (máscaras de instancias, en RLE de COCO o en celdas, comprobadas antes de dibujarlas: ninguna
 vacía, ninguna solapada, los TP, FP, FN y PQ declarados iguales a los exactos y el pie de figura igual al `meta` de los
 datos), `data.circuit` (un circuito booleano comprobado en cada una de sus 2^n entradas contra la función
-declarada, 64 entradas por palabra de máquina, y dibujado por profundidad), los lectores de `dataio` (CSV, PGM, NPY y JSON, secuencias de rejillas, tableros, cajas, b-files, triángulos,
+declarada, 64 entradas por palabra de máquina, y dibujado por profundidad), `data.refutation` (una prueba LRAT de que
+1..n no se puede colorear, comprobada por propagación unitaria inversa contra la fórmula que exactfig escribe desde la
+afirmación), los lectores de `dataio` (CSV, PGM, NPY y JSON, secuencias de rejillas, tableros, cajas, b-files, triángulos,
 coloraciones, puntos de curvas, certificados de Pratt, catálogos de patrones, imágenes PNG y PPM, máscaras de
-instancias y circuitos, a los mismos valores y con los mismos mensajes: 2.040 ficheros al azar o dañados) y la triangulación de Delaunay exacta de `scatter`, `draw.annotate` con `compose`, que apila cualquiera de
+instancias, circuitos y pruebas LRAT, a los mismos valores y con los mismos mensajes: 2.190 ficheros al azar o dañados) y la triangulación de Delaunay exacta de `scatter`, `draw.annotate` con `compose`, que apila cualquiera de
 ellos en capas, y siete animaciones, `anim.life`, `anim.wave`, `anim.lorenz`, `anim.diffuse`, `anim.epicycles`,
 `anim.frames` (rejillas calculadas fuera, por Lean por ejemplo) y `anim.dependent3d`, escritas en GIF (los mismos bytes que Python) o APNG.
-Sus 60 piezas de la galería dan los píxeles del manifiesto, y 5.024 recetas al azar,
+Sus 61 piezas de la galería dan los píxeles del manifiesto, y 5.324 recetas al azar,
 más de un tercio de ellas inválidas a propósito, dan los mismos píxeles o el mismo mensaje de error que Python. Rust va de 3 a 50 veces más rápido en la galería y unas 100 veces en un coloreado de dominio grande
 (`cargo run --release --example render -- receta.json salida.png`, con `--base DIR` para la carpeta de los ficheros de
 entrada). Los bytes del

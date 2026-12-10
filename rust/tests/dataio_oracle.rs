@@ -94,6 +94,16 @@ fn canonical(d: &Data) -> String {
                 parts.extend(b.cells.iter().map(|(x, y, z)| format!("{x},{y},{z}")));
             }
         }
+        Data::Proof(p) => {
+            parts = vec!["proof".into(), p.steps.len().to_string()];
+            parts.extend(p.steps.iter().map(|s| {
+                let j = |v: &[i64]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
+                match s {
+                    exactfig::dataio::Step::Add(id, lits, hints) => format!("a{id}:{}:{}", j(lits), j(hints)),
+                    exactfig::dataio::Step::Delete(ids) => format!("d:{}", j(ids)),
+                }
+            }));
+        }
         Data::Circuit(c) => {
             parts = vec!["circuit".into(), c.inputs.to_string(), c.output.clone()];
             parts.extend(c.gates.iter().map(|(nm, t, a, b)| {
@@ -166,7 +176,7 @@ fn data_files_read_as_python_reads_them() {
         }
         n += 1;
     }
-    assert!(n >= 2040, "only {n} files");
+    assert!(n >= 2190, "only {n} files");
     assert!(
         bad.is_empty(),
         "{} of {n} differ:\n{}",

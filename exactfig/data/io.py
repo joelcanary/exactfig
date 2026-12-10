@@ -1316,8 +1316,21 @@ class Proof:
         return {"steps": len(self.steps), "added": added, "deletions": len(self.steps) - added}
 
 
+def _lrat_int(t: str, where: str):
+    """An LRAT number: ASCII digits after an optional minus (leading zeros skipped), at most 18 digits; None if `t` is
+    not one."""
+    d = t[1:] if t[:1] == "-" else t
+    if not d or not d.isascii() or not d.isdigit():
+        return None
+    d = d.lstrip("0") or "0"
+    if len(d) > 18:
+        raise DataError(f"{where}: a number of more than 18 digits")
+    return -int(d) if t[:1] == "-" else int(d)
+
+
 def read_lrat(path: str) -> Proof:
-    """Textual LRAT: `id lit … 0 hint … 0` adds a clause, `id d id … 0` deletes clauses; `c …` is a comment."""
+    """Textual LRAT: `id lit … 0 hint … 0` adds a clause, `id d id … 0` deletes clauses; `c …` is a comment. Numbers
+    are ASCII digits after an optional minus."""
     raw = _read(path)
     if b"\x00" in raw[:4096] or raw[:1] in (b"a", b"d"):      # binary LRAT starts each step with the byte 'a' or 'd'
         raise DataError(f"{path}: binary LRAT; write the proof as text (e.g. CaDiCaL --lrat --binary=false)")
@@ -1328,14 +1341,14 @@ def read_lrat(path: str) -> Proof:
             continue
         where = f"{path}, line {k}"
         if len(toks) >= 2 and toks[1] == "d":
-            if toks[-1] != "0" or not all(t.isdigit() and t.isascii() for t in toks[2:]):
+            nums = [_lrat_int(t, where) for t in toks[:1] + toks[2:]]
+            if None in nums or len(nums) < 2 or nums[-1] != 0 or min(nums[:-1]) < 1:
                 raise DataError(f"{where}: a deletion is 'id d id … 0'")
-            out.append(("d", tuple(int(t) for t in toks[2:-1])))
+            out.append(("d", tuple(nums[1:-1])))
         else:
-            try:
-                nums = [int(t) for t in toks]
-            except ValueError:
-                raise DataError(f"{where}: an LRAT line is integers, 'id lit … 0 hint … 0'") from None
+            nums = [_lrat_int(t, where) for t in toks]
+            if None in nums:
+                raise DataError(f"{where}: an LRAT line is integers, 'id lit … 0 hint … 0'")
             if len(nums) < 3 or nums[0] < 1 or nums[-1] != 0 or nums.count(0) != 2:
                 raise DataError(f"{where}: an added clause is 'id lit … 0 hint … 0' (two zeros)")
             z = nums.index(0)

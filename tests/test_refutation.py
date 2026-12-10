@@ -131,6 +131,69 @@ class Spoiled(unittest.TestCase):
         self.assertIn("binary LRAT", str(cm.exception))
 
 
+class Limits(unittest.TestCase):
+    """Found while porting to Rust: nothing bounded the formula or the check, and read_lrat read numbers with int()."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="exactfig-ref-")
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_the_size_of_the_formula_is_counted_before_it_is_written(self):
+        for args in [("ap", [3], 2, 9), ("ap", [1], 3, 7), ("ap", [2, 5, 1], 3, 12), ("ap", [9], 2, 5),
+                     ("schur", [], 3, 14), ("schur", [], 2, 9, True), ("schur", [], 4, 1)]:
+            self.assertEqual(R.formula_size(*args), len(R.formula(*args)), args)
+        # 1..5000 in 64 colours, one-term progressions: 1.6e9 clauses, which the old code tried to build in memory
+        with self.assertRaises(ValueError) as cm:
+            R.formula("ap", [1], 64, 5000)
+        self.assertIn(f"more than {R.MAX_FORMULA}", str(cm.exception))
+
+    def test_the_check_stops_after_its_budget(self):
+        # a long clause (x(1,0) a thousand times, then x(1,1), x(1,2)) used as a hint by every later step: each step is
+        # a few bytes and makes the check read the whole clause, so the work grew as (file size)^2
+        n, r = 14, 3
+        cl = R.formula("schur", [], r, n)
+
+        def x(i, c):
+            return (i - 1) * r + c + 1
+        pair = next(i + 1 for i, t in enumerate(cl) if sorted(t) == sorted((-x(1, 2), -x(2, 2))))
+        top = len(cl)
+        st = [("a", top + 1, (x(1, 0),) * 1000 + (x(1, 1), x(1, 2)), (1,))]
+        st += [("a", top + 2 + s, (x(1, 0), x(1, 1), -x(2, 2)), (top + 1, pair)) for s in range(50)]
+        with self.assertRaises(ValueError) as cm:       # within the budget: only the missing empty clause
+            R.check_lrat(cl, st, n * r)
+        self.assertIn("never adds the empty clause", str(cm.exception))
+        old = R.MAX_CHECK_WORK
+        R.MAX_CHECK_WORK = 20_000
+        try:
+            with self.assertRaises(ValueError) as cm:
+                R.check_lrat(cl, st, n * r)
+            self.assertIn("looks at more than 20000 literals", str(cm.exception))
+            self.assertIn("proof step 20 ", str(cm.exception))
+        finally:
+            R.MAX_CHECK_WORK = old
+
+    def lrat(self, text):
+        p = os.path.join(self.dir, "p.lrat")
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return steps(p)
+
+    def test_numbers_are_ascii_and_at_most_18_digits(self):
+        self.assertEqual(self.lrat("50 007 -0003 0 1 0\n"),
+                         [("a", 50, (7, -3), (1,))])
+        self.assertEqual(self.lrat("50 d 3 4 0\n51 d 0\n"), [("d", (3, 4)), ("d", ())])
+        for line, words in [("50 \u0663 0 1 0", "integers"), ("50 +5 0 1 0", "integers"), ("50 1_0 0 1 0", "integers"),
+                            ("50 - 0 1 0", "integers"), ("50 5 0 1 0 " + "1" * 19, "more than 18 digits"),
+                            ("50 d " + "7" * 5000 + " 0", "more than 18 digits"), ("x d 3 0", "a deletion is"),
+                            ("0 d 3 0", "a deletion is"), ("0 d", "a deletion is"), ("5 d", "a deletion is"), ("50 d 0 3 0", "a deletion is"), ("50 d -3 0", "a deletion is"),
+                            ("50 d \u0663 0", "a deletion is")]:
+            with self.assertRaises(io.DataError, msg=line) as cm:
+                self.lrat(line + "\n")
+            self.assertIn(words, str(cm.exception), line)
+
+
 class Figure(unittest.TestCase):
     def test_recipe_renders_and_states_its_steps(self):
         with open(os.path.join(ROOT, "examples", "recipes", "schur-3-refutation.json"), encoding="utf-8") as fh:

@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- **Rust port: `data.refutation`**, with the `lrat` reader of `dataio`. The gallery's S(3) = 13 refutation comes out with
+  the same pixels; 300 random recipes over eight proofs (the gallery's, W(2;3) = 9 and W(2;4) = 35 from CaDiCaL, a
+  flipped literal, no empty clause, a clause repeating a literal 20,000 times, deletions of clauses still needed, a RAT
+  step) and 150 random or damaged files give the same result or message as Python, and so did 1,800 recipes and 9,000
+  files more on three other seeds.
+
+- **Fixed: nothing bounded the formula of `data.refutation`**, which is built in memory before the proof is read: 1..5000
+  in 64 colours with one-term progressions is 1.6 billion clauses. The clauses are counted first and a formula above
+  MAX_FORMULA = 4,000,000 is refused by name (the bound `data.circuit_refutation` already had, now shared).
+
+- **Fixed: the LRAT check could take time quadratic in the size of the proof**: a long clause used as a hint by many
+  short steps is read in full each time (a 64 MB proof could keep it busy for days). The check stops once it has looked
+  at MAX_CHECK_WORK = 500,000,000 literals, each added clause and each hint clause counted in full; real proofs look at
+  about 50 per step (tests/test_refutation.py).
+
+- **Fixed: the LRAT reader read numbers with int()**, which takes the digits of other scripts, `+`, and `_` between
+  digits, and stopped with int()'s own ValueError on a deletion id of more than 4300 digits. Numbers are ASCII digits
+  after an optional minus now, at most 18 of them (leading zeros skipped); a deletion's own id is checked too, and a 0
+  inside its list of ids is refused.
+
+- **Fixed: a short proof stretched over many columns counted each clause once per column**; a slice is counted once
+  now, with the same pixels.
+
 - **Rust port: `data.circuit`**, with the `circuit` reader of `dataio`. Truth tables are words of 64 inputs. The three
   gallery pictures come out with the same pixels; 300 random recipes over ten circuits (the gallery's MOD_3, the
   majority of 3, parity on 8 and 20 inputs, a dead gate, no gate, random ones on 6 and 10 inputs, one past the new limit)
