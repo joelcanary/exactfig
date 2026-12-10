@@ -2,6 +2,7 @@
 
 pub mod annotate;
 pub mod bits;
+pub mod bounds;
 pub mod catalog;
 pub mod circuit;
 pub mod circuit_refutation;

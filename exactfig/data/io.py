@@ -387,6 +387,43 @@ def _table(text: str):
     return out
 
 
+_LINE_END = re.compile("\r\n|[\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")    # where str.splitlines() ends a line
+_WORD = re.compile(r"\S+")                                                        # a token of str.split()
+
+
+def _lines(text: str):
+    """text.splitlines(), one line at a time."""
+    i = 0
+    for m in _LINE_END.finditer(text):
+        yield text[i:m.start()]
+        i = m.end()
+    if i < len(text):
+        yield text[i:]
+
+
+def _table_head(text: str, rows: int, cells: int):
+    """The first `rows` rows of `_table(text)` as (line number, tokens, number of tokens), read one line at a time; the
+    tokens are None when there are more than `cells` of them. A file of millions of short lines is not listed whole,
+    nor a line of millions of cells split whole."""
+    out, sep = [], None
+    for i, ln in enumerate(_lines(text)):
+        ln = ln.split("#", 1)[0].strip()
+        if not ln:
+            continue
+        if not out:
+            sep = next((s for s in (",", ";", "\t") if s in ln), None)
+        if sep:
+            k = ln.count(sep) + 1
+            toks = [t.strip() for t in ln.split(sep)] if k <= cells else None
+        else:
+            k = sum(1 for _ in _WORD.finditer(ln))
+            toks = ln.split() if k <= cells else None
+        out.append((i + 1, toks, k))
+        if len(out) == rows:
+            break
+    return out
+
+
 def read_grid_csv(path: str) -> Grid:
     """A grid from a delimited text file (comma, semicolon, tab or spaces; '#' comments; empty/nan/NA missing)."""
     text = read_text(path)
@@ -1450,20 +1487,20 @@ class Bounds:
 def read_bounds(path: str) -> Bounds:
     """A table of exact values and bounds (see the module): first row the corner and the column labels, then one row
     per label, every row with as many cells as there are columns."""
-    rows = _table(read_text(path))
+    rows = _table_head(read_text(path), MAX_TABLE_SIDE + 2, MAX_TABLE_SIDE + 1)   # enough to see a table too large
     if len(rows) < 2:
         raise DataError(f"{path}: a bounds table needs a row of column labels and at least one row")
-    (_, head), body = rows[0], rows[1:]
-    if len(head) < 2:
+    (_, head, k), body = rows[0], rows[1:]
+    if k < 2:
         raise DataError(f"{path}, line {rows[0][0]}: the first row is the corner label and at least one column label")
-    corner, cols = head[0], head[1:]
-    if len(cols) > MAX_TABLE_SIDE or len(body) > MAX_TABLE_SIDE:
+    if k - 1 > MAX_TABLE_SIDE or len(body) > MAX_TABLE_SIDE:
         raise DataError(f"{path}: more than {MAX_TABLE_SIDE} rows or columns")
+    corner, cols = head[0], head[1:]
     out = []
-    for n, toks in body:
+    for n, toks, k in body:
         where = f"{path}, line {n}"
-        if len(toks) != len(cols) + 1:
-            raise DataError(f"{where}: {len(toks) - 1} cells, the first row has {len(cols)} column labels")
+        if k != len(cols) + 1:
+            raise DataError(f"{where}: {k - 1} cells, the first row has {len(cols)} column labels")
         cells = []
         for k, t in enumerate(toks[1:]):
             try:

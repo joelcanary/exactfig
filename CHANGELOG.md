@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **Rust port: `data.bounds`**, with the `bounds` reader of `dataio`, on integers of any size. The gallery's table of
+  van der Waerden numbers comes out with the same pixels; 300 random recipes over twelve tables (the gallery's, small
+  Ramsey numbers, every kind of cell with `≥`, `≤` and spaces, numbers of 300 and 4000 digits, a table that decreases,
+  64 columns, labels and cells refused) and 150 random or damaged files give the same result or message as Python, and
+  so did 3,000 recipes and 9,000 files more on three other seeds.
+
+- **Fixed: a bounds cell read the digits of every script.** The cell grammar used `\d` and int(), which take Arabic-Indic
+  or fullwidth digits, and some only on newer Pythons (U+10D40 and up are digits in Unicode 16, so Python 3.14 read a
+  cell that 3.12 refused); the figure then drew them as `?`. Digits are ASCII now, and the refusal quotes the cell with
+  ascii().
+
+- **Fixed: a bounds label passed the font check through upper()**, which turns the dotless i into I, the long s into S
+  and the sharp s into SS: the label was measured as one character and drawn as two. Labels are checked character by
+  character now (ASCII, in the font), and the label, the missing characters and a claim's unknown row or column are
+  quoted with ascii(), so a control character no longer reaches the message raw.
+
+- **Fixed: a bounds table was listed whole before its size was looked at**: a 4 MB file of a million short lines took
+  350 MB to refuse (a 64 MB one, several GB). The table is read one line at a time until it is known to be too large
+  (64 rows or columns), and a line's cells are counted before they are split; 29 MB for the same file.
+
 - **Rust port: `data.circuit_refutation`**, on the LRAT checker of `data.refutation`. The gallery's MOD_3 lower bound
   comes out with the same pixels; 300 random recipes over eight proofs (MOD_3 of the gallery, and three new ones from
   CaDiCaL in tests/data: parity of 3 inputs needs more than 1 gate, parity of 4 more than 2, the majority of 3 more than

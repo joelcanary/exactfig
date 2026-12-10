@@ -2501,6 +2501,157 @@ def write_circuit_refutations():
     print(f"{path}: {len(lines)} recipes, {bad} refused")
 
 
+BOUNDS_FILES = ["v-vdw.bounds", "v-ramsey.bounds", "v-mixed.bounds", "v-big.bounds", "v-long.bounds", "v-down.bounds",
+                "v-labels.bounds", "v-none.bounds", "v-wide.bounds", "v-sharp.bounds", "v-ctl.bounds", "v-bad.bounds"]
+PER_BOUNDS = 300
+# claims a recipe may state that no table holds, or that are not claims at all
+BOUNDS_ODD_CLAIMS = ["4:9", "a,b", "3,2:", "3,2:-", "3,2:abc", ";;", " ; ", "3,2:9;;", "3\x01,2:9", "3,2: >170",
+                     " 3 , 2 : 9 ", "3,,2:9", ",2:9", "3,2:1..0", "3,2:" + "9" * 4001, "3,2:" + "9" * 3990,
+                     "3,2:≥9", "3,2:9:9", "3,2:? ", "3,2:> =3", "3,2:0x9", "7,9:9", "3,2:+9", "3,2:9.0",
+                     "R,3:6", "A,1:3", "2\x7f,1:3", "3,2:" + "1" * 4004, "3,2:" + "1" * 4005]
+
+
+def bounds_files():
+    """name -> text of the tables data.bounds reads: the gallery's van der Waerden numbers, small Ramsey numbers
+    (symmetric), every kind of cell with `≥`, `≤` and spaces, numbers of 300 and 4000 digits, a table that decreases, labels
+    in every character the font has, a table of empty cells, 64 columns, and labels or cells refused."""
+    with open(os.path.join(ROOT, "gallery", "data", "vdw-numbers.bounds"), encoding="utf-8") as fh:
+        vdw = fh.read()
+    big = "9" * 4000
+    wide = ("C," + ",".join(str(k) for k in range(1, 65)) + "\n"
+            + "".join(f"{x}," + ",".join(str(x * k) for k in range(1, 65)) + "\n" for x in (1, 2)))
+    return {
+        "v-vdw.bounds": vdw,
+        "v-ramsey.bounds": "# small Ramsey numbers\nR,3,4,5\n3,6,9,14\n4,9,18,25\n5,14,25,43..46\n",
+        "v-mixed.bounds": "N\tA\tB\tC\n1\t3\t>= 5\t?\n2\t≤ 7\t-\t8 .. 9\n3\t<10\t≥11\t12\n4\t-2\t\t?\n",
+        "v-big.bounds": f"X,A,B\nP,{'1' + '0' * 300},>{'9' * 299}\nQ,{big},<{big}\n",
+        "v-long.bounds": "X;A\nP;1" + "0" * 300 + "\nQ;>" + "9" * 300 + "\n",
+        "v-down.bounds": "K;2;3\n3;9;8\n4;>50;49\n5;<60;?\n",
+        "v-labels.bounds": "# comment\nn/k (x),a-b,c+d,e:f\nr=1%,1,2,3\nwhy?!,3,4,<5\n'_*<>,?,-,6\n",
+        "v-none.bounds": "T,1,2\nA,-,-\nB,,\n",
+        "v-wide.bounds": wide,
+        "v-sharp.bounds": "T,ß,a\nA,1,2\n",
+        "v-ctl.bounds": "T,a\x01b\nA,1\n",
+        "v-bad.bounds": "T,1\nA,٣\n",
+    }
+
+
+def bounds_truth(name):
+    """(rows, columns, exact, bounded, [(row, column, cell text)]) of a table Python reads, else None."""
+    from exactfig.forge import bounds as B
+    try:
+        tab = dataio.read_bounds(os.path.join(DATA_BASE, name))
+    except dataio.DataError:
+        return None
+    kinds = [B.kind(c) for _, cells in tab.rows for c in cells if c is not None]
+    cells = [(lab, col, c[0]) for lab, row in tab.rows for col, c in zip(tab.cols, row) if c is not None]
+    bounded = len([k for k in kinds if k in ("lower", "upper", "range")])
+    return len(tab.rows), len(tab.cols), kinds.count("exact"), bounded, cells
+
+
+def bounds_claim(r, t):
+    """One claim on table t: a cell as the table states it, as the same integers written otherwise, or a wrong one."""
+    row, col, text = r.pick(t[4])
+    k = r.below(10)
+    if k < 6 or not text.isascii():
+        return f"{row},{col}:{text}"
+    if k == 6:
+        if text.startswith(">") and not text.startswith(">="):
+            return f" {row} , {col} : >={int(text[1:]) + 1} "
+        if text.startswith("<") and not text.startswith("<="):
+            return f"{row},{col}:<= {int(text[1:]) - 1}"
+        if text.lstrip("-").isdigit():
+            return f"{row},{col}:{text} .. {text}"
+        return f"{row},{col}:{text}"
+    if k == 7:
+        return f"{row},{col}:{r.pick(t[4])[2]}"
+    if k == 8:
+        return f"{row},{col}:{r.pick(['0', '?', '>0', '<0', '1..2', '-1'])}"
+    return r.pick([f"{row}x,{col}:{text}", f"{row},{col}x:{text}", f"{col},{row}:{text}"])
+
+
+def bounds_recipe(r, shas, truth):
+    """Mostly the counts and cells of the table (so it draws), else counts off by one, claims wrong or malformed, a
+    monotone or symmetric check the table fails, sizes that do not fit, other ramps and palettes."""
+    rec = recipe(r, "data.bounds")
+    p = rec["params"]
+    name = r.pick(BOUNDS_FILES + ["v-vdw.bounds", "v-ramsey.bounds", "v-mixed.bounds", "v-labels.bounds",
+                                  "v-long.bounds", "v-wide.bounds", "v-none.bounds"] * 3)
+    t = truth[name]
+    if t:
+        for key, v in zip(("rows", "columns", "exact", "bounded"), t[:4]):
+            k = r.below(20)
+            if k < 16:
+                p[key] = v
+            elif k == 16:
+                p[key] = v + r.pick([-1, 1])
+            else:
+                p.pop(key, None)
+    k = r.below(20)
+    if t and t[4] and k < 12:
+        p["claims"] = "; ".join(bounds_claim(r, t) for _ in range(1 + r.below(3)))
+    elif k < 15:
+        p["claims"] = r.pick(BOUNDS_ODD_CLAIMS)
+    else:
+        p.pop("claims", None)
+    if name in ("v-vdw.bounds", "v-ramsey.bounds") and r.below(2):
+        p["monotone"] = "both"
+    elif isinstance(p.get("monotone"), str) and r.below(2):
+        p["monotone"] = "none"
+    if isinstance(p.get("symmetric"), bool):
+        p["symmetric"] = r.below(20) == 0 or (name == "v-ramsey.bounds" and r.below(2) == 0)
+    if isinstance(p.get("text_size"), int) and not isinstance(p.get("text_size"), bool) and r.below(3):
+        p["text_size"] = r.pick([1, 1, 2])
+    if r.below(10) == 0:
+        rec["palette"] = r.pick(["mono4", "mf32"])
+    elif r.below(4):
+        rec["palette"] = "sci"
+    for key, usual in (("ramp", "cat"), ("grid_ramp", "grey"), ("text_ramp", "ink"), ("label_ramp", "paper")):
+        if isinstance(p.get(key), str) and r.below(3):
+            p[key] = usual
+    rec["size"] = r.pick([[320, 104], [320, 200], [480, 300], [640, 240], [2048, 120], [900, 400], [512, 160],
+                          [2048, 400]] * 3 + [[2048, 40], [170, 64], [100, 40], [8, 8], [1, 1]])
+    if isinstance(rec.get("scale"), int) and rec["size"][0] * rec["scale"] > 4096 and r.below(6):
+        rec["scale"] = 1
+    inp = {"path": name, "sha256": shas[name], "format": "bounds"}
+    k = r.below(30)
+    if k == 0:
+        del inp["format"]
+    elif k == 1:
+        inp["format"] = r.pick(["csv", "lrat"])
+    if "input" not in rec or r.below(12):
+        rec["input"] = inp
+    return rec
+
+
+def write_bounds():
+    r = SplitMix(0x5EED_0026)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        shas, truth = {}, {}
+        for name, text in bounds_files().items():
+            raw = text.encode()
+            with open(os.path.join(DATA_BASE, name), "wb") as fh:
+                fh.write(raw)
+            shas[name] = hashlib.sha256(raw).hexdigest()
+            truth[name] = bounds_truth(name)
+        lines = []
+        for _ in range(PER_BOUNDS):
+            rec = bounds_recipe(r, shas, truth)
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+            res = outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+    finally:
+        os.chdir(here)
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_bounds.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    bad = sum(1 for x in lines if "\terr:" in x)
+    print(f"{path}: {len(lines)} recipes, {bad} refused")
+
+
 def names():
     """Names that repr() quotes in different ways on different Pythons (U+10D41, new in Unicode 16), or that need an
     escape (a quote, DEL, NEL), in every message of a recipe that quotes a key, path, format, palette or colour."""
@@ -2573,6 +2724,7 @@ def main():
     write_circuits()
     write_refutations()
     write_circuit_refutations()
+    write_bounds()
     write_names()
 
 

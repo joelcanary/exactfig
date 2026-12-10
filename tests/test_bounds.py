@@ -118,6 +118,59 @@ class TestBounds(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "font has no"):
             B.check(self.read("K\\R,2\n3,9\n"), params())
 
+    def test_ascii_digits_and_drawable_labels(self):
+        # \d and int() took the digits of every script, some only on newer Pythons (U+10D40.. are digits in Unicode 16)
+        for bad in ("\u0663", "\uff15", ">\u0663", "1..\u0663", "\U00010d41", "\U00010d41..3"):
+            with self.assertRaisesRegex(ValueError, "is not an integer") as cm:
+                B.parse_cell(bad)
+            self.assertTrue(str(cm.exception).isascii(), str(cm.exception))
+        # upper() turns the dotless i into I, the long s into S and the sharp s into SS: these labels passed, and the
+        # sharp s was drawn as two letters in the room of one
+        for lab in ("\u0131", "\u017f", "\u00df", "A\u00e9"):
+            with self.assertRaisesRegex(ValueError, "font has no") as cm:
+                B.check(self.read(f"K,2\n{lab},9\n"), params())
+            self.assertNotIn(lab, str(cm.exception))
+        with self.assertRaisesRegex(ValueError, r"label 'A\\x01B': the 3.5 font has no \\x01 "):
+            B.check(self.read("K,2\nA\x01B,9\n"), params())
+        # a claim naming a row with a control character is quoted, not printed raw
+        with self.assertRaisesRegex(ValueError, r"^claim 3\\x01,2: the table has no row '3\\x01'$"):
+            B.check(self.read("K,2\n3,9\n"), params(claims="3\x01,2:9"))
+
+    def test_table_head_reads_what_table_reads(self):
+        import random
+        rnd = random.Random(26)
+        alphabet = ["a", "1", ",", ";", "\t", " ", "  ", "#", "\n", "\n", "\r", "\r\n", "\x0b", "\x0c", "\x1c", "\x1d",
+                    "\x1e", "\x85", "\u2028", "\u2029", "\u3000", "\xa0", "x"]
+        for _ in range(4000):
+            text = "".join(rnd.choice(alphabet) for _ in range(rnd.randrange(40)))
+            self.assertEqual(list(io._lines(text)), text.splitlines(), repr(text))
+            full = io._table(text)
+            for rows, cells in ((100, 100), (3, 2), (1, 1)):
+                head = io._table_head(text, rows, cells)
+                self.assertEqual([(n, k) for n, _, k in head], [(n, len(t)) for n, t in full[:rows]], repr(text))
+                self.assertEqual([t for _, t, _ in head], [t if len(t) <= cells else None for _, t in full[:rows]])
+
+    def test_large_files_are_not_listed_whole(self):
+        # a 4 MB table of a million short lines took 350 MB to refuse (every line listed and split before the size
+        # was looked at); the table is read until it is known to be too large now
+        import tracemalloc
+        cells = ",".join(["12"] * 1000000)
+        for text, why in (("a,1\n" + "x,1\n" * 1000000, "more than 64 rows or columns"),
+                          ("a," + cells + "\nx,1\n", "more than 64 rows or columns"),
+                          ("a,1\nx," + cells + "\n", "line 2: 1000000 cells, the first row has 1 column labels"),
+                          ("a 1\nx " + cells.replace(",", " ") + "\n", "line 2: 1000000 cells")):
+            p = os.path.join(self.dir, "big.bounds")
+            with open(p, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+            tracemalloc.start()
+            try:
+                with self.assertRaisesRegex(io.DataError, why):
+                    io.read_bounds(p)
+                peak = tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+            self.assertLess(peak, 8 * len(text), why)
+
     def test_render_alt_and_size(self):
         r = json.load(open(os.path.join(RECIPES, "vdw-numbers.json"), encoding="utf-8"))
         out = render(r, GALLERY)

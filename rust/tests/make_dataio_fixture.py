@@ -43,7 +43,7 @@ ODD_NAMES = ["data", "data.dat", ".csv", "..json", "a..csv", "a.b.npy", "tabla-�
 PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40,
        "frames-json": 90, "boards": 90, "boards3d": 90, "bfile": 90, "triangles": 90,
        "coloring": 90, "ecpoints": 90, "pratt": 90, "catalog": 90, "ppm": 110, "png": 90,
-       "instances": 160, "circuit": 150, "lrat": 150}
+       "instances": 160, "circuit": 150, "lrat": 150, "bounds": 150}
 RATIONAL_ODD = ["--3", "-3/-4", "+3", "3/", "/3", "1_0", "3/4/5", "--", "1/0", "-0/0", "0/7", "-0", "1.5", "\u0663",
                 "\uff15/2", "7" * 4001, "1/" + "3" * 3998, "6" * 4000, "3\u00b2", "\u22122"]
 BFILE_ODD = ["--2", "+3", "1.0", "1e3", "0x5", "\u0663", "1_0", "-", "007", "-0", "9" * 19, "-" + "9" * 18, "9" * 4001,
@@ -868,8 +868,67 @@ def lrat_file(r):
     return raw
 
 
+# cells a bounds table may hold: integers, bounds and ranges in every spelling the grammar takes, and what it refuses
+BOUNDS_ODD = ["٣", "５", "\U00010d41", "9.5", "> =3", ">  3", "1e3", "=9", "+9", "1_0", "0x9", "1..2..3", "3..2",
+              "5 ..6", "5.. 6", "5 . . 6", "--1", "-", "", "?", "??", ">", "<=", "..", "9" * 4004, "-" + "9" * 4003,
+              "9" * 4005, ">" + "9" * 4003, "1.." + "9" * 4002, "≥ 3", "≤-3", "≥3", "−" + "3",
+              "3²", ">= 3", "4　3"]
+BOUNDS_LABELS = ["R", "K/R", "n", "x" * 16, "x" * 17, "ß", "ı", "a\x01b", "#", "?", "(1)", "", "é" * 20]
+
+
+def bounds_cell(r):
+    k = r.below(12)
+    v = str(r.below(2000) - 100)
+    if k < 4:
+        return v
+    if k < 7:
+        return r.pick([">", ">=", "<", "<=", "≥", "≤", "> ", ">= "]) + v
+    if k < 9:
+        lo = r.below(300)
+        return f"{lo}{r.pick(['..', ' .. ', '.. '])}{lo + r.below(50) - 3}"
+    if k == 9:
+        return r.pick(["?", "-", ""])
+    return r.pick(BOUNDS_ODD)
+
+
+def bounds_file(r):
+    """A table of exact values and bounds: a corner and column labels, rows of a label and cells; now and then a cell
+    too many or too few, a duplicate or odd label, more than 64 rows or columns, comments and blank lines."""
+    end = r.pick(LINE_ENDS)
+    sep = r.pick([",", ",", ", ", ";", "\t", " ", "  "])
+    nrows = r.pick([0, 1, 2, 3, 4, 5, 6, 65, 66]) if r.below(8) == 0 else 1 + r.below(6)
+    ncols = r.pick([0, 1, 64, 65]) if r.below(10) == 0 else 1 + r.below(6)
+    odd = r.below(4) == 0
+    out = []
+    if r.below(4) == 0:
+        out.append(r.pick(["# a table", "#", "  # x,y", "# R,3,4"]))
+    head = [r.pick(BOUNDS_LABELS) if odd and r.below(4) == 0 else r.pick(["R", "K/R", "N"])]
+    head += [r.pick(BOUNDS_LABELS) if odd and r.below(8) == 0 else str(2 + j) for j in range(ncols)]
+    out.append(sep.join(head))
+    for i in range(nrows):
+        row = [r.pick(BOUNDS_LABELS) if odd and r.below(8) == 0 else str(3 + i)]
+        row += [bounds_cell(r) if (odd or r.below(6)) else str(r.below(99)) for _ in range(ncols)]
+        if r.below(12) == 0:
+            row.append(bounds_cell(r))
+        elif r.below(12) == 0 and len(row) > 1:
+            row.pop()
+        ln = sep.join(row)
+        if r.below(10) == 0:
+            ln += " # " + r.pick(["note", "1,2", ">9"])
+        out.append(ln)
+        if r.below(12) == 0:
+            out.append(r.pick(["", "   ", "#", "# 9"]))
+    return encode(r, end.join(out) + (end if r.below(3) else ""))
+
+
 def case(r, kind, i):
     """(shape, format, name, bytes)."""
+    if kind == "bounds":
+        raw = bounds_file(r)
+        if r.below(10) == 0:
+            raw = mutate(r, raw)
+        fmt = r.pick(["bounds"] * 6 + ["", "csv", "lrat"])
+        return "bounds", fmt, f"v{i:03d}{r.pick(['.bounds', '.txt', '.csv'])}", raw
     if kind == "lrat":
         raw = lrat_file(r)
         if r.below(10) == 0:
@@ -990,6 +1049,11 @@ def canonical(d):
             return ["none"] if ms is None else [str(len(ms))] + [",".join(map(str, m)) for m in ms]
         parts = (["instances", str(d.width), str(d.height)] + masks(d.truth) + masks(d.prediction)
                  + [meta(k, v) for k, v in d.meta.items()])
+    elif isinstance(d, io.Bounds):
+        def cell(c):
+            return "." if c is None else f"{c[0]}|{'' if c[1] is None else c[1]}|{'' if c[2] is None else c[2]}"
+        parts = (["bounds", d.corner, str(len(d.cols))] + list(d.cols)
+                 + [f"{lab}:" + ";".join(map(cell, cells)) for lab, cells in d.rows])
     elif isinstance(d, io.Proof):
         def j(v):
             return ",".join(map(str, v))

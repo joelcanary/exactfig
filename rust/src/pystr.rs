@@ -35,29 +35,42 @@ pub fn split_ws(s: &str) -> Vec<&str> {
 
 /// `s.splitlines()`: lines end at \n, \r, \r\n, \v, \f, \x1c, \x1d, \x1e, \x85, U+2028 or U+2029; no empty last line.
 pub fn splitlines(s: &str) -> Vec<&str> {
-    let mut out = Vec::new();
-    let mut start = 0;
-    let mut it = s.char_indices().peekable();
-    while let Some((i, c)) = it.next() {
-        let end = match c {
-            '\r' => {
-                if let Some(&(_, '\n')) = it.peek() {
-                    it.next();
-                    i + 2
-                } else {
-                    i + 1
+    lines(s).collect()
+}
+
+/// `s.splitlines()`, one line at a time (a file of millions of lines need not be listed whole).
+pub fn lines(s: &str) -> Lines<'_> {
+    Lines { s, pos: 0 }
+}
+
+/// The iterator of [`lines`].
+pub struct Lines<'a> {
+    s: &'a str,
+    pos: usize,
+}
+
+impl<'a> Iterator for Lines<'a> {
+    type Item = &'a str;
+
+    fn next(&mut self) -> Option<&'a str> {
+        let rest = &self.s[self.pos..];
+        if rest.is_empty() {
+            return None;
+        }
+        for (i, c) in rest.char_indices() {
+            let len = match c {
+                '\r' if rest[i + 1..].starts_with('\n') => 2,
+                '\r' | '\n' | '\x0b' | '\x0c' | '\x1c' | '\x1d' | '\x1e' | '\u{85}' | '\u{2028}' | '\u{2029}' => {
+                    c.len_utf8()
                 }
-            }
-            '\n' | '\x0b' | '\x0c' | '\x1c' | '\x1d' | '\x1e' | '\u{85}' | '\u{2028}' | '\u{2029}' => i + c.len_utf8(),
-            _ => continue,
-        };
-        out.push(&s[start..i]);
-        start = end;
+                _ => continue,
+            };
+            self.pos += i + len;
+            return Some(&rest[..i]);
+        }
+        self.pos = self.s.len();
+        Some(rest)
     }
-    if start < s.len() {
-        out.push(&s[start..]);
-    }
-    out
 }
 
 /// Digits with single underscores between them (Python's numeric literal rule); the digits without the underscores.

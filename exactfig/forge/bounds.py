@@ -29,13 +29,20 @@ from .annotate import FONT, _text, text_width
 KINDS = ("lower", "exact", "range", "upper")          # their order along the ramp
 NAMES = {"exact": "EXACT", "lower": "LOWER BOUND", "upper": "UPPER BOUND", "range": "RANGE", "unknown": "UNKNOWN"}
 MAX_DIGITS = 4000
-_CELL = re.compile(r"(?P<exact>-?\d+)|(?P<op>>=|<=|>|<) ?(?P<b>-?\d+)|(?P<lo>-?\d+) ?\.\. ?(?P<hi>-?\d+)|(?P<q>\?)")
+_CELL = re.compile(r"(?P<exact>-?[0-9]+)|(?P<op>>=|<=|>|<) ?(?P<b>-?[0-9]+)|(?P<lo>-?[0-9]+) ?\.\. ?(?P<hi>-?[0-9]+)"
+                   r"|(?P<q>\?)")                # ASCII digits: \d and int() take those of every script
+
+
+def _shown(s: str) -> str:
+    """`s` as ascii() writes it, without the quotes: plain text stays as it is, a control character is escaped."""
+    return ascii(s)[1:-1]
 
 
 def parse_cell(tok: str):
     """One cell: None (empty or `-`), or (text, lo, hi), the integers lo ≤ x ≤ hi it allows, None for an open end.
     `9` is exact; `>170` allows 171 and up, `>=171` too; `<46` and `<=45` allow up to 45; `43..46` is a range; `?` is
-    unknown. `≥`, `≤` are read as `>=`, `<=`; one space may follow the sign or surround `..`, no other."""
+    unknown. `≥`, `≤` are read as `>=`, `<=`; one space may follow the sign or surround `..`, no other. Digits
+    are ASCII."""
     t = tok.strip().replace("≥", ">=").replace("≤", "<=")
     if t in ("", "-"):
         return None
@@ -43,7 +50,7 @@ def parse_cell(tok: str):
         raise ValueError(f"a cell of more than {MAX_DIGITS} digits")
     m = _CELL.fullmatch(t)
     if not m:
-        raise ValueError(f"cell {tok!r} is not an integer, a bound (>n, >=n, <n, <=n), a range a..b, ? or -")
+        raise ValueError(f"cell {ascii(tok)} is not an integer, a bound (>n, >=n, <n, <=n), a range a..b, ? or -")
     t = t.replace(" ", "")                     # the text drawn: `> 170` is shown as `>170`
     if m["exact"]:
         v = int(m["exact"])
@@ -84,10 +91,10 @@ def parse_claims(text: str) -> list:
         rc, sep, cell = item.partition(":")
         parts = [x.strip() for x in rc.split(",")]
         if not sep or len(parts) != 2 or not all(parts):
-            raise ValueError(f"claim {item!r}: write row,column:cell, e.g. 5,3:>2173")
+            raise ValueError(f"claim {ascii(item)}: write row,column:cell, e.g. 5,3:>2173")
         c = parse_cell(cell)
         if c is None:
-            raise ValueError(f"claim {item!r}: the cell is empty")
+            raise ValueError(f"claim {ascii(item)}: the cell is empty")
         out.append((parts[0], parts[1], c))
     return out
 
@@ -100,10 +107,12 @@ def check(tab, p) -> dict:
     if p["columns"] and len(cols) != p["columns"]:
         raise ValueError(f"the table has {len(cols)} columns, the recipe states {p['columns']}")
     for lab in [tab.corner] + list(cols) + [r[0] for r in rows]:
-        bad = sorted({ch for ch in lab.upper() if ch not in FONT})
+        # character by character: upper() turns some letters into others, or into two (dotless i into I, sharp s into
+        # SS), which the font would draw wider than the label was measured
+        bad = sorted({ch for ch in lab if not (ch.isascii() and ch.upper() in FONT)})
         if bad:
-            raise ValueError(f"label {lab!r}: the 3×5 font has no {' '.join(bad)} (letters, digits and . , : - + / ( ) "
-                             f"= % ' ! ? < > _ * # only)")
+            raise ValueError(f"label {ascii(lab)}: the 3×5 font has no {' '.join(map(_shown, bad))} (letters, digits "
+                             f"and . , : - + / ( ) = % ' ! ? < > _ * # only)")
     counts = {k: 0 for k in NAMES}
     for _, cells in rows:
         for c in cells:
@@ -140,8 +149,8 @@ def check(tab, p) -> dict:
         ri = next((i for i, (lab, _) in enumerate(rows) if lab == r), None)
         cj = next((j for j, lab in enumerate(cols) if lab == c), None)
         if ri is None or cj is None:
-            raise ValueError(f"claim {r},{c}: the table has no {'row' if ri is None else 'column'} "
-                             f"{r if ri is None else c!r}")
+            raise ValueError(f"claim {_shown(r)},{_shown(c)}: the table has no {'row' if ri is None else 'column'} "
+                             f"{ascii(r if ri is None else c)}")
         got = rows[ri][1][cj]
         if got is None or got[1:] != want[1:]:
             raise ValueError(f"claim {r},{c}:{want[0]}: the table says {got[0] if got else 'nothing'} there")

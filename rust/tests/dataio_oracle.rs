@@ -94,6 +94,23 @@ fn canonical(d: &Data) -> String {
                 parts.extend(b.cells.iter().map(|(x, y, z)| format!("{x},{y},{z}")));
             }
         }
+        Data::Bounds(b) => {
+            let cell = |c: &Option<exactfig::forge::bounds::Cell>| match c {
+                None => ".".to_string(),
+                Some(c) => {
+                    let end =
+                        |v: &Option<exactfig::bigint::BigInt>| v.as_ref().map_or(String::new(), |v| v.to_string());
+                    format!("{}|{}|{}", c.text, end(&c.lo), end(&c.hi))
+                }
+            };
+            parts = vec!["bounds".into(), b.corner.clone(), b.cols.len().to_string()];
+            parts.extend(b.cols.iter().cloned());
+            parts.extend(
+                b.rows
+                    .iter()
+                    .map(|(lab, cells)| format!("{lab}:{}", cells.iter().map(cell).collect::<Vec<_>>().join(";"))),
+            );
+        }
         Data::Proof(p) => {
             parts = vec!["proof".into(), p.steps.len().to_string()];
             parts.extend(p.steps.iter().map(|s| {
@@ -176,7 +193,7 @@ fn data_files_read_as_python_reads_them() {
         }
         n += 1;
     }
-    assert!(n >= 2190, "only {n} files");
+    assert!(n >= 2340, "only {n} files");
     assert!(
         bad.is_empty(),
         "{} of {n} differ:\n{}",

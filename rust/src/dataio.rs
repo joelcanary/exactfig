@@ -8,8 +8,9 @@
 //! data, never code: the .npy header is read by a small grammar, nothing is evaluated, and sizes are capped.
 
 use crate::bigint::BigInt;
+use crate::forge::bounds::{parse_cell, Cell};
 use crate::json::{self, Json, ParseError};
-use crate::pystr::{py_ascii, py_float, split_ws, splitlines, strip};
+use crate::pystr::{is_space, py_ascii, py_float, split_ws, splitlines, strip};
 use crate::rational::Rational;
 use std::collections::{BTreeMap, HashMap};
 
@@ -108,6 +109,8 @@ pub enum Data {
     Circuit(Circuit),
     /// An LRAT proof in file order (`io.Proof`).
     Proof(Proof),
+    /// A table of exact values and bounds (`io.Bounds`).
+    Bounds(Bounds),
 }
 
 /// A decoded picture: width, height and RGBA8 bytes, row 0 at the top (`io.Image`).
@@ -154,6 +157,7 @@ pub fn formats(shape: &str) -> &'static [&'static str] {
         "primes" => &["pratt"],
         "circuit" => &["circuit"],
         "proof" => &["lrat"],
+        "bounds" => &["bounds"],
         "patterns" => &["catalog"],
         "image" => &["png", "ppm"],
         "instances" => &["instances"],
@@ -218,6 +222,7 @@ pub fn load_bytes(path: &str, raw: &[u8], shape: &str, fmt: &str) -> Result<Data
         ("instances", "instances") => read_instances(path, raw).map(Data::Instances),
         ("circuit", "circuit") => read_circuit(path, raw).map(Data::Circuit),
         ("proof", "lrat") => read_lrat(path, raw).map(Data::Proof),
+        ("bounds", "bounds") => read_bounds(path, raw).map(Data::Bounds),
         _ => Err(format!(
             "{path}: {} cannot hold {shape} data (use one of {})",
             crate::pystr::py_ascii(fmt),
@@ -1993,6 +1998,120 @@ pub fn read_lrat(path: &str, raw: &[u8]) -> Result<Proof, String> {
         return Err(format!("{path}: no proof step"));
     }
     Ok(Proof { steps })
+}
+
+// ------------------------------------------------------------------------------------------------ bounds tables
+
+/// Rows and columns of a bounds table, and the longest label.
+pub const MAX_TABLE_SIDE: usize = 64;
+pub const MAX_LABEL: usize = 16;
+
+/// A table of exact values and bounds (`io.Bounds`): the corner label, the column labels, and the rows (label, cells),
+/// a cell None where the table has no entry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Bounds {
+    pub corner: String,
+    pub cols: Vec<String>,
+    pub rows: Vec<(String, Vec<Option<Cell>>)>,
+}
+
+type HeadRow = (usize, Option<Vec<String>>, usize);
+
+/// `io._table_head`: the first `rows` rows of `table(text)` as (line number, tokens, number of tokens), read one line
+/// at a time; the tokens are None when there are more than `cells` of them.
+fn table_head(text: &str, rows: usize, cells: usize) -> Vec<HeadRow> {
+    let mut out: Vec<HeadRow> = Vec::new();
+    let mut sep = None;
+    for (i, ln) in crate::pystr::lines(text).enumerate() {
+        let ln = strip(ln.split('#').next().unwrap());
+        if ln.is_empty() {
+            continue;
+        }
+        if out.is_empty() {
+            sep = [',', ';', '\t'].into_iter().find(|s| ln.contains(*s));
+        }
+        let (k, toks) = match sep {
+            Some(s) => {
+                let k = ln.matches(s).count() + 1;
+                (
+                    k,
+                    (k <= cells).then(|| ln.split(s).map(|t| strip(t).to_string()).collect()),
+                )
+            }
+            None => {
+                let k = ln.split(is_space).filter(|t| !t.is_empty()).count();
+                (
+                    k,
+                    (k <= cells).then(|| split_ws(ln).into_iter().map(String::from).collect()),
+                )
+            }
+        };
+        out.push((i + 1, toks, k));
+        if out.len() == rows {
+            break;
+        }
+    }
+    out
+}
+
+/// `io.read_bounds`: the first row is the corner and the column labels, then one row per label, every row with as
+/// many cells as there are columns.
+pub fn read_bounds(path: &str, raw: &[u8]) -> Result<Bounds, String> {
+    let text = text(raw, path)?;
+    let rows = table_head(&text, MAX_TABLE_SIDE + 2, MAX_TABLE_SIDE + 1); // enough to see a table too large
+    if rows.len() < 2 {
+        return Err(format!(
+            "{path}: a bounds table needs a row of column labels and at least one row"
+        ));
+    }
+    let (n0, head, k0) = &rows[0];
+    if *k0 < 2 {
+        return Err(format!(
+            "{path}, line {n0}: the first row is the corner label and at least one column label"
+        ));
+    }
+    if k0 - 1 > MAX_TABLE_SIDE || rows.len() - 1 > MAX_TABLE_SIDE {
+        return Err(format!("{path}: more than {MAX_TABLE_SIDE} rows or columns"));
+    }
+    let head = head.as_ref().expect("at most MAX_TABLE_SIDE + 1 tokens");
+    let (corner, cols) = (head[0].clone(), head[1..].to_vec());
+    let mut out = Vec::with_capacity(rows.len() - 1);
+    for (n, toks, k) in &rows[1..] {
+        let at = format!("{path}, line {n}");
+        if *k != cols.len() + 1 {
+            return Err(format!(
+                "{at}: {} cells, the first row has {} column labels",
+                k - 1,
+                cols.len()
+            ));
+        }
+        let toks = toks.as_ref().expect("as many tokens as the head");
+        let mut cells = Vec::with_capacity(cols.len());
+        for (j, t) in toks[1..].iter().enumerate() {
+            cells.push(parse_cell(t).map_err(|e| format!("{at}, column {}: {e}", j + 1))?);
+        }
+        out.push((toks[0].clone(), cells));
+    }
+    let labels = std::iter::once(&corner).chain(&cols).chain(out.iter().map(|r| &r.0));
+    for lab in labels {
+        if lab.chars().count() > MAX_LABEL {
+            let head: String = lab.chars().take(20).collect();
+            return Err(format!(
+                "{path}: label {} is longer than {MAX_LABEL} characters",
+                py_ascii(&head)
+            ));
+        }
+    }
+    let rows_seen: std::collections::HashSet<&String> = out.iter().map(|r| &r.0).collect();
+    let cols_seen: std::collections::HashSet<&String> = cols.iter().collect();
+    if rows_seen.len() != out.len() || cols_seen.len() != cols.len() {
+        return Err(format!("{path}: two rows or two columns have the same label"));
+    }
+    Ok(Bounds {
+        corner,
+        cols,
+        rows: out,
+    })
 }
 
 #[cfg(test)]
