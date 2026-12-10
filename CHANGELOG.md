@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Rust port: `data.circuit_refutation`**, on the LRAT checker of `data.refutation`. The gallery's MOD_3 lower bound
+  comes out with the same pixels; 300 random recipes over eight proofs (MOD_3 of the gallery, and three new ones from
+  CaDiCaL in tests/data: parity of 3 inputs needs more than 1 gate, parity of 4 more than 2, the majority of 3 more than
+  2; a flipped literal, no empty clause, a RAT step, a clause repeating a literal 20,000 times) give the same result or
+  message as Python, and so did 1,800 recipes more on three other seeds.
+
+- **Fixed: a short proof stretched over many columns counted each clause once per column** in
+  `data.circuit_refutation` too; a slice is counted once now, with the same pixels.
+
 - **Rust port: `data.refutation`**, with the `lrat` reader of `dataio`. The gallery's S(3) = 13 refutation comes out with
   the same pixels; 300 random recipes over eight proofs (the gallery's, W(2;3) = 9 and W(2;4) = 35 from CaDiCaL, a
   flipped literal, no empty clause, a clause repeating a literal 20,000 times, deletions of clauses still needed, a RAT

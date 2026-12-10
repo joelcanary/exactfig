@@ -131,14 +131,21 @@ def circuit_refutation(seed, pal, w, h, p, data) -> Canvas:
     mark = mark[len(mark) // 2]
     mark_w = max(1, w // 128)
     cols = w - 2 * mark_w
-    counts = [[[0, 0, 0] for _ in range(s)] for _ in range(cols)]
+    counts, last = [], None
     total = len(added)
     for b in range(cols):                                         # each column: its slice of the proof, at least one
         j0 = b * total // cols                                    # clause, so a short proof is stretched, not striped
-        for lits in added[j0:max(j0 + 1, (b + 1) * total // cols)]:
+        j1 = max(j0 + 1, (b + 1) * total // cols)
+        if (j0, j1) == last:                                      # stretched: the clause of the column before, counted
+            counts.append(counts[-1])                             # once (a long clause is not recounted per column)
+            continue
+        last = (j0, j1)
+        cnt = [[0, 0, 0] for _ in range(s)]
+        for lits in added[j0:j1]:
             for l in lits:
                 v = abs(l)
-                counts[b][gate[v] - 1][kind[v]] += 1
+                cnt[gate[v] - 1][kind[v]] += 1
+        counts.append(cnt)
     cv = Canvas(w, h, pal)
     if p["background"]:
         cv.rect(0, 0, w - 1, h - 1, pal.ramp(p["background"])[0])

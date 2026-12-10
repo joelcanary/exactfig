@@ -2391,6 +2391,116 @@ def write_refutations():
     print(f"{path}: {len(lines)} recipes, {bad} refused")
 
 
+CIRCUIT_PROOFS = ["c-mod3.lrat", "c-par3.lrat", "c-par4.lrat", "c-maj3.lrat", "c-flip.lrat", "c-short.lrat",
+                  "c-long.lrat", "c-rat.lrat"]
+PER_CIRCUIT_REFUTATIONS = 300
+
+
+def circuit_proof_files():
+    """name -> text of the proofs data.circuit_refutation reads: four from CaDiCaL (MOD_3 of the gallery, parity of 3
+    and 4 inputs, majority of 3), and three spoilt copies of the parity-of-4 one (a flipped literal, no empty clause, a
+    RAT step) and one whose first added clause repeats a literal 20,000 times (stretched over many columns)."""
+    def read(*parts):
+        with open(os.path.join(ROOT, *parts), encoding="utf-8") as fh:
+            return fh.read()
+    par4 = read("tests", "data", "circuit-par4-s2.lrat")
+    lines = [l.split() for l in par4.splitlines() if l.strip()]
+    first = lines[0]
+    z = first.index("0")
+    rest = [" ".join(t) for t in lines[1:]]
+    flip = [" ".join([first[0], str(-int(first[1]))] + first[2:])] + rest
+    rat = [" ".join(first[:z + 1] + ["-" + first[z + 1]] + first[z + 2:])] + rest
+    top = int(first[0])                                 # the first new id: the formula has top - 1 clauses
+
+    def shift(t):
+        if t[1] == "d":
+            return [str(int(t[0]) + 1), "d"] + [str(int(v) + (int(v) >= top)) for v in t[2:-1]] + ["0"]
+        nums = [int(v) for v in t]
+        zz = nums.index(0)
+        return ([str(nums[0] + 1)] + [str(v) for v in nums[1:zz + 1]]
+                + [str(v + (v >= top)) for v in nums[zz + 1:-1]] + ["0"])
+    long = [f"{top} " + " ".join(["1"] * 20000) + " 2 3 4 5 6 0 1 0"] + [" ".join(shift(t)) for t in lines]
+    return {"c-mod3.lrat": read("gallery", "data", "circuit-mod3-1-n3-s3.lrat"),
+            "c-par3.lrat": read("tests", "data", "circuit-par3-s1.lrat"), "c-par4.lrat": par4,
+            "c-maj3.lrat": read("tests", "data", "circuit-maj3-s2.lrat"), "c-flip.lrat": "\n".join(flip) + "\n",
+            "c-short.lrat": "\n".join(" ".join(t) for t in lines[:-1]) + "\n",
+            "c-long.lrat": "\n".join(long) + "\n", "c-rat.lrat": "\n".join(rat) + "\n"}
+
+
+CIRCUIT_CLAIMS = {"c-mod3.lrat": ("mod 3 1", 3, 3), "c-par3.lrat": ("parity", 3, 1), "c-par4.lrat": ("parity", 4, 2),
+                  "c-maj3.lrat": ("threshold 2", 3, 2), "c-flip.lrat": ("parity", 4, 2),
+                  "c-short.lrat": ("parity", 4, 2), "c-long.lrat": ("parity", 4, 2), "c-rat.lrat": ("parity", 4, 2)}
+CIRCUIT_ODD_CLAIMS = [("mod 3 2", 3, 3), ("mod 3 1", 3, 2), ("mod 3 1", 4, 3), ("parity", 3, 2), ("parity", 4, 1),
+                      ("table e8", 3, 2), ("table 96", 3, 1), ("table 69", 3, 1), ("threshold 2", 3, 3),
+                      ("parity", 12, 64), ("parity", 12, 1), ("parity", 1, 1), ("parity", 0, 2), ("parity", 3, 0),
+                      ("", 3, 1), ("majority", 3, 2), ("table 1ff", 3, 1), ("mod 3 \u0661", 3, 3),
+                      ("threshold 9", 3, 2), ("table 0x96", 3, 1), ("parity", 10, 4), ("parity", 6, 9)]
+
+
+def circuit_refutation_recipe(r, shas):
+    """Mostly the claim each proof proves, else a neighbouring, malformed or oversized claim, a wrong step count, sizes
+    that do not fit, other ramps and palettes."""
+    rec = recipe(r, "data.circuit_refutation")
+    p = rec["params"]
+    name = r.pick(CIRCUIT_PROOFS + ["c-mod3.lrat", "c-par3.lrat", "c-par4.lrat", "c-maj3.lrat", "c-long.lrat"] * 2)
+    spec, n, s = CIRCUIT_CLAIMS[name] if r.below(10) < 8 else r.pick(CIRCUIT_ODD_CLAIMS)
+    p.update(function=spec, inputs=n, gates=s)
+    for key in ("inputs", "gates"):
+        if r.below(20) == 0:
+            del p[key]
+    if r.below(8) == 0:
+        p["steps"] = r.pick([0, 1, 4, 5, 43, 44, 677, 78])
+    elif isinstance(p.get("steps"), int) and not isinstance(p.get("steps"), bool):
+        p["steps"] = 0
+    if r.below(10) == 0:
+        rec["palette"] = r.pick(["mono4", "mf32"])
+    elif r.below(3):
+        rec["palette"] = "sci"
+    if r.below(4) == 0:
+        p["background"] = r.pick(["", "ink", "paper", "seq", "cat"])
+    for key, usual in (("ramp", "cyc"), ("mark_ramp", "paper")):
+        if isinstance(p.get(key), str):
+            p[key] = r.pick(["cyc", "cat", "seq", "grey", "paper", "all", "div"]) if r.below(6) == 0 else usual
+    rec["size"] = r.pick([[512, 96], [512, 112], [512, 96], [300, 90], [7, 5], [3, 40], [4, 9], [1, 1], [64, 48],
+                          [2048, 40], [900, 300], [2048, 6], [130, 18]])
+    inp = {"path": name, "sha256": shas[name], "format": "lrat"}
+    k = r.below(30)
+    if k == 0:
+        del inp["format"]
+    elif k == 1:
+        inp["format"] = r.pick(["json", "circuit"])
+    if "input" not in rec or r.below(12):
+        rec["input"] = inp
+    return rec
+
+
+def write_circuit_refutations():
+    r = SplitMix(0x5EED_0025)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        shas = {}
+        for name, text in circuit_proof_files().items():
+            raw = text.encode()
+            with open(os.path.join(DATA_BASE, name), "wb") as fh:
+                fh.write(raw)
+            shas[name] = hashlib.sha256(raw).hexdigest()
+        lines = []
+        for _ in range(PER_CIRCUIT_REFUTATIONS):
+            rec = circuit_refutation_recipe(r, shas)
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+            res = outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+    finally:
+        os.chdir(here)
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_circuit_refutation.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    bad = sum(1 for x in lines if "\terr:" in x)
+    print(f"{path}: {len(lines)} recipes, {bad} refused")
+
+
 def names():
     """Names that repr() quotes in different ways on different Pythons (U+10D41, new in Unicode 16), or that need an
     escape (a quote, DEL, NEL), in every message of a recipe that quotes a key, path, format, palette or colour."""
@@ -2462,6 +2572,7 @@ def main():
     write_instances()
     write_circuits()
     write_refutations()
+    write_circuit_refutations()
     write_names()
 
 

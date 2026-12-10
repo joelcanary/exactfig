@@ -4787,7 +4787,7 @@
    "generator": {
     "name": "data.circuit_refutation",
     "version": "1",
-    "code_sha256": "955025df349b6b40af0d1816197a26a07b1346914e8981c7a68ee53ba343712d"
+    "code_sha256": "b0dffe0839750d12300aad0cb9cd8bd939a0212f1bf7a400e7e58d7c8a286ae3"
    },
    "tool": {
     "name": "exactfig",
@@ -7626,5 +7626,5 @@
    ]
   }
  },
- "manifest_sha256": "3d6f6f6e77f5a485976b054653b2b84236f33c998cd8e3587d830018aba1b00b"
+ "manifest_sha256": "cbdeffe3f40ab5015bcfcaffb36fa2899cbd3acb4a7e09958e2b4efc4714b9c7"
 }

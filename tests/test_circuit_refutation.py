@@ -146,5 +146,20 @@ class TestCircuitRefutation(unittest.TestCase):
             CR.formula(1, 1, 1)
 
 
+
+class SmallProofs(unittest.TestCase):
+    """Three more proofs from CaDiCaL 3.0.1 (`cadical --lrat=true --binary=false` on the formula exactfig writes):
+    parity of 3 inputs needs more than 1 gate, parity of 4 more than 2, the majority of 3 more than 2."""
+
+    def test_each_proves_its_claim_and_not_one_gate_more(self):
+        for f, spec, n, s in [("circuit-par3-s1.lrat", "parity", 3, 1), ("circuit-par4-s2.lrat", "parity", 4, 2),
+                              ("circuit-maj3-s2.lrat", "threshold 2", 3, 2)]:
+            st = io.load(os.path.join(DATA, f), "proof", "lrat").steps
+            cl, nv, _, _ = CR.formula(n, s, target(spec, n))
+            self.assertGreater(check_lrat(cl, st, nv), 0, f)
+            cl, nv, _, _ = CR.formula(n, s + 1, target(spec, n))      # satisfiable: no proof may check
+            with self.assertRaises(ValueError, msg=f):
+                check_lrat(cl, st, nv)
+
 if __name__ == "__main__":
     unittest.main()
