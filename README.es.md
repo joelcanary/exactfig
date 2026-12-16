@@ -459,7 +459,7 @@ posterior), que la tabla es simétrica (`symmetric`, para R(s, t) = R(t, s)), y 
 
 **`data.enclosures`** dibuja encierros certificados, los números que una prueba asistida por ordenador solo conoce dentro de una bola
 |z − c| ≤ r (un test de Krawczyk, una cuadratura validada): `"format": "enclosures"`, una línea `etiqueta, re, im, radio` por bola,
-con decimales exactos (`-6.7688`, `3.88e-46`) leídos como fracciones. Antes de dibujar, exactfig comprueba de forma exacta que ninguna
+con decimales exactos en cifras ASCII (`-6.7688`, `3.88e-46`) leídos como fracciones. Antes de dibujar, exactfig comprueba de forma exacta que ninguna
 bola contiene el 0, que se libra de él por al menos `min_digits` cifras decimales, que las cotas que cita un pie (`claims`,
 `etiqueta:>=30.35; …`) valen para todo valor de la bola y que cada bola queda a menos de una tolerancia de un valor publicado
 (`agrees`, `etiqueta:re,im,tol; …`). Cada bola es una barra en escala log10 de r a |c|, con las cifras por las que se libra del 0.
@@ -781,7 +781,7 @@ de GIF y APNG, LZW incluido: 300 animaciones aleatorias dan los bytes GIF y los 
 fabricados o dañados, los mismos fotogramas o el mismo error), `palette` (OKLab en los dos
 sentidos, las tres paletas incluidas reconstruidas hasta el hexadecimal, el color más cercano: 2.320 casos), y `pxmath` y
 `canvas` (ruido, Worley, autómatas, fractales, curvas, tramado, disco de Poisson, todas las primitivas de dibujo, el
-sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Cuarenta
+sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Cuarenta y un
 generadores ya van de la receta al PNG o al GIF: `render` con los esquemas cerrados de `registry`, los ocho de `forge.*`
 (baldosas de piedra, terreno y cueva, bichos, gemas, árboles, cielos, Julia), seis de `math.*` (`domain`, `logistic`,
 `ulam`, `modmult`, `fourier`, y `sandpile` con el orden exacto de su grupo, sobre enteros de cualquier tamaño de
@@ -802,12 +802,14 @@ declarada, 64 entradas por palabra de máquina, y dibujado por profundidad), `da
 1..n no se puede colorear, comprobada por propagación unitaria inversa contra la fórmula que exactfig escribe desde la
 afirmación), `data.circuit_refutation` (una prueba LRAT de que ningún circuito de s puertas calcula una
 función, comprobada igual contra la fórmula de la afirmación), `data.bounds` (una tabla de valores exactos y cotas
-sobre enteros de cualquier tamaño, comprobada en orden, simetría y las casillas que cita un pie), los lectores de `dataio` (CSV, PGM, NPY y JSON, secuencias de rejillas, tableros, cajas, b-files, triángulos,
+sobre enteros de cualquier tamaño, comprobada en orden, simetría y las casillas que cita un pie), `data.enclosures`
+(bolas certificadas |z − c| ≤ r en fracciones exactas, comprobadas: que excluyen el 0 por las cifras declaradas, y
+contra las cotas y los valores publicados que cita un pie), los lectores de `dataio` (CSV, PGM, NPY y JSON, secuencias de rejillas, tableros, cajas, b-files, triángulos,
 coloraciones, puntos de curvas, certificados de Pratt, catálogos de patrones, imágenes PNG y PPM, máscaras de
-instancias, circuitos, pruebas LRAT y tablas de cotas, a los mismos valores y con los mismos mensajes: 2.340 ficheros al azar o dañados) y la triangulación de Delaunay exacta de `scatter`, `draw.annotate` con `compose`, que apila cualquiera de
+instancias, circuitos, pruebas LRAT, tablas de cotas y bolas certificadas, a los mismos valores y con los mismos mensajes: 2.490 ficheros al azar o dañados) y la triangulación de Delaunay exacta de `scatter`, `draw.annotate` con `compose`, que apila cualquiera de
 ellos en capas, y siete animaciones, `anim.life`, `anim.wave`, `anim.lorenz`, `anim.diffuse`, `anim.epicycles`,
 `anim.frames` (rejillas calculadas fuera, por Lean por ejemplo) y `anim.dependent3d`, escritas en GIF (los mismos bytes que Python) o APNG.
-Sus 63 piezas de la galería dan los píxeles del manifiesto, y 5.924 recetas al azar,
+Sus 64 piezas de la galería dan los píxeles del manifiesto, y 6.224 recetas al azar,
 más de un tercio de ellas inválidas a propósito, dan los mismos píxeles o el mismo mensaje de error que Python. Rust va de 3 a 50 veces más rápido en la galería y unas 100 veces en un coloreado de dominio grande
 (`cargo run --release --example render -- receta.json salida.png`, con `--base DIR` para la carpeta de los ficheros de
 entrada). Los bytes del

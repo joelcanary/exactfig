@@ -120,6 +120,66 @@ class TestEnclosures(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, ">=v or <=v"):
             E.check(rows, params(claims="A:=5"))
 
+    def test_ascii_digits_and_exponent_length(self):
+        # `\d` took the digits of other scripts (Arabic-Indic three read as 3); int() of a long exponent failed with a
+        # message of its own, which depends on the Python version
+        for bad in ("\u0663", "1.\u0665", "1e\u0662", "\U00010d41"):
+            with self.assertRaisesRegex(ValueError, "not a decimal number", msg=ascii(bad)):
+                E.parse_decimal(bad)
+        for bad in ("1e" + "0" * 5000, "1e-" + "0" * 7, "1e+1000000"):
+            with self.assertRaisesRegex(ValueError, "exponent of .* is beyond", msg=bad[:12]):
+                E.parse_decimal(bad)
+        self.assertEqual(E.parse_decimal("1e000005"), Fraction(10 ** 5))
+
+    def test_sci_against_float_format(self):
+        # sci writes exactly what format(float(q), ".ng") writes, wherever the float is exact (a dyadic fraction or a
+        # small integer); and it writes values a float cannot hold
+        import random
+        rnd = random.Random(27)
+        for _ in range(4000):
+            num = rnd.randrange(-(2 ** 53), 2 ** 53) // 10 ** rnd.randrange(0, 16)     # exact in a double
+            q = Fraction(num, 2 ** rnd.randrange(0, 60))
+            for n in (1, 3, 6, 10):
+                self.assertEqual(E.sci(q, n), format(float(q), f".{n}g"), (q, n))
+        for q, n, want in ((Fraction(10) ** 400 * 2, 3, "2e+400"), (Fraction(1, 10 ** 400), 3, "1e-400"),
+                           (Fraction(-3, 10 ** 330), 6, "-3e-330"), (Fraction(99999, 10 ** 5), 3, "1"),
+                           (Fraction(125, 1000), 2, "0.12"), (Fraction(135, 1000), 2, "0.14"),
+                           (Fraction(1, 10 ** 4), 3, "0.0001"), (Fraction(1, 10 ** 5), 3, "1e-05")):
+            self.assertEqual(E.sci(q, n), want, (q, n))
+
+    def test_huge_and_tiny_values_in_messages(self):
+        # float() of these overflowed (OverflowError instead of the message) or wrote 0
+        with self.assertRaisesRegex(ValueError, r"radius 2e\+400 around 1e\+400\+0i contains 0"):
+            E.check([("A", Fraction(10) ** 400, Fraction(0), 2 * Fraction(10) ** 400)], params())
+        with self.assertRaisesRegex(ValueError, r"radius 4e-400 around 1e-400-3e-400i contains 0"):
+            E.check([("A", Fraction(1, 10 ** 400), -Fraction(3, 10 ** 400), Fraction(4, 10 ** 400))], params())
+        rows = [("A", Fraction(3), Fraction(4), Fraction(1, 10 ** 6))]
+        with self.assertRaisesRegex(ValueError, r"not within 1e-07 of 1e\+500\+0i"):
+            E.check(rows, params(agrees="A:1e500,0,1e-7"))
+
+    def test_claim_message_keeps_the_value(self):
+        # with the sign written ≥ the message dropped the first digit of the bound (text[2:] of "≥31" is "1")
+        rows = [("A", Fraction(3), Fraction(4), Fraction(1, 10 ** 6))]
+        for claim in ("A:\u226531", "A:>=31", "A: >= 31"):
+            with self.assertRaisesRegex(ValueError, r"satisfies \|z\| >= 31$", msg=claim):
+                E.check(rows, params(claims=claim))
+        with self.assertRaisesRegex(ValueError, r"satisfies \|z\| <= 4\.5$"):
+            E.check(rows, params(claims="A:\u22644.5"))
+
+    def test_labels_character_by_character(self):
+        # upper() turned sharp s into SS and dotless i into I, both in the font: the label was accepted and drawn wider
+        # than it was measured
+        for lab in ("\u00df", "\u0131", "a\u0131b", "A\x01"):
+            with self.assertRaisesRegex(ValueError, "font has no", msg=ascii(lab)):
+                E.check([(lab, Fraction(3), Fraction(4), Fraction(1, 10))], params())
+
+    def test_reader_reads_line_by_line(self):
+        # a file of many short lines is not listed whole before it is measured
+        with self.assertRaisesRegex(io.DataError, "more than 256 enclosures"):
+            self.read("A, 1, 0, 1e-3\n" * 200000)
+        with self.assertRaisesRegex(io.DataError, "7 fields"):
+            self.read("A, 1, 0, 1e-3, 5, 6, 7\n")
+
     def test_render_alt_and_size(self):
         with open(os.path.join(RECIPES, "hodge-residues.json"), encoding="utf-8") as fh:
             r = json.load(fh)

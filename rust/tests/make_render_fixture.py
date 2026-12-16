@@ -2652,6 +2652,181 @@ def write_bounds():
     print(f"{path}: {len(lines)} recipes, {bad} refused")
 
 
+ENCL_FILES = ["w-hodge.enclosures", "w-small.enclosures", "w-huge.enclosures", "w-big.enclosures",
+              "w-zero.enclosures", "w-touch.enclosures", "w-many.enclosures", "w-labels.enclosures",
+              "w-one.enclosures", "w-sharp.enclosures", "w-ctl.enclosures", "w-bad.enclosures"]
+PER_ENCL = 300
+# claims and agreements a recipe may state that no file holds, or that are not claims at all
+ENCL_ODD_CLAIMS = ["A", "A:", ":>=1", ";;", " ; ", "A:=5", "A:> =5", "A:>=", "A:>= ", "A:>=x", "A:>=\u0663",
+                   "A:\u22655", "A:\u2264 5", "A:>=1e2000", "A:>=" + "9" * 4001, "Q:>=1", "A:>=1;Q:<=2",
+                   "A:>=1\n2", "A\x01:>=1", "\u00df:>=1", "A:>=  5", "A:<=-1", "A:>=-1"]
+ENCL_ODD_AGREES = ["A", "A:3,4", "A:3,4,5,6", "A:3,4,0", "A:3,4,-1e-3", "A:x,4,1", "Q:1,0,1", "A:3,4,1e2000",
+                   "\u00df:1,0,1", "A:3 ,4 , 1", ";", "A:,,"]
+
+
+def encl_files():
+    """name -> text of the balls data.enclosures reads: the gallery's residues, small balls, the extremes of the
+    exponent and of the digits, a ball that contains 0 and one that touches it, many rows, labels in every character
+    the font has, a ball that misses 0 by exactly one digit, and labels or numbers refused."""
+    with open(os.path.join(ROOT, "gallery", "data", "hodge-residues.enclosures"), encoding="utf-8") as fh:
+        hodge = fh.read()
+    many = "".join(f"M{k}, {(-1) ** k * (k + 1)}.{k * 7 % 10}e{k % 9 - 4}, {k % 5 - 2}e-{k % 3}, {1 + k % 9}e-{3 + k}\n"
+                   for k in range(40))
+    return {
+        "w-hodge.enclosures": hodge,
+        "w-small.enclosures": "A, 3, 4, 1e-6\nB, -2, 0, 1e-1\n",
+        "w-huge.enclosures": "H, 1e1000, 0, 1e-1000\nT, 1e-998, -1e-998, 1e-1000\n",
+        "w-big.enclosures": f"P, {'9' * 4000}e1000, -{'1' * 3999}, 1e-1000\nQ, 0.{'3' * 3999}, 0, 1e-999\n",
+        "w-zero.enclosures": "A, 3, 4, 1e-6\nZ, 1e-3, 0, 2e-3\n",
+        "w-touch.enclosures": "E, 3, 4, 5\n",
+        "w-many.enclosures": many,
+        "w-labels.enclosures": "n/k (x), 1, 0, 1e-3\nwhy?!, 0, -2, 1e-5\n'_*<>, 1e5, 1e5, 1\nA, 7, -24, 2.5e-8\n",
+        "w-one.enclosures": "A, 10, 0, 1\nB, 0, -99, 1\n",
+        "w-sharp.enclosures": "\u00df, 1, 0, 1e-3\n",
+        "w-ctl.enclosures": "a\x01b, 1, 0, 1e-3\n",
+        "w-bad.enclosures": "A, \u0663, 0, 1e-3\n",
+    }
+
+
+def encl_truth(name):
+    """(rows, [(label, re text, im text, log10 |c|, log10 r, digits)]) of a file Python reads, else None."""
+    from exactfig.forge import enclosures as E
+    try:
+        data = dataio.read_enclosures(os.path.join(DATA_BASE, name))
+    except dataio.DataError:
+        return None
+    with open(os.path.join(DATA_BASE, name), encoding="utf-8") as fh:
+        toks = {t[0]: t for _, t, _ in dataio._table_head(fh.read(), dataio.MAX_ENCLOSURES, 4)}
+    out = []
+    for lab, re_, im, r in data.rows:
+        c2 = E.norm2(re_, im)
+        d = E.digits_missed(c2, r) if c2 > r * r else None
+        out.append((lab, toks[lab][1], toks[lab][2], E._log10(c2) / 2, E._log10(r), d))
+    return len(data.rows), out
+
+
+def encl_claim(r, t):
+    """A claim on one ball: true (a power of ten below |c| − r or above |c| + r), false, in every spelling."""
+    lab, _, _, lc, lr, d = r.pick(t[1])
+    L = int(lc // 1)
+    k = r.below(10)
+    ge, le = r.pick([">=", ">=", ">=", ">= ", ">=", "\u2265"]), r.pick(["<=", "<=", "<=", "<= ", "<=", "\u2264"])
+    if k < 4:
+        return f"{lab}:{ge}1e{L - 1}"
+    if k < 7:
+        return f"{lab}:{le}1e{L + 2}"
+    if k == 7:
+        return f"{lab}:{ge}1e{L + 1}"
+    if k == 8:
+        return f" {lab} : {le}{r.pick(['1e' + str(L - 1), '0', '-1', '0.5'])} "
+    return f"{lab}:{ge}{r.pick(['0', '-5', '1e-2000'.replace('2000', '999')])}"
+
+
+def encl_agree(r, t):
+    """An agreement with one ball: its own centre within a tolerance above the radius (holds) or below it (fails), or
+    a centre moved by a power of ten."""
+    lab, re_t, im_t, lc, lr, d = r.pick(t[1])
+    R = int(lr // 1)
+    k = r.below(10)
+    if k < 5:
+        return f"{lab}:{re_t},{im_t},1e{R + 1 + r.below(3)}"
+    if k < 7:
+        return f"{lab}:{re_t},{im_t},1e{R - 1}"
+    if k < 9:
+        return f"{lab}: {re_t} , {im_t} , 1e{int(lc // 1) + 2}"
+    return f"{lab}:{r.pick(['0', '1e5'])},{im_t},1e{R + 2}"
+
+
+def encl_recipe(r, shas, truth):
+    """Mostly the count of the file and true claims (so it draws), else counts off by one, a digit floor too high,
+    claims and agreements wrong or malformed, sizes that do not fit, other ramps and palettes."""
+    rec = recipe(r, "data.enclosures")
+    p = rec["params"]
+    name = r.pick(ENCL_FILES + ["w-hodge.enclosures", "w-small.enclosures", "w-many.enclosures",
+                                "w-labels.enclosures", "w-huge.enclosures", "w-one.enclosures"] * 3)
+    t = truth[name]
+    if t:
+        k = r.below(20)
+        if k < 14:
+            p["rows"] = t[0]
+        elif k < 16:
+            p["rows"] = t[0] + r.pick([-1, 1])
+        else:
+            p.pop("rows", None)
+        ds = [row[5] for row in t[1] if row[5] is not None]
+        k = r.below(10)
+        if ds and k < 5:
+            p["min_digits"] = min(ds) - r.below(2)
+        elif ds and k == 5:
+            p["min_digits"] = min(ds) + 1
+        elif k < 9:
+            p.pop("min_digits", None)
+    k = r.below(20)
+    if t and k < 14:
+        p["claims"] = "; ".join(encl_claim(r, t) for _ in range(1 + r.below(3)))
+    elif k < 16:
+        p["claims"] = r.pick(ENCL_ODD_CLAIMS)
+    else:
+        p.pop("claims", None)
+    k = r.below(20)
+    if t and k < 10:
+        p["agrees"] = "; ".join(encl_agree(r, t) for _ in range(1 + r.below(2)))
+    elif k < 13:
+        p["agrees"] = r.pick(ENCL_ODD_AGREES)
+    else:
+        p.pop("agrees", None)
+    if isinstance(p.get("text_size"), int) and not isinstance(p.get("text_size"), bool) and r.below(3):
+        p["text_size"] = r.pick([1, 1, 2])
+    if r.below(10) == 0:
+        rec["palette"] = r.pick(["mono4", "mf32"])
+    elif r.below(4):
+        rec["palette"] = "sci"
+    for key, usual in (("ramp", "seq"), ("grid_ramp", "grey"), ("label_ramp", "paper")):
+        if isinstance(p.get(key), str) and r.below(3):
+            p[key] = usual
+    rec["size"] = r.pick([[400, 144], [480, 300], [640, 480], [900, 640], [2048, 600], [900, 400], [512, 320],
+                          [1200, 800]] * 3 + [[360, 120], [2048, 120], [2048, 40], [170, 64], [100, 40], [8, 8], [1, 1]])
+    if isinstance(rec.get("scale"), int) and rec["size"][0] * rec["scale"] > 4096 and r.below(6):
+        rec["scale"] = 1
+    inp = {"path": name, "sha256": shas[name], "format": "enclosures"}
+    k = r.below(30)
+    if k == 0:
+        del inp["format"]
+    elif k == 1:
+        inp["format"] = r.pick(["csv", "bounds"])
+    if "input" not in rec or r.below(12):
+        rec["input"] = inp
+    return rec
+
+
+def write_enclosures():
+    r = SplitMix(0x5EED_0027)
+    here = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        shas, truth = {}, {}
+        for name, text in encl_files().items():
+            raw = text.encode()
+            with open(os.path.join(DATA_BASE, name), "wb") as fh:
+                fh.write(raw)
+            shas[name] = hashlib.sha256(raw).hexdigest()
+            truth[name] = encl_truth(name)
+        lines = []
+        for _ in range(PER_ENCL):
+            rec = encl_recipe(r, shas, truth)
+            text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+            res = outcome(rec, DATA_BASE)
+            assert "\t" not in text and "\n" not in res, (text, res)
+            lines.append(f"{text}\t{res}")
+    finally:
+        os.chdir(here)
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_enclosures.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    bad = sum(1 for x in lines if "\terr:" in x)
+    print(f"{path}: {len(lines)} recipes, {bad} refused")
+
+
 def names():
     """Names that repr() quotes in different ways on different Pythons (U+10D41, new in Unicode 16), or that need an
     escape (a quote, DEL, NEL), in every message of a recipe that quotes a key, path, format, palette or colour."""
@@ -2725,6 +2900,7 @@ def main():
     write_refutations()
     write_circuit_refutations()
     write_bounds()
+    write_enclosures()
     write_names()
 
 

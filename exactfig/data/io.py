@@ -1531,16 +1531,16 @@ class Enclosures:
 
 def read_enclosures(path: str) -> Enclosures:
     """Certified balls (see the module): `label, re, im, radius` per line, exact decimals, a positive radius."""
-    rows = _table(read_text(path))
+    rows = _table_head(read_text(path), MAX_ENCLOSURES + 1, 4)    # enough to see a file too long
     if not rows:
         raise DataError(f"{path}: no enclosures")
     if len(rows) > MAX_ENCLOSURES:
         raise DataError(f"{path}: more than {MAX_ENCLOSURES} enclosures")
     out = []
-    for n, toks in rows:
+    for n, toks, k in rows:
         where = f"{path}, line {n}"
-        if len(toks) != 4:
-            raise DataError(f"{where}: {len(toks)} fields; write label, re, im, radius")
+        if k != 4:
+            raise DataError(f"{where}: {k} fields; write label, re, im, radius")
         lab = toks[0]
         if not lab or len(lab) > MAX_LABEL or ":" in lab:
             raise DataError(f"{where}: the label must have 1 to {MAX_LABEL} characters and no ':'")

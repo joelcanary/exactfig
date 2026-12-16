@@ -431,7 +431,7 @@ are coloured by kind (Okabe–Ito by default) and carry their value in the 3×5 
 
 **`data.enclosures`** draws certified enclosures, the numbers a computer-assisted proof knows only inside a ball
 |z − c| ≤ r (a Krawczyk test, a validated quadrature): `"format": "enclosures"`, one line `label, re, im, radius` per ball,
-exact decimals (`-6.7688`, `3.88e-46`) read as fractions. Before drawing, exactfig checks exactly that every ball excludes
+exact decimals in ASCII digits (`-6.7688`, `3.88e-46`) read as fractions. Before drawing, exactfig checks exactly that every ball excludes
 0, that it misses 0 by at least `min_digits` decimal digits, that the bounds a caption quotes (`claims`, `label:>=30.35;
 …`) hold for every value in the ball, and that each ball lies within a tolerance of a published value (`agrees`,
 `label:re,im,tol; …`). Each ball is a bar on a log10 axis from r to |c|, with the number of digits it misses 0 by.
@@ -739,7 +739,7 @@ random animations give Python's GIF bytes and frames, and 1,227 files, crafted o
 error), `palette` (OKLab both ways, the three built-in palettes rebuilt to the
 hex, the nearest colour: 2,320 cases), and `pxmath` and `canvas` (noise, Worley, automata, fractals, curves, dithering,
 Poisson disc, every drawing primitive, shading and outline: 4,203 cases, among them 120 random drawings compared pixel for
-pixel). Forty generators run from recipe to PNG or GIF: `render` with the closed schemas of `registry`, the eight of
+pixel). Forty-one generators run from recipe to PNG or GIF: `render` with the closed schemas of `registry`, the eight of
 `forge.*` (stone, terrain and cave tiles, critters, gems, trees, skies, Julia), six of `math.*` (`domain`, `logistic`,
 `ulam`, `modmult`, `fourier`, and `sandpile` with its exact group order, on integers of any size from `bigint`), the
 two that draw data, `data.field` and `data.scatter`, with their input files pinned by SHA-256, `data.dependent` and `data.dependent3d` (boards
@@ -758,15 +758,17 @@ machine word, and drawn by depth), `data.refutation` (an LRAT proof that 1..n ca
 unit propagation against the formula exactfig writes from the claim), `data.circuit_refutation` (an LRAT proof that no
 circuit of s gates computes a function, checked the same way against the formula of the claim), `data.bounds` (a table
 of exact values and bounds on integers of any size, checked for order, symmetry and the cells a caption states),
+`data.enclosures` (certified balls |z − c| ≤ r in exact fractions, checked to exclude 0 by the digits stated and against
+the bounds and published values a caption quotes),
 the readers of `dataio` (CSV, PGM, NPY and JSON, sequences of grids, boards, boxes,
 b-files, triangles, colourings, points of curves, Pratt certificates, catalogues of patterns, PNG and PPM pictures and
-instance masks, circuits, LRAT proofs and tables of bounds, to the same values and the same messages: 2,340
+instance masks, circuits, LRAT proofs, tables of bounds and certified balls, to the same values and the same messages: 2,490
 random or damaged
 files) and the exact Delaunay
 triangulation of `scatter`, `draw.annotate` with `compose`, which stacks any of them as layers, and seven animations,
 `anim.life`, `anim.wave`, `anim.lorenz`, `anim.diffuse`, `anim.epicycles`, `anim.frames` (grids computed
-elsewhere, by Lean for instance) and `anim.dependent3d`, written as GIF (the same bytes as Python's) or APNG. Their 63 gallery assets give
-the pixels of the manifest, and 5,924 random recipes, more than a third of them invalid
+elsewhere, by Lean for instance) and `anim.dependent3d`, written as GIF (the same bytes as Python's) or APNG. Their 64 gallery assets give
+the pixels of the manifest, and 6,224 random recipes, more than a third of them invalid
 on purpose, give the same pixels or the same error message as Python. Rust is 3 to
 50 times faster on the gallery and about 100 times on a large domain colouring
 (`cargo run --release --example render -- recipe.json out.png`, with `--base DIR` for the folder of the input files). The PNG bytes differ

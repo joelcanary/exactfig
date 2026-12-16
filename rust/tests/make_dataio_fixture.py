@@ -43,7 +43,7 @@ ODD_NAMES = ["data", "data.dat", ".csv", "..json", "a..csv", "a.b.npy", "tabla-�
 PER = {"grid-csv": 130, "points-csv": 110, "pgm": 110, "npy": 130, "grid-json": 100, "points-json": 100, "misc": 40,
        "frames-json": 90, "boards": 90, "boards3d": 90, "bfile": 90, "triangles": 90,
        "coloring": 90, "ecpoints": 90, "pratt": 90, "catalog": 90, "ppm": 110, "png": 90,
-       "instances": 160, "circuit": 150, "lrat": 150, "bounds": 150}
+       "instances": 160, "circuit": 150, "lrat": 150, "bounds": 150, "enclosures": 150}
 RATIONAL_ODD = ["--3", "-3/-4", "+3", "3/", "/3", "1_0", "3/4/5", "--", "1/0", "-0/0", "0/7", "-0", "1.5", "\u0663",
                 "\uff15/2", "7" * 4001, "1/" + "3" * 3998, "6" * 4000, "3\u00b2", "\u22122"]
 BFILE_ODD = ["--2", "+3", "1.0", "1e3", "0x5", "\u0663", "1_0", "-", "007", "-0", "9" * 19, "-" + "9" * 18, "9" * 4001,
@@ -921,8 +921,72 @@ def bounds_file(r):
     return encode(r, end.join(out) + (end if r.below(3) else ""))
 
 
+# numbers an enclosures file may hold: plain decimals of every shape the grammar takes, extremes, and what it refuses
+ENCL_ODD = ["٣", "1.٥", "1e٢", "\U00010d41", "1.", ".5", "1e", "1e2000", "1e1001", "1e1000", "1e-1000",
+            "1e+000005", "1e000005", "1e-0000005", "0x9", "nan", "inf", "-", "", "1_0", "1,5", "--1", "+-1", "9" * 4001,
+            "9" * 4000, "1." + "9" * 3999, "9" * 4000 + "e1000", "0", "-0", "+0.0", "1e-46", "3.88e-46", "1E2",
+            "１", "1 .5", "1e 5", "−1"]
+ENCL_LABELS = ["A", "D35 I34", "x" * 16, "x" * 17, "a:b", "ß", "ı", "a\x01b", "é", "?!", "(1)", "n/k", "1E5", "é" * 20]
+
+
+def encl_num(r):
+    k = r.below(10)
+    if k < 7:
+        s = r.pick(["", "-", "+"]) if r.below(4) == 0 else r.pick(["", "-"])
+        ip = str(r.below(10 ** r.below(6)))
+        fp = "" if r.below(3) == 0 else "." + "".join(str(r.below(10)) for _ in range(1 + r.below(12)))
+        ex = "" if r.below(2) else r.pick(["e", "E"]) + r.pick(["", "-", "+"]) + str(r.below(60))
+        return s + ip + fp + ex
+    if k < 9:
+        return r.pick(["1e-300", "1e300", "5e-1000", "2e1000", "1" + "0" * 300, "0.000001", "3.88e-46", "-7e-999"])
+    return r.pick(ENCL_ODD)
+
+
+def encl_radius(r):
+    k = r.below(10)
+    if k < 6:
+        return f"{1 + r.below(999)}e-{r.below(80)}"
+    if k < 8:
+        return r.pick(["1e-3", "0.5", "1e-1000", "5e-12", "1e2", "1e1000"])
+    return r.pick(["0", "-1e-3", "-0", "0.0"] + ENCL_ODD[:8])
+
+
+def enclosures_file(r):
+    """Certified balls, one per line: a label and three decimals; now and then a field too many or too few, an odd or
+    duplicate label, more than 256 lines, numbers out of range or malformed, comments and blank lines."""
+    end = r.pick(LINE_ENDS)
+    sep = r.pick([",", ",", ", ", ";", "\t", " "])
+    n = r.pick([0, 1, 256, 257, 300]) if r.below(10) == 0 else 1 + r.below(8)
+    odd = r.below(4) == 0
+    out = []
+    if r.below(4) == 0:
+        out.append(r.pick(["# balls", "#", "  # A, 1, 0, 1e-3"]))
+    for i in range(n):
+        lab = r.pick(ENCL_LABELS) if odd and r.below(4) == 0 else f"B{i}"
+        if odd and r.below(10) == 0 and i:
+            lab = "B0"
+        row = [lab, encl_num(r), encl_num(r), encl_radius(r)]
+        if r.below(15) == 0:
+            row.append(encl_num(r))
+        elif r.below(15) == 0:
+            row.pop()
+        ln = sep.join(row)
+        if r.below(10) == 0:
+            ln += " # " + r.pick(["note", "1,2", "x"])
+        out.append(ln)
+        if r.below(12) == 0:
+            out.append(r.pick(["", "   ", "#", "# 9"]))
+    return encode(r, end.join(out) + (end if r.below(3) else ""))
+
+
 def case(r, kind, i):
     """(shape, format, name, bytes)."""
+    if kind == "enclosures":
+        raw = enclosures_file(r)
+        if r.below(10) == 0:
+            raw = mutate(r, raw)
+        fmt = r.pick(["enclosures"] * 6 + ["", "csv", "bounds"])
+        return "enclosures", fmt, f"w{i:03d}{r.pick(['.enclosures', '.txt', '.csv'])}", raw
     if kind == "bounds":
         raw = bounds_file(r)
         if r.below(10) == 0:
@@ -1049,6 +1113,10 @@ def canonical(d):
             return ["none"] if ms is None else [str(len(ms))] + [",".join(map(str, m)) for m in ms]
         parts = (["instances", str(d.width), str(d.height)] + masks(d.truth) + masks(d.prediction)
                  + [meta(k, v) for k, v in d.meta.items()])
+    elif isinstance(d, io.Enclosures):
+        def hx(q):          # hexadecimal: str() refuses integers of more than 4300 digits, hex() has no limit
+            return ("-" if q < 0 else "") + format(abs(q.numerator), "x") + "/" + format(q.denominator, "x")
+        parts = ["enclosures", str(len(d.rows))] + [f"{lab}:{hx(re_)}|{hx(im)}|{hx(r)}" for lab, re_, im, r in d.rows]
     elif isinstance(d, io.Bounds):
         def cell(c):
             return "." if c is None else f"{c[0]}|{'' if c[1] is None else c[1]}|{'' if c[2] is None else c[2]}"

@@ -371,7 +371,7 @@ pub const BG_RAMPS: [&str; 17] = [
 ];
 
 /// The generators of the Python package that the Rust port does not have yet (so the message can say so).
-pub const NOT_PORTED: [&str; 2] = ["data.enclosures", "music.piece"];
+pub const NOT_PORTED: [&str; 1] = ["music.piece"];
 
 /// The kind of a generator that is not ported yet ("image", "animation" or "midi"), so that a layer naming one is
 /// refused as Python refuses it.
@@ -1065,6 +1065,26 @@ pub fn all() -> Vec<Generator> {
             size: (320, 200),
             max_size: 2048,
             draw: Draw::Data("bounds", forge::bounds::bounds),
+        },
+        Generator {
+            name: "data.enclosures",
+            version: "1",
+            kind: "image",
+            params: vec![
+                ("rows", P::int(0, 0, 256)),
+                ("min_digits", P::int(0, 0, 10000)),
+                ("claims", P::text("", 4000)),
+                ("agrees", P::text("", 4000)),
+                ("text_size", P::int(2, 1, 4)),
+                ("legend", P::boolean(true)),
+                ("ramp", P::str("seq", &DATA_RAMPS)),
+                ("grid_ramp", P::str("grey", &DATA_RAMPS)),
+                ("label_ramp", P::str("paper", &DATA_RAMPS)),
+                ("background", P::str("ink", &nodata_ramps())),
+            ],
+            size: (360, 120),
+            max_size: 2048,
+            draw: Draw::Data("enclosures", forge::enclosures::enclosures),
         },
         Generator {
             name: "data.dependent3d",

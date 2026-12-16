@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+- **Rust port: `data.enclosures`**, with the `enclosures` reader of `dataio`, on exact fractions. The gallery's six
+  certified residues come out with the same pixels; 300 random recipes over twelve files (the gallery's, small balls,
+  exponents of ±1000 and numbers of 4000 digits, a ball that contains 0 and one that touches it, 40 rows, labels in
+  every character the font has, a ball that misses 0 by exactly one digit, labels and numbers refused) and 150 random
+  or damaged files give the same result or message as Python, and so did 3,000 recipes and 9,000 files more on three
+  other seeds.
+
+- **Fixed: an enclosure's number read the digits of every script.** The decimal grammar used `\d`, so an Arabic-Indic
+  three was read as 3 (and which characters are digits depends on the Unicode version of the Python running it).
+  Digits are ASCII now, and the refusal quotes the number with ascii().
+
+- **Fixed: a long exponent reached int() before its length was looked at**, so `1e` followed by thousands of zeros was
+  refused with int()'s own message, which Python 3.11 and later word differently from older versions. The length is
+  checked first.
+
+- **Fixed: enclosures messages wrote their numbers through float()**, which overflows beyond 1.8e308 (an
+  OverflowError instead of the message, for a ball around 1e400 that contains 0) and writes 0 below 5e-324. Numbers
+  in messages are now written from the exact fraction, to the same digits as before (`sci`, tested against Python's
+  own formatting of floats).
+
+- **Fixed: a claim written with `≥` or `≤` lost a digit in its message**: the message cut two characters off the
+  claim, so `≥31` was reported as `|z| >= 1`. The value is kept as written.
+
+- **Fixed: an enclosure label passed the font check through upper()**, which turns the sharp s into SS and the dotless
+  i into I: the label was accepted and drawn wider than it was measured. Labels are checked character by character
+  now, and a label or claim that names no ball is quoted with ascii().
+
+- **Fixed: an enclosures file was listed whole before its length was looked at.** It is read one line at a time until
+  it is known to hold more than 256 balls.
+
 - **Rust port: `data.bounds`**, with the `bounds` reader of `dataio`, on integers of any size. The gallery's table of
   van der Waerden numbers comes out with the same pixels; 300 random recipes over twelve tables (the gallery's, small
   Ramsey numbers, every kind of cell with `≥`, `≤` and spaces, numbers of 300 and 4000 digits, a table that decreases,

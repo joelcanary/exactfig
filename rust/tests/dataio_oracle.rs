@@ -94,6 +94,34 @@ fn canonical(d: &Data) -> String {
                 parts.extend(b.cells.iter().map(|(x, y, z)| format!("{x},{y},{z}")));
             }
         }
+        Data::Enclosures(b) => {
+            parts = vec!["enclosures".into(), b.len().to_string()];
+            // hexadecimal, as the fixture writes it (str() in Python refuses integers of more than 4300 digits)
+            let hx = |q: &exactfig::rational::Rational| {
+                let (n, d) = q.reduced();
+                let digits = |v: &exactfig::bigint::BigInt| {
+                    let (mut v, mut out) = (v.abs(), Vec::new());
+                    while !v.is_zero() {
+                        out.push(char::from_digit(v.rem_u32(16), 16).unwrap());
+                        v = v.shr(4);
+                    }
+                    if out.is_empty() {
+                        out.push('0');
+                    }
+                    out.iter().rev().collect::<String>()
+                };
+                format!(
+                    "{}{}/{}",
+                    if n.is_negative() { "-" } else { "" },
+                    digits(&n),
+                    digits(&d)
+                )
+            };
+            parts.extend(
+                b.iter()
+                    .map(|(lab, re, im, r)| format!("{lab}:{}|{}|{}", hx(re), hx(im), hx(r))),
+            );
+        }
         Data::Bounds(b) => {
             let cell = |c: &Option<exactfig::forge::bounds::Cell>| match c {
                 None => ".".to_string(),
@@ -193,7 +221,7 @@ fn data_files_read_as_python_reads_them() {
         }
         n += 1;
     }
-    assert!(n >= 2340, "only {n} files");
+    assert!(n >= 2490, "only {n} files");
     assert!(
         bad.is_empty(),
         "{} of {n} differ:\n{}",

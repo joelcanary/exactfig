@@ -32,7 +32,9 @@ from .sequence import log10_int
 
 MAX_DIGITS = 4000
 MAX_EXPONENT = 1000
-_DEC = re.compile(r"(?P<s>[-+]?)(?P<i>\d+)(?:\.(?P<f>\d+))?(?:[eE](?P<e>[-+]?\d+))?")
+# ASCII digits only: `\d` also takes the digits of other scripts, and which characters those are depends on the Unicode
+# version of the Python running it
+_DEC = re.compile(r"(?P<s>[-+]?)(?P<i>[0-9]+)(?:\.(?P<f>[0-9]+))?(?:[eE](?P<e>[-+]?[0-9]+))?")
 
 
 def p10(e: int) -> Fraction:
@@ -40,21 +42,60 @@ def p10(e: int) -> Fraction:
     return Fraction(pow(10, e)) if e >= 0 else Fraction(1, pow(10, -e))
 
 
+def _shown(s: str) -> str:
+    """`s` as ascii() writes it, without the quotes: plain text stays as it is, a control character is escaped."""
+    return ascii(s)[1:-1]
+
+
 def parse_decimal(tok: str) -> Fraction:
     """An exact decimal: `12`, `-0.5`, `3.88e-46`; read as a fraction, never rounded."""
     t = tok.strip()
     m = _DEC.fullmatch(t)
     if not m:
-        raise ValueError(f"{tok!r} is not a decimal number (write e.g. -6.7688, 3.88e-46)")
+        raise ValueError(f"{ascii(t[:40])} is not a decimal number (write e.g. -6.7688, 3.88e-46)")
     digits = m["i"] + (m["f"] or "")
     if len(digits) > MAX_DIGITS:
         raise ValueError(f"a number of more than {MAX_DIGITS} digits")
-    e = int(m["e"] or "0")
-    if abs(e) > MAX_EXPONENT or len(m["e"] or "") > 6:
-        raise ValueError(f"the exponent of {t[:40]!r} is beyond ±{MAX_EXPONENT}")
-    e -= len(m["f"] or "")
+    es = m["e"] or "0"
+    # the length first: int() of a long exponent fails with a message of its own, which depends on the Python version
+    if len(es) > 6 or abs(int(es)) > MAX_EXPONENT:
+        raise ValueError(f"the exponent of {ascii(t[:40])} is beyond ±{MAX_EXPONENT}")
+    e = int(es) - len(m["f"] or "")
     v = Fraction(int(digits)) * p10(e)
     return -v if m["s"] == "-" else v
+
+
+def sci(q: Fraction, n: int) -> str:
+    """q to n significant digits, written as format(x, f".{n}g") writes a float, but computed exactly from the fraction
+    (rounding half to even): a value beyond the range of a double is written too, where float() would overflow or
+    flush it to 0."""
+    if q == 0:
+        return "0"
+    a = abs(q)
+    e = int(_log10(a) // 1)                                  # an estimate of floor(log10 a), then exact
+    while a < p10(e):
+        e -= 1
+    while a >= p10(e + 1):
+        e += 1
+    m = round(a / p10(e - n + 1))                            # n digits; Fraction rounds half to even
+    if m == pow(10, n):
+        m, e = m // 10, e + 1
+    ds = str(m)
+    if -4 <= e < n:
+        if e >= 0:
+            whole, frac = ds[:e + 1], ds[e + 1:].rstrip("0")
+        else:
+            whole, frac = "0", ("0" * (-e - 1) + ds).rstrip("0")
+        body = whole + ("." + frac if frac else "")
+    else:
+        frac = ds[1:].rstrip("0")
+        body = ds[0] + ("." + frac if frac else "") + ("e-" if e < 0 else "e+") + f"{abs(e):02d}"
+    return ("-" if q < 0 else "") + body
+
+
+def _complex(re_: Fraction, im: Fraction, n: int) -> str:
+    """re + im·i to n significant digits each, as f"{re:.{n}g}{im:+.{n}g}i" writes floats."""
+    return sci(re_, n) + ("-" if im < 0 else "+") + sci(abs(im), n) + "i"
 
 
 def _log10(q: Fraction) -> float:
@@ -93,17 +134,18 @@ def _items(text: str, what: str):
             continue
         lab, sep, rest = item.partition(":")
         if not sep or not lab.strip() or not rest.strip():
-            raise ValueError(f"{what} {item!r}: write label:{'>=30.35' if what == 'claim' else 're,im,tol'}")
+            raise ValueError(f"{what} {ascii(item)}: write label:{'>=30.35' if what == 'claim' else 're,im,tol'}")
         yield lab.strip(), rest.strip(), item
 
 
 def parse_claims(text: str) -> list:
+    """(label, ">=" or "<=", v, v as written) per claim; the value as written is ASCII once parse_decimal took it."""
     out = []
     for lab, rest, item in _items(text, "claim"):
         m = re.fullmatch(r"(>=|<=|≥|≤) ?(.+)", rest)
         if not m:
-            raise ValueError(f"claim {item!r}: a bound on |z| is >=v or <=v")
-        out.append((lab, ">=" if m[1] in (">=", "≥") else "<=", parse_decimal(m[2]), rest.replace(" ", "")))
+            raise ValueError(f"claim {ascii(item)}: a bound on |z| is >=v or <=v")
+        out.append((lab, ">=" if m[1] in (">=", "≥") else "<=", parse_decimal(m[2]), m[2].strip()))
     return out
 
 
@@ -112,10 +154,10 @@ def parse_agrees(text: str) -> list:
     for lab, rest, item in _items(text, "agreement"):
         parts = [x.strip() for x in rest.split(",")]
         if len(parts) != 3:
-            raise ValueError(f"agreement {item!r}: write label:re,im,tol")
+            raise ValueError(f"agreement {ascii(item)}: write label:re,im,tol")
         re_, im, tol = (parse_decimal(x) for x in parts)
         if tol <= 0:
-            raise ValueError(f"agreement {item!r}: the tolerance must be positive")
+            raise ValueError(f"agreement {ascii(item)}: the tolerance must be positive")
         out.append((lab, re_, im, tol))
     return out
 
@@ -125,34 +167,36 @@ def check(rows, p) -> list:
     if p["rows"] and len(rows) != p["rows"]:
         raise ValueError(f"{len(rows)} enclosures, the recipe states {p['rows']}")
     for lab, *_ in rows:
-        bad = sorted({ch for ch in lab.upper() if ch not in FONT})
+        # character by character: upper() turns some letters into others, or into two (dotless i into I, sharp s into
+        # SS), which the font would draw wider than the label was measured
+        bad = sorted({ch for ch in lab if not (ch.isascii() and ch.upper() in FONT)})
         if bad:
-            raise ValueError(f"label {lab!r}: the 3×5 font has no {' '.join(bad)}")
+            raise ValueError(f"label {ascii(lab)}: the 3×5 font has no {' '.join(map(_shown, bad))} (letters, digits "
+                             f"and . , : - + / ( ) = % ' ! ? < > _ * # only)")
     out, by = [], {}
     for lab, re_, im, r in rows:
         c2 = norm2(re_, im)
         if c2 <= r * r:
-            raise ValueError(f"{lab}: the ball of radius {float(r):.3g} around {float(re_):.6g}{float(im):+.6g}i "
-                             f"contains 0, so it proves nothing about the sign or size of the value")
+            raise ValueError(f"{lab}: the ball of radius {sci(r, 3)} around {_complex(re_, im, 6)} contains 0, so it "
+                             f"proves nothing about the sign or size of the value")
         d = digits_missed(c2, r)
         if d < p["min_digits"]:
             raise ValueError(f"{lab}: the ball misses 0 by {d} digits, the recipe asks for at least {p['min_digits']}")
         out.append((lab, c2, r, d))
         by[lab] = (re_, im, r, c2)
-    for lab, op, v, text in parse_claims(p["claims"]):
+    for lab, op, v, vt in parse_claims(p["claims"]):
         if lab not in by:
-            raise ValueError(f"claim {lab}:{text}: no enclosure is labelled {lab!r}")
+            raise ValueError(f"claim {ascii(lab)}:{op}{vt}: no enclosure is labelled {ascii(lab)}")
         _, _, r, c2 = by[lab]
         ok = _ge_dist(c2, v + r) if op == ">=" else _le_dist(c2, v - r)
         if not ok:
-            raise ValueError(f"claim {lab}:{text}: not every value in the ball satisfies |z| {op} {text[2:]}")
+            raise ValueError(f"claim {lab}:{op}{vt}: not every value in the ball satisfies |z| {op} {vt}")
     for lab, re_, im, tol in parse_agrees(p["agrees"]):
         if lab not in by:
-            raise ValueError(f"agreement {lab}: no enclosure is labelled {lab!r}")
+            raise ValueError(f"agreement {ascii(lab)}: no enclosure is labelled {ascii(lab)}")
         cr, ci, r, _ = by[lab]
         if not _le_dist(norm2(cr - re_, ci - im), tol - r):
-            raise ValueError(f"agreement {lab}: the ball is not within {float(tol):.3g} of {float(re_):.10g}"
-                             f"{float(im):+.10g}i")
+            raise ValueError(f"agreement {lab}: the ball is not within {sci(tol, 3)} of {_complex(re_, im, 10)}")
     return out
 
 

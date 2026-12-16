@@ -128,8 +128,8 @@ fn errors_say_what_python_says() {
         "scale must be an integer 1..16 (nearest neighbour)"
     );
     assert_eq!(
-        bad(r#"{"generator": "data.enclosures", "seed": 1}"#),
-        "generator 'data.enclosures' is not ported to Rust yet"
+        bad(r#"{"generator": "music.piece", "seed": 1}"#),
+        "generator 'music.piece' is not ported to Rust yet"
     );
     assert_eq!(
         bad(r#"{"generator": "data.field", "seed": 1}"#),

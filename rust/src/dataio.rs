@@ -9,6 +9,7 @@
 
 use crate::bigint::BigInt;
 use crate::forge::bounds::{parse_cell, Cell};
+use crate::forge::enclosures::{parse_decimal, Ball};
 use crate::json::{self, Json, ParseError};
 use crate::pystr::{is_space, py_ascii, py_float, split_ws, splitlines, strip};
 use crate::rational::Rational;
@@ -111,6 +112,8 @@ pub enum Data {
     Proof(Proof),
     /// A table of exact values and bounds (`io.Bounds`).
     Bounds(Bounds),
+    /// Certified balls in file order: (label, re, im, radius) in exact fractions (`io.Enclosures`).
+    Enclosures(Vec<Ball>),
 }
 
 /// A decoded picture: width, height and RGBA8 bytes, row 0 at the top (`io.Image`).
@@ -158,6 +161,7 @@ pub fn formats(shape: &str) -> &'static [&'static str] {
         "circuit" => &["circuit"],
         "proof" => &["lrat"],
         "bounds" => &["bounds"],
+        "enclosures" => &["enclosures"],
         "patterns" => &["catalog"],
         "image" => &["png", "ppm"],
         "instances" => &["instances"],
@@ -223,6 +227,7 @@ pub fn load_bytes(path: &str, raw: &[u8], shape: &str, fmt: &str) -> Result<Data
         ("circuit", "circuit") => read_circuit(path, raw).map(Data::Circuit),
         ("proof", "lrat") => read_lrat(path, raw).map(Data::Proof),
         ("bounds", "bounds") => read_bounds(path, raw).map(Data::Bounds),
+        ("enclosures", "enclosures") => read_enclosures(path, raw).map(Data::Enclosures),
         _ => Err(format!(
             "{path}: {} cannot hold {shape} data (use one of {})",
             crate::pystr::py_ascii(fmt),
@@ -2112,6 +2117,52 @@ pub fn read_bounds(path: &str, raw: &[u8]) -> Result<Bounds, String> {
         cols,
         rows: out,
     })
+}
+
+// ------------------------------------------------------------------------------------------------ enclosures
+/// The most balls in an enclosures file (`io.MAX_ENCLOSURES`).
+pub const MAX_ENCLOSURES: usize = 256;
+
+/// `io.read_enclosures`: one ball per line, `label, re, im, radius` in exact decimals, a positive radius.
+pub fn read_enclosures(path: &str, raw: &[u8]) -> Result<Vec<Ball>, String> {
+    let text = text(raw, path)?;
+    let rows = table_head(&text, MAX_ENCLOSURES + 1, 4); // enough to see a file too long
+    if rows.is_empty() {
+        return Err(format!("{path}: no enclosures"));
+    }
+    if rows.len() > MAX_ENCLOSURES {
+        return Err(format!("{path}: more than {MAX_ENCLOSURES} enclosures"));
+    }
+    let mut out: Vec<Ball> = Vec::with_capacity(rows.len());
+    for (n, toks, k) in &rows {
+        let at = format!("{path}, line {n}");
+        if *k != 4 {
+            return Err(format!("{at}: {k} fields; write label, re, im, radius"));
+        }
+        let toks = toks.as_ref().expect("four tokens");
+        let lab = &toks[0];
+        if lab.is_empty() || lab.chars().count() > MAX_LABEL || lab.contains(':') {
+            return Err(format!(
+                "{at}: the label must have 1 to {MAX_LABEL} characters and no ':'"
+            ));
+        }
+        let mut v = Vec::with_capacity(3);
+        for t in &toks[1..] {
+            v.push(parse_decimal(t).map_err(|e| format!("{at}: {e}"))?);
+        }
+        let (r, im, re) = (v.pop().unwrap(), v.pop().unwrap(), v.pop().unwrap());
+        if r.signum() <= 0 {
+            return Err(format!(
+                "{at}: the radius must be positive (an exact value is a ball of positive radius too)"
+            ));
+        }
+        out.push((lab.clone(), re, im, r));
+    }
+    let seen: std::collections::HashSet<&String> = out.iter().map(|b| &b.0).collect();
+    if seen.len() != out.len() {
+        return Err(format!("{path}: two enclosures have the same label"));
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
