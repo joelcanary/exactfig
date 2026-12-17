@@ -1,5 +1,6 @@
 //! The gallery as oracle: every recipe in examples/recipes whose generator is ported is rendered in Rust and its
-//! content hash (SHA-256 of the canonical pixels) must equal the one Python recorded in gallery/manifest.json.
+//! content hash (SHA-256 of the canonical pixels, or of the bytes of a MIDI file) must equal the one Python recorded in
+//! gallery/manifest.json.
 
 use exactfig::json::{self, Json};
 use exactfig::sha256::{hex, sha256};
@@ -46,6 +47,24 @@ fn ported_gallery_recipes_match_the_manifest() {
             "{}",
             path.display()
         );
+        if got.kind == "midi" {
+            // no pixels: the file is the content, Python's byte for byte
+            assert_eq!(
+                hex(&sha256(&got.data)),
+                want.get("file_sha256").unwrap().as_str().unwrap(),
+                "{}",
+                path.display()
+            );
+            assert_eq!(
+                got.data.len() as i64,
+                want.get("bytes").unwrap().as_i64().unwrap(),
+                "{}",
+                path.display()
+            );
+            seen.insert(gen.clone());
+            checked += 1;
+            continue;
+        }
         assert_eq!(
             got.width as i64,
             want.get("width").unwrap().as_i64().unwrap(),
@@ -97,7 +116,7 @@ fn ported_gallery_recipes_match_the_manifest() {
     }
     // every ported generator is exercised by the gallery
     assert_eq!(seen.len(), ported.len(), "generators with a gallery recipe: {seen:?}");
-    assert!(checked >= 60, "only {checked} recipes checked");
+    assert!(checked >= 68, "only {checked} recipes checked");
 }
 
 #[test]
@@ -128,8 +147,8 @@ fn errors_say_what_python_says() {
         "scale must be an integer 1..16 (nearest neighbour)"
     );
     assert_eq!(
-        bad(r#"{"generator": "music.piece", "seed": 1}"#),
-        "generator 'music.piece' is not ported to Rust yet"
+        bad(r#"{"generator": "music.piece", "seed": 1, "size": [8, 8]}"#),
+        "music.piece does not take 'size'"
     );
     assert_eq!(
         bad(r#"{"generator": "data.field", "seed": 1}"#),

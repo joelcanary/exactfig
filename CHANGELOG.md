@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- **Rust port: `music.piece`**, the last generator of the Python package not yet in Rust: the 57 sources, the Viterbi
+  harmonisation, the voicings with least voice leading, the composer of day, night and combat pieces and the Standard
+  MIDI File writer. The gallery's four pieces come out byte for byte; 2,589 cases of the parts (MIDI files, harmonies,
+  voicings and their errors, scores, and every source at six lengths and the edges of its arguments) and 401 random
+  recipes (`render_music.txt`, 170 refused) give Python's bytes or message, and so did 4,503 recipes and 1,800 sources
+  more on three other seeds. A recipe for a MIDI generator that names a palette, size or scale is refused as in Python.
+
+- **Fixed: `music.piece` passed its `args` to the source unchecked.** A name the source does not take raised a
+  TypeError; `m`, `n`, `g` or `turns` of 0 divided by zero; a float where an integer was meant raised a KeyError or a
+  TypeError; an eccentricity of 1.5 raised a math domain error; a negative bucket failed an assert; and
+  `packard` with 100,000 generations did not finish. Each source now declares its arguments with a kind and a range
+  (`sources.ARGS`), and anything else is refused with a ValueError that names the source, the argument and the range.
+
+- **Fixed: the `farey` source ordered tied fractions by the iteration order of a set.** 1/2 and 2/4 compare equal, and
+  which came first was CPython's set order, not mathematics. The sequence now holds reduced fractions only, so no two
+  are equal.
+
+- **Fixed: `mandel_pi` iterated in complex numbers**, whose multiplication a platform may fuse (FMA) and whose modulus
+  is the platform's `hypot`, so the escape count could differ between machines. It iterates in explicit floats now,
+  one rounding per operation, with the modulus from `fmath.hypot`.
+
 - **Rust port: `data.enclosures`**, with the `enclosures` reader of `dataio`, on exact fractions. The gallery's six
   certified residues come out with the same pixels; 300 random recipes over twelve files (the gallery's, small balls,
   exponents of ±1000 and numbers of 4000 digits, a ball that contains 0 and one that touches it, 40 rows, labels in

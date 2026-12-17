@@ -3,13 +3,14 @@ music.piece: from a recipe to Standard MIDI bytes / de una receta a los bytes de
 """
 from __future__ import annotations
 
-from . import composer, smf
+from . import composer, smf, sources
 
 
 def piece(seed, params) -> bytes:
     """Generator music.piece: compose from the chosen sequence and return the Standard MIDI File bytes."""
     if params["kind"] == "night" and composer.ENSEMBLES[params["ensemble"]][7] is None:
         raise ValueError(f"ensemble {params['ensemble']!r} has no night voicing: use kind 'day' or 'combat'")
+    sources.check_args(params["source"], params["args"])
     spec = {
         "seed": seed,
         "title": params["title"],

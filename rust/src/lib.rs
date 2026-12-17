@@ -32,6 +32,8 @@
 //!   and the animations (Life-like
 //!   automata, waves, the Lorenz attractor, heat on a grid, epicycles, sequences of grids, a box of cubes turning).
 //! - [`anim`]: the GIF and APNG writers and readers (LZW included), with the frame hash of the animations.
+//! - [`music`]: music.piece, a looping piece from a mathematical sequence (57 sources), harmonised by dynamic
+//!   programming with optimal voice leading, written as a Standard MIDI File byte for byte as Python writes it.
 //! - [`render`]: recipe → normal form (input files pinned by SHA-256) → canvas → PNG and content hash, as
 //!   `exactfig record` does for these generators.
 
@@ -45,6 +47,7 @@ pub mod field;
 pub mod fmath;
 pub mod forge;
 pub mod json;
+pub mod music;
 pub mod palette;
 pub mod png;
 pub mod pxmath;

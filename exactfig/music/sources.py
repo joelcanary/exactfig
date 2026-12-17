@@ -363,10 +363,10 @@ def mandel_pi(slots, bars):
     sk, feat = [], []
     for i in range(slots):
         eps = 0.5 * fm.pow(0.01, i / max(1, slots - 1))
-        c = complex(-0.75, eps)
-        z, n = 0j, 0
-        while abs(z) <= 2 and n < 5000:
-            z = z * z + c
+        zr = zi = 0.0
+        n = 0
+        while fm.hypot(zr, zi) <= 2 and n < 5000:
+            zr, zi = zr * zr - zi * zi - 0.75, zr * zi + zi * zr + eps
             n += 1
         sk.append(n % 7)
         if abs(n * eps - math.pi) < 0.25:
@@ -425,7 +425,7 @@ def b37_glider(slots, bars):
 def farey(slots, bars):
     """Sucesión de Farey F₅ (fracciones de denominador ≤ 5): son las posiciones de las campanas dentro del compás.
     Dos vecinas a/b, c/d cumplen bc − ad = 1; el grado es (a + b) mod 7."""
-    fr = sorted({(a, b) for b in range(1, 6) for a in range(0, b)}, key=lambda t: t[0] / t[1])
+    fr = sorted(((a, b) for b in range(1, 6) for a in range(0, b) if math.gcd(a, b) == 1), key=lambda t: t[0] / t[1])
     seq = [(a + b) % 7 for a, b in fr]
     feat = [(bar + a / b, b % 4) for bar in range(bars) for a, b in fr if bar % 2 == 0 or b <= 3]
     return {"skeleton": cyc(seq, slots), "feature": feat}
@@ -976,6 +976,36 @@ def packard(slots, bars, gens=48):
         frozen.update(new)
         counts.append(len(new))
     return {"skeleton": cyc([(n // 6) % 7 for n in counts], slots)}
+
+
+# The keyword arguments a source takes: kind and range. music.piece checks its `args` against them before composing
+# (before, a name the source did not take raised TypeError, m = 0 ZeroDivisionError, a float where an int goes
+# TypeError or KeyError, and packard with 10⁵ generations ran for minutes).
+ARGS = {
+    "pisano": {"m": ("int", 1, 1000), "start": ("int", 0, 100000)},
+    "phyllotaxis": {"alpha": ("float", 0, 1)},
+    "bresenham": {"k": ("int", 0, 64), "m": ("int", 1, 64)},
+    "koch": {"level": ("int", 0, 5)},
+    "kepler": {"e": ("float", 0, 0.95)},
+    "token_bucket": {"C": ("float", 0, 64), "r": ("float", 0, 8)},
+    "free_fall": {"g": ("float", 0.1, 100)},
+    "nautilus": {"turns": ("int", 1, 16)},
+    "sandpile": {"n": ("int", 1, 64)},
+    "packard": {"gens": ("int", 1, 128)},
+}
+
+
+def check_args(source, args):
+    """Raise ValueError unless every argument in `args` is one `source` takes, of its kind and in its range (an int is a
+    valid float; a float is not a valid int, not even 7.0)."""
+    spec = ARGS.get(source, {})
+    for name, v in args.items():
+        if name not in spec:
+            takes = f"it takes {', '.join(spec)}" if spec else "it takes none"
+            raise ValueError(f"source {source} takes no argument {ascii(name)} ({takes})")
+        kind, lo, hi = spec[name]
+        if isinstance(v, bool) or not isinstance(v, int if kind == "int" else (int, float)) or not lo <= v <= hi:
+            raise ValueError(f"source {source}: argument {name} = {ascii(v)} is not a valid {kind} in [{lo}, {hi}]")
 
 
 SOURCES = {f.__name__: f for f in [

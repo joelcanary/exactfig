@@ -228,9 +228,9 @@ pub fn load_input(inp: &Input, shape: &str, base: &str) -> Result<dataio::Data, 
 /// The output of a recipe.
 #[derive(Debug, Clone)]
 pub struct Rendered {
-    /// "image" or "animation".
+    /// "image", "animation" or "midi".
     pub kind: &'static str,
-    /// The file: PNG for an image, GIF or APNG for an animation.
+    /// The file: PNG for an image, GIF or APNG for an animation, a Standard MIDI File for a piece.
     pub data: Vec<u8>,
     pub content_sha256: String,
     pub width: usize,
@@ -536,6 +536,14 @@ pub fn normalize(recipe: &Json, base: Option<&str>) -> Result<Normal, String> {
         let (params, input) = body(&gen, recipe, base)?;
         (params, input, vec![])
     };
+    if !matches!(gen.kind, "image" | "animation") {
+        // a MIDI file has no palette, size or scale: naming one is refused, not ignored
+        for k in ["palette", "size", "scale"] {
+            if recipe.get(k).is_some() {
+                return Err(format!("{} does not take {}", gen.name, py_ascii(k)));
+            }
+        }
+    }
     let pal = recipe
         .get("palette")
         .cloned()
@@ -606,6 +614,7 @@ fn draw_one(
         }
         Draw::Compose => unreachable!("a layer is never compose"),
         Draw::Anim(_) | Draw::AnimData(..) => unreachable!("an animation is drawn by render"),
+        Draw::Midi(_) => unreachable!("a MIDI file is written by render"),
     };
     if (out.w, out.h) != (w, h) {
         return Err(format!("{} drew {}x{}, asked {}x{}", gen.name, out.w, out.h, w, h));
@@ -637,6 +646,19 @@ fn compose(layers: &[Layer], pal: &Arc<Palette>, w: usize, h: usize, base: &str)
 pub fn render(recipe: &Json, base: &str) -> Result<Rendered, String> {
     let n = normalize(recipe, Some(base))?;
     let gen = registry::get(&n.generator)?;
+    if let Draw::Midi(write) = gen.draw {
+        // no canvas, no budget, no output check: the bytes are the content
+        let data = write(&n.seed, &n.params)?;
+        return Ok(Rendered {
+            kind: "midi",
+            content_sha256: sha256::hex(&sha256::sha256(&data)),
+            data,
+            width: 0,
+            height: 0,
+            frames: 0,
+            duration_ms: 0,
+        });
+    }
     let pal = Arc::new(palette_of(&n.palette)?);
     let (w, h) = n.size;
     budget(&gen, &n.params, n.scale, w, h)?;

@@ -237,6 +237,49 @@ class Fractals(unittest.TestCase):
         ls = [length(2 ** k) for k in (4, 3, 2, 1, 0)]
         self.assertEqual(ls, sorted(ls), "cuanto más corta la regla, más larga la costa")
 
+    def test_farey_neighbours_are_unimodular(self):
+        # F5 has 1 + φ(1) + … + φ(5) = 11 terms; without 1/1, ten; neighbours a/b < c/d satisfy bc − ad = 1
+        fr = []
+        sk = sources.farey(10, 2)["skeleton"]
+        for b in range(1, 6):
+            fr += [(a, b) for a in range(b) if math.gcd(a, b) == 1]
+        fr.sort(key=lambda t: t[0] / t[1])
+        self.assertEqual(len(fr), 10)
+        self.assertTrue(all(b * c - a * d == 1 for (a, b), (c, d) in zip(fr, fr[1:])))
+        self.assertEqual(sk, [(a + b) % 7 for a, b in fr])
+
+    def test_mandel_pi_counts_about_pi_over_epsilon(self):
+        # Boll: at c = −3/4 + iε the escape count n satisfies n·ε → π; the last of 64 steps is ε = 0.005
+        sk = sources.mandel_pi(64, 32)
+        self.assertEqual(len(sk["skeleton"]), 64)
+        self.assertTrue(sk["feature"], "n·ε comes within 0.25 of π for the small ε")
+
+    def test_source_arguments_are_checked(self):
+        from exactfig import render
+        bad = [("pisano", {"foo": 1}, "takes no argument 'foo' (it takes m, start)"),
+               ("lunar", {"m": 3}, "takes no argument 'm' (it takes none)"),
+               ("pisano", {"m": 0}, "argument m = 0 is not a valid int in [1, 1000]"),
+               ("pisano", {"m": 7.0}, "argument m = 7.0 is not a valid int in [1, 1000]"),
+               ("pisano", {"start": 2.5}, "argument start = 2.5 is not a valid int"),
+               ("kepler", {"e": 1.5}, "argument e = 1.5 is not a valid float in [0, 0.95]"),
+               ("sandpile", {"n": 0}, "argument n = 0 is not a valid int in [1, 64]"),
+               ("packard", {"gens": 100000}, "argument gens = 100000 is not a valid int in [1, 128]"),
+               ("free_fall", {"g": 0}, "argument g = 0 is not a valid float in [0.1, 100]"),
+               ("nautilus", {"turns": 0}, "argument turns = 0 is not a valid int in [1, 16]"),
+               ("token_bucket", {"C": -1}, "argument C = -1 is not a valid float in [0, 64]"),
+               ("bresenham", {"k": 3, "m": 0}, "argument m = 0 is not a valid int in [1, 64]"),
+               ("koch", {"level": 9}, "argument level = 9 is not a valid int in [0, 5]")]
+        for source, args, msg in bad:
+            with self.assertRaises(ValueError, msg=f"{source} {args}") as cm:
+                render.render({"generator": "music.piece", "seed": "a", "params": {"source": source, "args": args, "bars": 8}})
+            self.assertIn(msg, str(cm.exception))
+        for source, args in [("pisano", {"m": 12, "start": 3}), ("kepler", {"e": 0}), ("token_bucket", {"C": 2.5, "r": 1}),
+                             ("packard", {"gens": 128}), ("phyllotaxis", {"alpha": 1})]:
+            render.render({"generator": "music.piece", "seed": "a", "params": {"source": source, "args": args, "bars": 8}})
+        for name, spec in sources.ARGS.items():          # every argument named in the schema is one the source takes
+            code = sources.SOURCES[name].__code__
+            self.assertTrue(set(spec) <= set(code.co_varnames[:code.co_argcount]), name)
+
     def test_menger_sponge_counts(self):
         self.assertEqual(sum(sources.menger_solid(x, y, z) for x in range(9) for y in range(9) for z in range(9)), 400)
         self.assertEqual(sum(sources.menger_solid(x, y, 0) for x in range(9) for y in range(9)), 64, "la cara es la alfombra")

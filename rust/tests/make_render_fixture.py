@@ -2869,6 +2869,125 @@ def write_names():
     print(f"{path}: {len(lines)} recipes, all refused")
 
 
+PER_MUSIC = 400
+MUSIC_BARS = [8, 9, 12, 15, 16, 17, 23, 24, 25, 31, 32, 33, 40, 63, 64]
+MUSIC_BPMS = [30, 31, 50, 70, 90, 96, 110, 150, 219, 220]          # 0.85·bpm a half for 30, 50, 70, 90: round to even
+MUSIC_TEXTS = ["", "Pisano Period", "a" * 64, "tab\there", "(c) 2026", "quote's \"q\"", "\x7f~", "Glider (Night)"]
+MUSIC_BAD_TEXTS = ["a" * 65, "x" * 201, "caf\u00e9", "\u00a9 2026", 7, None]
+
+
+def music_args(r, source):
+    """The `args` of a recipe for this source: none, in its schema (edges included), or wrong in one way (a name it
+    does not take, out of range, a float for an int, a bool, NaN, too large for a numdict, too many names)."""
+    from exactfig.music import sources as msources
+    spec = msources.ARGS.get(source, {})
+    roll = r.below(10)
+    if roll < 3:
+        return None
+    if not spec:
+        return {} if roll < 7 else {r.pick(["m", "alpha", "gens", "n"]): r.pick([1, 2.5])}
+    out = {}
+    for name, (kind, lo, hi) in spec.items():
+        if r.below(3) == 0:
+            continue
+        if kind == "int":
+            v = r.pick([lo, hi, lo + r.below(hi - lo + 1), lo + r.below(min(hi - lo, 9) + 1)])
+            if name == "gens" and r.below(4):
+                v = 1 + r.below(40)                       # packard with 128 generations takes a second in Python
+        else:
+            v = r.pick([lo, hi, lo + (hi - lo) * r.unit(), round(lo + (hi - lo) * r.unit(), 2), (lo + hi) // 2])
+        u = r.below(16)
+        if u == 0:
+            v = hi + 1
+        elif u == 1:
+            v = lo - 1
+        elif u == 2 and kind == "int":
+            v = float(v)
+        elif u == 3:
+            v = True
+        elif u == 4:
+            v = float("nan")
+        elif u == 5:
+            v = r.pick([10 ** 7, -1e7, 10 ** 30])
+        out[name] = v
+    if r.below(10) == 0:
+        out["zz"] = 1
+    if r.below(14) == 0:
+        out = {f"k{i}": 1 for i in range(5)}
+    if r.below(20) == 0:
+        out = {"k" * 17: 1}
+    return out
+
+
+def music_recipe(r):
+    from exactfig.music import composer, sources as msources, theory
+    p = {}
+    source = r.pick(list(msources.SOURCES))
+    if r.below(12):
+        p["source"] = source
+    else:
+        source = "pisano"
+    args = music_args(r, source)
+    if args is not None:
+        p["args"] = args
+    choices = {
+        "mode": list(theory.MODES), "meter": list(composer.METERS), "ensemble": list(composer.ENSEMBLES),
+        "density": list(composer.DENSITY), "perc": ["", "hand"], "kind": ["day", "day", "night", "combat"],
+        "bars": MUSIC_BARS, "bpm": MUSIC_BPMS, "tonic": [36, 84, 62, 57, 40 + r.below(40)], "lush": [True, False],
+        "title": MUSIC_TEXTS, "text": MUSIC_TEXTS + ["x" * 200], "copyright": MUSIC_TEXTS + ["x" * 120],
+    }
+    bad = {"mode": ["Dorian", 3], "meter": ["5/4", ""], "ensemble": ["ocean"], "density": ["busy"], "perc": ["drums", None],
+           "kind": ["dawn"], "bars": [7, 65, 16.0, "16", True], "bpm": [29, 221, 96.5], "tonic": [35, 85, 62.0],
+           "lush": [1, "yes", None], "title": MUSIC_BAD_TEXTS, "text": MUSIC_BAD_TEXTS, "copyright": MUSIC_BAD_TEXTS}
+    for k, vals in choices.items():
+        if r.below(2):
+            p[k] = r.pick(vals)
+    if r.below(25) == 0:
+        k = r.pick(sorted(bad))
+        p[k] = r.pick(bad[k])
+    rec = {"generator": "music.piece", "seed": r.pick([r.below(1000), "s%d" % r.below(10 ** 6), "", "x" * 64,
+                                                       -r.below(50), "piece \u00f1"]), "params": p}
+    extra = r.below(90)
+    if extra == 0:
+        rec["palette"] = r.pick(["mf32", "nope"])
+    elif extra == 1:
+        rec["size"] = r.pick([[8, 8], [600, 8]])
+    elif extra == 2:
+        rec["scale"] = r.pick([2, 17])
+    elif extra == 3:
+        rec["output"] = r.pick(["a.mid", "a.png", 5])
+    elif extra == 4:
+        rec["input"] = {"path": "a.csv"}
+    elif extra == 5:
+        rec["layers"] = []
+    elif extra == 6:
+        rec["seed"] = r.pick([1.5, None, "y" * 65])
+    elif extra == 7:
+        rec["params"] = r.pick([[], "x"])
+    elif extra == 8:
+        p["nope"] = 1
+    return rec
+
+
+def write_music():
+    r = SplitMix(0x5EED_0028)
+    lines = []
+    for _ in range(PER_MUSIC):
+        rec = music_recipe(r)
+        text = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+        res = outcome(json.loads(text))
+        assert "\t" not in text and "\n" not in res, (text, res)
+        lines.append(f"{text}\t{res}")
+    # music.piece is a MIDI generator: a layer of compose refuses it
+    rec = {"generator": "compose", "seed": 1, "size": [8, 8], "layers": [{"generator": "music.piece"}]}
+    lines.append(json.dumps(rec, sort_keys=True, separators=(",", ":")) + "\t" + outcome(rec))
+    path = os.path.join(ROOT, "rust", "tests", "fixtures", "render_music.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    bad = sum(1 for x in lines if "\terr:" in x)
+    print(f"{path}: {len(lines)} recipes, {bad} refused")
+
+
 def main():
     r = SplitMix(0x5EED_0005)
     lines = []
@@ -2901,6 +3020,7 @@ def main():
     write_circuit_refutations()
     write_bounds()
     write_enclosures()
+    write_music()
     write_names()
 
 

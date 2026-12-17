@@ -45,6 +45,7 @@ pub enum Kind {
     StrList,
     Pair,
     Shapes,
+    NumDict,
 }
 
 impl Kind {
@@ -58,6 +59,7 @@ impl Kind {
             Kind::StrList => "strlist",
             Kind::Pair => "pair",
             Kind::Shapes => "shapes",
+            Kind::NumDict => "numdict",
         }
     }
 }
@@ -166,6 +168,19 @@ impl P {
         }
     }
 
+    /// A small object of named numbers (`args` of music.piece): at most `maxlen` names of at most 16 characters, each
+    /// an int or a float of magnitude at most 10⁶ (NaN passes, as `abs(nan) > 1e6` is false in Python).
+    pub fn numdict(maxlen: usize) -> P {
+        P {
+            kind: Kind::NumDict,
+            default: Json::Obj(vec![]),
+            lo: None,
+            hi: None,
+            choices: vec![],
+            maxlen,
+        }
+    }
+
     fn in_range(&self, x: f64) -> bool {
         self.lo.unwrap().f() <= x && x <= self.hi.unwrap().f()
     }
@@ -221,6 +236,20 @@ impl P {
                 _ => false,
             },
             Kind::Shapes => unreachable!("checked above"),
+            Kind::NumDict => match v {
+                Json::Obj(kv) => {
+                    kv.len() <= self.maxlen
+                        && kv.iter().all(|(k, x)| {
+                            k.chars().count() <= 16
+                                && match x {
+                                    Json::Int(t) => t.parse::<i64>().is_ok_and(|i| i.unsigned_abs() <= 1_000_000),
+                                    Json::Float(f) => f.is_nan() || f.abs() <= 1e6,
+                                    _ => false,
+                                }
+                        })
+                }
+                _ => false,
+            },
             Kind::Pair => match v {
                 // None only where it means something (julia's c); elsewhere it reached the generator as a crash
                 Json::Null => matches!(self.default, Json::Null),
@@ -287,6 +316,8 @@ pub type DataDrawFn = fn(&str, &Arc<Palette>, usize, usize, &Params, &Data) -> R
 
 /// An animation: its frames as (delay in milliseconds, canvas).
 pub type AnimFn = fn(&str, &Arc<Palette>, usize, usize, &Params) -> Result<Frames, String>;
+/// A MIDI file: its bytes, from the seed and the parameters.
+pub type MidiFn = fn(&str, &Params) -> Result<Vec<u8>, String>;
 /// An animation drawn from a data file.
 pub type DataAnimFn = fn(&str, &Arc<Palette>, usize, usize, &Params, &Data) -> Result<Frames, String>;
 
@@ -300,6 +331,8 @@ pub enum Draw {
     Data(&'static str, DataDrawFn),
     Anim(AnimFn),
     AnimData(&'static str, DataAnimFn),
+    /// `music.piece`: a Standard MIDI File, no canvas.
+    Midi(MidiFn),
 }
 
 pub struct Generator {
@@ -317,7 +350,7 @@ impl Generator {
     pub fn data(&self) -> Option<&'static str> {
         match self.draw {
             Draw::Data(shape, _) | Draw::AnimData(shape, _) => Some(shape),
-            Draw::Plain(_) | Draw::Compose | Draw::Anim(_) => None,
+            Draw::Plain(_) | Draw::Compose | Draw::Anim(_) | Draw::Midi(_) => None,
         }
     }
 
@@ -370,8 +403,9 @@ pub const BG_RAMPS: [&str; 17] = [
     "mark", "cat",
 ];
 
-/// The generators of the Python package that the Rust port does not have yet (so the message can say so).
-pub const NOT_PORTED: [&str; 1] = ["music.piece"];
+/// The generators of the Python package that the Rust port does not have yet (so the message can say so): none
+/// since music.piece.
+pub const NOT_PORTED: [&str; 0] = [];
 
 /// The kind of a generator that is not ported yet ("image", "animation" or "midi"), so that a layer naming one is
 /// refused as Python refuses it.
@@ -1268,6 +1302,31 @@ pub fn all() -> Vec<Generator> {
             size: (64, 64),
             max_size: 1024,
             draw: Draw::AnimData("frames", forge::motion::frames),
+        },
+        Generator {
+            name: "music.piece",
+            version: "1",
+            kind: "midi",
+            params: vec![
+                ("title", P::text("Untitled", 64)),
+                ("text", P::text("", 200)),
+                ("copyright", P::text("", 120)),
+                ("source", P::str("pisano", &crate::music::sources::NAMES)),
+                ("args", P::numdict(4)),
+                ("mode", P::str("dorian", &crate::music::theory::MODE_NAMES)),
+                ("tonic", P::int(62, 36, 84)),
+                ("bpm", P::int(96, 30, 220)),
+                ("meter", P::str("4/4", &["4/4", "3/4", "6/8"])),
+                ("bars", P::int(16, 8, 64)),
+                ("ensemble", P::str("forest", &crate::music::composer::ensemble_names())),
+                ("density", P::str("flow", &["calm", "flow", "lively"])),
+                ("lush", P::boolean(true)),
+                ("perc", P::str("", &["", "hand"])),
+                ("kind", P::str("day", &["day", "night", "combat"])),
+            ],
+            size: (32, 32),
+            max_size: 512,
+            draw: Draw::Midi(crate::music::piece),
         },
     ]
 }

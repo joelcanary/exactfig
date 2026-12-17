@@ -5117,7 +5117,7 @@
    "generator": {
     "name": "music.piece",
     "version": "1",
-    "code_sha256": "a58de211e52cfd5d5a1d5b36139f176cf4e532e003afb20141772295e3e109f6"
+    "code_sha256": "a7a1ba164766ce3541a2d2a2382c3b3cdc7c2eadd446e83d5ad3e8b9a8a73f11"
    },
    "tool": {
     "name": "exactfig",
@@ -5160,7 +5160,7 @@
    "generator": {
     "name": "music.piece",
     "version": "1",
-    "code_sha256": "a58de211e52cfd5d5a1d5b36139f176cf4e532e003afb20141772295e3e109f6"
+    "code_sha256": "a7a1ba164766ce3541a2d2a2382c3b3cdc7c2eadd446e83d5ad3e8b9a8a73f11"
    },
    "tool": {
     "name": "exactfig",
@@ -5203,7 +5203,7 @@
    "generator": {
     "name": "music.piece",
     "version": "1",
-    "code_sha256": "a58de211e52cfd5d5a1d5b36139f176cf4e532e003afb20141772295e3e109f6"
+    "code_sha256": "a7a1ba164766ce3541a2d2a2382c3b3cdc7c2eadd446e83d5ad3e8b9a8a73f11"
    },
    "tool": {
     "name": "exactfig",
@@ -5246,7 +5246,7 @@
    "generator": {
     "name": "music.piece",
     "version": "1",
-    "code_sha256": "a58de211e52cfd5d5a1d5b36139f176cf4e532e003afb20141772295e3e109f6"
+    "code_sha256": "a7a1ba164766ce3541a2d2a2382c3b3cdc7c2eadd446e83d5ad3e8b9a8a73f11"
    },
    "tool": {
     "name": "exactfig",
@@ -7626,5 +7626,5 @@
    ]
   }
  },
- "manifest_sha256": "c540dd94e07de30c6a153835872d056e23867cd713b3bc848eeb8005d17cca9d"
+ "manifest_sha256": "9cb20c77a77dae9642f7a68281726008a86d3b6bbae5ecffa3a00fbbfbac1e78"
 }
