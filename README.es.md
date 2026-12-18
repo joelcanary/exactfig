@@ -813,7 +813,10 @@ y `music.piece` (sus 57 fuentes, la armonía de Viterbi, la conducción de voces
 bytes que Python). Sus 68 piezas de la galería dan los píxeles o los bytes del manifiesto, y 6.625 recetas al azar,
 más de un tercio de ellas inválidas a propósito, dan los mismos píxeles o bytes o el mismo mensaje de error que Python.
 Cada figura sale además con su texto alternativo exacto (`forge::describe`, con las comprobaciones que pasaron sus
-datos), y las 2.236 recetas de esos fixtures que dibujan dan el texto de Python carácter a carácter. Rust va de 3 a 50 veces más rápido en la galería y unas 100 veces en un coloreado de dominio grande
+datos), y las 2.236 recetas de esos fixtures que dibujan dan el texto de Python carácter a carácter. Una imagen
+cuyo `output` acaba en `.svg` se escribe como la escribe Python, con ese texto y la procedencia dentro: las 1.859
+recetas de imagen de esos fixtures dan el fichero de Python byte a byte, y el lector da la respuesta o el rechazo de
+Python en 1.309 ficheros buenos y alterados. Rust va de 3 a 50 veces más rápido en la galería y unas 100 veces en un coloreado de dominio grande
 (`cargo run --release --example render -- receta.json salida.png`, con `--base DIR` para la carpeta de los ficheros de
 entrada). Los bytes del
 PNG no son los de Python (su zlib frente a nuestro deflate), y por eso `verify` compara píxeles. El port y las recetas al azar

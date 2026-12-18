@@ -98,7 +98,8 @@ impl Json {
 
 /// Python's `json.dumps(v, separators=(",", ":"), ensure_ascii=False, sort_keys=sort_keys)`: no spaces, characters
 /// beyond ASCII as they are, `"`, `\` and the control characters below U+0020 escaped (\b \f \n \r \t by name, the
-/// others as \u00xx), floats as Python's `repr`, an integer as its decimal text ("-0" as "0").
+/// others as \u00xx), floats as Python's `repr` (NaN, Infinity and -Infinity as json.dumps writes them), an integer
+/// as its decimal text ("-0" as "0"). `render.canonical` refuses the non-finite floats; no normal form holds one.
 pub fn dumps(v: &Json, sort_keys: bool) -> String {
     fn string(s: &str, out: &mut String) {
         out.push('"');
@@ -122,6 +123,8 @@ pub fn dumps(v: &Json, sort_keys: bool) -> String {
             Json::Null => out.push_str("null"),
             Json::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
             Json::Int(t) => out.push_str(if t == "-0" { "0" } else { t }),
+            Json::Float(x) if x.is_nan() => out.push_str("NaN"),
+            Json::Float(x) if x.is_infinite() => out.push_str(if *x > 0.0 { "Infinity" } else { "-Infinity" }),
             Json::Float(x) => out.push_str(&crate::fmath::py_repr(*x)),
             Json::Str(s) => string(s, out),
             Json::Arr(items) => {

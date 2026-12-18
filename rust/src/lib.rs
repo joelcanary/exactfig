@@ -34,6 +34,7 @@
 //! - [`anim`]: the GIF and APNG writers and readers (LZW included), with the frame hash of the animations.
 //! - [`music`]: music.piece, a looping piece from a mathematical sequence (57 sources), harmonised by dynamic
 //!   programming with optimal voice leading, written as a Standard MIDI File byte for byte as Python writes it.
+//! - [`svg`]: the SVG writer and reader, with the alternative text and the provenance inside the file.
 //! - [`render`]: recipe → normal form (input files pinned by SHA-256) → canvas → PNG and content hash, as
 //!   `exactfig record` does for these generators.
 
@@ -59,3 +60,4 @@ pub mod render;
 pub mod rng;
 pub mod scatter;
 pub mod sha256;
+pub mod svg;

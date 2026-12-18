@@ -17,6 +17,7 @@ use crate::png;
 use crate::pystr::py_ascii;
 use crate::registry::{self, Draw, Generator, Params};
 use crate::sha256;
+use crate::svg;
 use std::sync::Arc;
 
 pub const RECIPE_KEYS: [&str; 9] = [
@@ -749,9 +750,51 @@ fn compose(
     Ok(out)
 }
 
+/// `render.image_container`: the image container from the output name, .png (default) or .svg (the same pixels, with
+/// the provenance inside).
+pub fn image_container(output: Option<&Json>) -> Result<&'static str, String> {
+    Ok(if extension(&output_text(output)?) == ".svg" {
+        "svg"
+    } else {
+        "png"
+    })
+}
+
+/// The provenance an SVG carries (`render.render`): the normal-form recipe and its hash, the generator's identity, the
+/// exactfig version, the content hash and every input file's path and SHA-256, in the order they were read.
+fn svg_meta(n: &Normal, content_sha256: &str) -> Result<Json, String> {
+    let s = |t: &str| Json::Str(t.to_string());
+    let inputs = n
+        .input
+        .iter()
+        .chain(n.layers.iter().filter_map(|l| l.input.as_ref()))
+        .map(|i| Json::Obj(vec![("path".into(), s(&i.path)), ("sha256".into(), s(&i.sha256))]))
+        .collect();
+    Ok(Json::Obj(vec![
+        ("recipe".into(), normal_json(n)?),
+        ("recipe_sha256".into(), s(&recipe_sha256(n)?)),
+        ("generator".into(), identity(n)?),
+        (
+            "tool".into(),
+            Json::Obj(vec![
+                ("name".into(), s("exactfig")),
+                ("version".into(), s(crate::pysrc::VERSION)),
+            ]),
+        ),
+        ("content_sha256".into(), s(content_sha256)),
+        ("inputs".into(), Json::Arr(inputs)),
+    ]))
+}
+
 /// Draw a recipe and encode it: the file's bytes and the canonical content hash. Input files are read from `base`;
-/// an animation is written as the recipe's `output` says (GIF unless it ends in .png or .apng).
+/// the container is the recipe's `output` extension (an image .png or .svg, an animation .gif, .png or .apng).
 pub fn render(recipe: &Json, base: &str) -> Result<Rendered, String> {
+    render_as(recipe, base, None)
+}
+
+/// `render.render(recipe, base, container)`: as `render`, in the container given ("png" or "svg" for an image, "gif"
+/// or "apng" for an animation) instead of the one the output name implies.
+pub fn render_as(recipe: &Json, base: &str, container: Option<&str>) -> Result<Rendered, String> {
     let n = normalize(recipe, Some(base))?;
     let gen = registry::get(&n.generator)?;
     if let Draw::Midi(write) = gen.draw {
@@ -793,7 +836,10 @@ pub fn render(recipe: &Json, base: &str) -> Result<Rendered, String> {
         _ => None,
     };
     if let Some((frames, alt)) = frames {
-        let container = container_of(recipe.get("output"))?;
+        let container = match container {
+            Some(c) => c,
+            None => container_of(recipe.get("output"))?,
+        };
         let mut out = animation(&gen, frames, &pal, n.scale, w, h, container)?;
         out.alt = alt;
         return Ok(out);
@@ -817,10 +863,18 @@ pub fn render(recipe: &Json, base: &str) -> Result<Rendered, String> {
             .collect();
         each.join(" ")
     };
-    output_text(recipe.get("output"))?; // image_container: .svg gives the same pixels (not ported yet)
     let cv = out.scaled(n.scale).map_err(|e| e.0)?;
     let content_sha256 = png::pixels_sha256(cv.w as u32, cv.h as u32, &cv.to_rgba());
-    let data = cv.to_png().map_err(|e| e.0)?;
+    let container = match container {
+        Some(c) => c,
+        None => image_container(recipe.get("output"))?,
+    };
+    let data = if container == "svg" {
+        let meta = svg_meta(&n, &content_sha256)?;
+        svg::encode(out.w, out.h, &out.px, &pal.hex, n.scale, &alt, &meta)
+    } else {
+        cv.to_png().map_err(|e| e.0)?
+    };
     Ok(Rendered {
         kind: "image",
         data,

@@ -92,6 +92,22 @@ fn ported_gallery_recipes_match_the_manifest() {
                 "{}",
                 path.display()
             );
+        } else if got.data.starts_with(b"<?xml") {
+            // an SVG holds no compressed data: the file is Python's byte for byte (provenance and alternative text
+            // included), and it reads back to the same pixels
+            assert_eq!(
+                hex(&sha256(&got.data)),
+                want.get("file_sha256").unwrap().as_str().unwrap(),
+                "{}",
+                path.display()
+            );
+            let back = exactfig::svg::decode(&got.data).unwrap();
+            assert_eq!(
+                png::pixels_sha256(back.width as u32, back.height as u32, &back.rgba),
+                got.content_sha256,
+                "{}",
+                path.display()
+            );
         } else {
             // the bytes are not Python's (Python compresses with the system zlib, Rust with its own deflate; verify
             // compares pixels for that reason), but they must decode back to the very same pixels

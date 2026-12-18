@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **Rust port: SVG** (`pixel/svg.py`). An image whose `output` ends in `.svg` is written as Python writes it: the
+  same rectangles in the same order, the alternative text as `<title>` and `<desc>`, and the provenance in `<metadata>`
+  (the normal-form recipe and its hash, the generator's identity, the exactfig version, the content hash and the input
+  files). The 1,859 image recipes that draw in the render fixtures give Python's file byte for byte, and each reads back
+  to the pixels, text and provenance it was written with (`svg_render.txt`); the reader gives Python's answer or
+  Python's refusal, word for word, on 1,309 files, 6 written by exactfig and the rest altered copies of them (bytes,
+  lines, numbers, rectangles, colours and provenance changed; `svg_decode.txt`). On three other seeds, 5,497 SVG
+  files and 6,646 normal forms and identities more came out as Python's.
+
+- **Fixed: the SVG reader crashed or answered differently on some altered files.** A provenance nested deeper than
+  Python's recursion limit raised RecursionError, and one that was not a JSON object raised AttributeError, instead of
+  a refusal; numbers written in other scripts' digits (`width="٣"`) were read as numbers. The reader now takes only
+  ASCII numbers of at most 9 digits (exactfig writes at most 65,536), and reads the provenance with the data files' JSON
+  reader, moved from `data/io.py` to the new core module `data/jsontext.py` so that `pixel/svg.py` can use it: nesting
+  deeper than 64, integers of more than 4,000 digits and lone surrogates are refused there with the same messages on
+  every Python. No file exactfig writes is affected; the gallery's SVG reads back as before.
+
 - **Rust port: what a manifest is made of.** The normal-form recipe as `render.normalize` returns it (keys in the same
   order, the seed as given), its `recipe_sha256`, and `render.identity`: a generator's name, version and source hash,
   and a composition's, which cover every layer's generator. While the Python package is the reference, the source

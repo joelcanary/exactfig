@@ -1614,8 +1614,13 @@ pub fn read_instances(path: &str, raw: &[u8]) -> Result<Instances, String> {
 
 /// `io._json`: the JSON value of a data file, deep nesting and over-long integers refused as Python refuses them.
 fn read_json(path: &str, raw: &[u8]) -> Result<Json, String> {
-    let text = text(raw, path)?;
-    if json::depth(&text) > MAX_JSON_DEPTH {
+    parse_json(&text(raw, path)?, path)
+}
+
+/// `jsontext.parse_json`: `json.loads` of a text, the same on every Python: nesting deeper than MAX_JSON_DEPTH, an
+/// integer of more than MAX_DIGITS digits and a lone surrogate are refused, with messages that name `path`.
+pub fn parse_json(text: &str, path: &str) -> Result<Json, String> {
+    if json::depth(text) > MAX_JSON_DEPTH {
         return Err(format!("{path}: JSON nested more than {MAX_JSON_DEPTH} deep"));
     }
     if text.starts_with('\u{feff}') {
@@ -1624,7 +1629,7 @@ fn read_json(path: &str, raw: &[u8]) -> Result<Json, String> {
             "{path}: not valid JSON (Unexpected UTF-8 BOM (decode using utf-8-sig), line 1, column 1)"
         ));
     }
-    json::parse_limited(&text, Some(MAX_DIGITS)).map_err(|e| match e {
+    json::parse_limited(text, Some(MAX_DIGITS)).map_err(|e| match e {
         ParseError::Syntax { msg, line, col, .. } => {
             format!("{path}: not valid JSON ({msg}, line {line}, column {col})")
         }
