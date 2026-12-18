@@ -51,6 +51,7 @@ pub mod music;
 pub mod palette;
 pub mod png;
 pub mod pxmath;
+pub mod pysrc;
 pub mod pystr;
 pub mod rational;
 pub mod registry;

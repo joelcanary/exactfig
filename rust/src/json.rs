@@ -96,6 +96,72 @@ impl Json {
     }
 }
 
+/// Python's `json.dumps(v, separators=(",", ":"), ensure_ascii=False, sort_keys=sort_keys)`: no spaces, characters
+/// beyond ASCII as they are, `"`, `\` and the control characters below U+0020 escaped (\b \f \n \r \t by name, the
+/// others as \u00xx), floats as Python's `repr`, an integer as its decimal text ("-0" as "0").
+pub fn dumps(v: &Json, sort_keys: bool) -> String {
+    fn string(s: &str, out: &mut String) {
+        out.push('"');
+        for c in s.chars() {
+            match c {
+                '"' => out.push_str("\\\""),
+                '\\' => out.push_str("\\\\"),
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
+                '\t' => out.push_str("\\t"),
+                '\u{8}' => out.push_str("\\b"),
+                '\u{c}' => out.push_str("\\f"),
+                c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+                c => out.push(c),
+            }
+        }
+        out.push('"');
+    }
+    fn go(v: &Json, sort_keys: bool, out: &mut String) {
+        match v {
+            Json::Null => out.push_str("null"),
+            Json::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+            Json::Int(t) => out.push_str(if t == "-0" { "0" } else { t }),
+            Json::Float(x) => out.push_str(&crate::fmath::py_repr(*x)),
+            Json::Str(s) => string(s, out),
+            Json::Arr(items) => {
+                out.push('[');
+                for (k, x) in items.iter().enumerate() {
+                    if k > 0 {
+                        out.push(',');
+                    }
+                    go(x, sort_keys, out);
+                }
+                out.push(']');
+            }
+            Json::Obj(kv) => {
+                let mut pairs: Vec<&(String, Json)> = kv.iter().collect();
+                if sort_keys {
+                    pairs.sort_by(|a, b| a.0.cmp(&b.0)); // UTF-8 byte order is code point order, as Python sorts
+                }
+                out.push('{');
+                for (k, (key, x)) in pairs.into_iter().enumerate() {
+                    if k > 0 {
+                        out.push(',');
+                    }
+                    string(key, out);
+                    out.push(':');
+                    go(x, sort_keys, out);
+                }
+                out.push('}');
+            }
+        }
+    }
+    let mut out = String::new();
+    go(v, sort_keys, &mut out);
+    out
+}
+
+/// `render.canonical`: the canonical JSON of a value (sorted keys, no spaces, UTF-8), which is what gets hashed.
+pub fn canonical(v: &Json) -> Vec<u8> {
+    dumps(v, true).into_bytes()
+}
+
 /// Python's `repr()` of a str: single quotes unless the text holds a single quote and no double quote.
 pub fn py_str_repr(s: &str) -> String {
     let q = if s.contains('\'') && !s.contains('"') {

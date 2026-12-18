@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Rust port: what a manifest is made of.** The normal-form recipe as `render.normalize` returns it (keys in the same
+  order, the seed as given), its `recipe_sha256`, and `render.identity`: a generator's name, version and source hash,
+  and a composition's, which cover every layer's generator. While the Python package is the reference, the source
+  hash is the one Python takes, over the package's `.py` files (built into the crate by `build.rs`), so a manifest
+  written by either is the same file. With them comes `json.dumps` as Python writes it (sorted keys, no spaces, UTF-8,
+  floats as `repr`). The 2,233 recipes that draw in the render fixtures give Python's normal form, hash and identity
+  (`normal.txt`), and 3,003 random JSON values its canonical bytes (`json_dumps.txt`); a changed Python module is seen.
+
 - **Rust port: the alternative text** (`forge/describe.py`). Every rendering now carries the exact description of what
   it shows (`Rendered.alt`), with the checks its data passed, for every generator, each layer of a composition and the
   MIDI pieces; the registry gains each generator's one-line summary, which the default text starts from. The 2,236

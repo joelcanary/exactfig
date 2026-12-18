@@ -11,7 +11,7 @@ use crate::canvas::Canvas;
 use crate::dataio;
 use crate::forge::describe;
 use crate::forge::motion::Frames;
-use crate::json::Json;
+use crate::json::{self, Json};
 use crate::palette::{self, Palette, Ramps};
 use crate::png;
 use crate::pystr::py_ascii;
@@ -37,6 +37,8 @@ pub struct Normal {
     pub generator: String,
     /// `str(seed)`: what the generator receives.
     pub seed: String,
+    /// The seed as the recipe gives it (a string or an integer): what the normal form keeps.
+    pub seed_json: Json,
     pub params: Params,
     pub palette: Json,
     pub size: (usize, usize),
@@ -52,6 +54,8 @@ pub struct Normal {
 pub struct Layer {
     pub generator: String,
     pub seed: String,
+    /// The layer's seed as given, or its parent's when it has none.
+    pub seed_json: Json,
     pub params: Params,
     pub input: Option<Input>,
     pub blend: String,
@@ -418,11 +422,13 @@ fn layers_of(layers: Option<&Json>, base: Option<&str>, parent_seed: Option<&Jso
             Some(Json::Str(b)) if BLENDS.contains(&b.as_str()) => b.as_str(),
             Some(_) => return Err(format!("layer {k}: blend must be one of {}", BLENDS.join(", "))),
         };
-        let seed = seed_text(layer.get("seed").or(parent_seed))?;
+        let seed_json = layer.get("seed").or(parent_seed);
+        let seed = seed_text(seed_json)?;
         let (params, input) = body(&gen, layer, base)?;
         out.push(Layer {
             generator: gen.name.to_string(),
             seed,
+            seed_json: seed_json.cloned().expect("seed_text refused a missing seed"),
             params,
             input,
             blend: blend.to_string(),
@@ -589,6 +595,7 @@ pub fn normalize(recipe: &Json, base: Option<&str>) -> Result<Normal, String> {
     Ok(Normal {
         generator: gen.name.to_string(),
         seed,
+        seed_json: recipe.get("seed").cloned().expect("seed_text refused a missing seed"),
         params,
         palette: pal,
         size,
@@ -596,6 +603,93 @@ pub fn normalize(recipe: &Json, base: Option<&str>) -> Result<Normal, String> {
         input,
         layers,
     })
+}
+
+fn input_json(inp: &Input) -> Json {
+    Json::Obj(vec![
+        ("path".into(), Json::Str(inp.path.clone())),
+        ("format".into(), Json::Str(inp.format.clone())),
+        ("sha256".into(), Json::Str(inp.sha256.clone())),
+    ])
+}
+
+/// generator, seed, params and input of a recipe or a layer, in the order `render._body` puts them.
+fn body_json(generator: &str, seed: &Json, params: &Params, input: Option<&Input>) -> Vec<(String, Json)> {
+    let mut out = vec![
+        ("generator".to_string(), Json::Str(generator.to_string())),
+        ("seed".to_string(), seed.clone()),
+        ("params".to_string(), Json::Obj(params.0.clone())),
+    ];
+    if let Some(inp) = input {
+        out.push(("input".into(), input_json(inp)));
+    }
+    out
+}
+
+/// The dict `render.normalize` returns, with its keys in the same order (a manifest keeps that order): what gets
+/// recorded, and hashed (through `json::canonical`) as `recipe_sha256`.
+pub fn normal_json(n: &Normal) -> Result<Json, String> {
+    let gen = registry::get(&n.generator)?;
+    let mut out = body_json(&n.generator, &n.seed_json, &n.params, n.input.as_ref());
+    if gen.name == "compose" {
+        let layers = n
+            .layers
+            .iter()
+            .map(|l| {
+                let mut kv = body_json(&l.generator, &l.seed_json, &l.params, l.input.as_ref());
+                kv.push(("blend".into(), Json::Str(l.blend.clone())));
+                Json::Obj(kv)
+            })
+            .collect();
+        out.push(("layers".into(), Json::Arr(layers)));
+    }
+    if matches!(gen.kind, "image" | "animation") {
+        out.push(("palette".into(), n.palette.clone()));
+        let int = |v: usize| Json::Int(v.to_string());
+        out.push(("size".into(), Json::Arr(vec![int(n.size.0), int(n.size.1)])));
+        out.push(("scale".into(), int(n.scale)));
+    }
+    Ok(Json::Obj(out))
+}
+
+/// `render.sha256(render.canonical(r))` of a normal-form recipe.
+pub fn recipe_sha256(n: &Normal) -> Result<String, String> {
+    Ok(sha256::hex(&sha256::sha256(&json::canonical(&normal_json(n)?))))
+}
+
+/// `render.identity`: the generator's name, version and source hash. A composition's version and hash cover every
+/// layer's generator, so changing any of them is seen by verify.
+pub fn identity(n: &Normal) -> Result<Json, String> {
+    let gen = registry::get(&n.generator)?;
+    let obj = |name: &str, version: String, code: String| {
+        Json::Obj(vec![
+            ("name".into(), Json::Str(name.into())),
+            ("version".into(), Json::Str(version)),
+            ("code_sha256".into(), Json::Str(code)),
+        ])
+    };
+    if gen.name != "compose" {
+        return Ok(obj(gen.name, gen.version.to_string(), gen.code_sha256()));
+    }
+    let used: std::collections::BTreeSet<&str> = n.layers.iter().map(|l| l.generator.as_str()).collect();
+    let mut parts = Vec::new();
+    for name in used {
+        parts.push(registry::get(name)?);
+    }
+    let version = format!(
+        "{}+{}",
+        gen.version,
+        parts
+            .iter()
+            .map(|g| format!("{}@{}", g.name, g.version))
+            .collect::<Vec<_>>()
+            .join("+")
+    );
+    let codes: Vec<String> = std::iter::once(gen.code_sha256())
+        .chain(parts.iter().map(|g| g.code_sha256()))
+        .collect();
+    let code = sha256::hex(&sha256::sha256(codes.join("\0").as_bytes()));
+    Ok(obj("compose", version, code))
 }
 
 /// `render._draw`: one generator drawn at w × h, its input file read from `base` first.
