@@ -770,7 +770,9 @@ triangulation of `scatter`, `draw.annotate` with `compose`, which stacks any of 
 elsewhere, by Lean for instance) and `anim.dependent3d`, written as GIF (the same bytes as Python's) or APNG, and
 `music.piece` (its 57 sources, the Viterbi harmony, the voice leading and the Standard MIDI File, the same bytes as
 Python's). Their 68 gallery assets give the pixels or the bytes of the manifest, and 6,625 random recipes, more than a
-third of them invalid on purpose, give the same pixels or bytes or the same error message as Python. Rust is 3 to
+third of them invalid on purpose, give the same pixels or bytes or the same error message as Python. Each rendering
+also carries its exact alternative text (`forge::describe`, with the checks its data passed), and the 2,236 recipes that
+draw in those fixtures give Python's text character for character. Rust is 3 to
 50 times faster on the gallery and about 100 times on a large domain colouring
 (`cargo run --release --example render -- recipe.json out.png`, with `--base DIR` for the folder of the input files). The PNG bytes differ
 from Python's (its zlib against our deflate), which is why `verify` compares pixels. Porting and the random recipes also found

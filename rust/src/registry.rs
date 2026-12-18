@@ -339,6 +339,8 @@ pub struct Generator {
     pub name: &'static str,
     pub version: &'static str,
     pub kind: &'static str,
+    /// One line on what it draws (`Generator.summary`); the default alternative text starts from it.
+    pub summary: &'static str,
     pub params: Vec<(&'static str, P)>,
     pub size: (usize, usize),
     pub max_size: usize,
@@ -555,6 +557,7 @@ pub fn all() -> Vec<Generator> {
             name: "forge.tile.stone",
             version: "1",
             kind: "image",
+            summary: "tileable Voronoi slabs with bevel, fBm grain and ridged cracks",
             params: vec![
                 ("cells", P::int(4, 1, 32)),
                 ("jitter", P::float(0.9, 0.0, 1.0)),
@@ -571,6 +574,7 @@ pub fn all() -> Vec<Generator> {
             name: "forge.tile.terrain",
             version: "1",
             kind: "image",
+            summary: "fBm terrain in world coordinates (seamless across tiles), Bayer band edges",
             params: vec![
                 ("world_x", P::int(0, -100000, 100000)),
                 ("world_y", P::int(0, -100000, 100000)),
@@ -588,6 +592,7 @@ pub fn all() -> Vec<Generator> {
             name: "forge.tile.cave",
             version: "1",
             kind: "image",
+            summary: "tileable cellular-automaton caves with depth-shaded walls",
             params: vec![
                 ("fill", P::float(0.53, 0.0, 1.0)),
                 ("steps", P::int(4, 0, 12)),
@@ -603,6 +608,7 @@ pub fn all() -> Vec<Generator> {
             name: "forge.sprite.critters",
             version: "1",
             kind: "image",
+            summary: "a sheet of symmetric critters: probability mask, automaton, volume shading",
             params: vec![
                 ("cell", P::int(16, 8, 64)),
                 ("cols", P::int(4, 1, 32)),
@@ -618,6 +624,7 @@ pub fn all() -> Vec<Generator> {
             name: "forge.icon.gem",
             version: "1",
             kind: "image",
+            summary: "SDF gem icon with angular facets",
             params: vec![
                 ("shape", P::str("round", &["round", "square", "diamond", "hex", "drop"])),
                 ("facets", P::int(8, 3, 24)),
@@ -633,6 +640,7 @@ pub fn all() -> Vec<Generator> {
             name: "forge.flora.tree",
             version: "2",
             kind: "image",
+            summary: "stochastic L-system tree with Vogel-spiral leaf clumps",
             params: vec![
                 ("preset", P::str("bush", &forge::flora::PRESET_NAMES)),
                 ("iterations", P::int(4, 1, 7)),
@@ -651,6 +659,7 @@ pub fn all() -> Vec<Generator> {
             name: "forge.sky.gradient",
             version: "1",
             kind: "image",
+            summary: "palette-locked gradient sky (error diffusion or Bayer) with Poisson-disc stars",
             params: vec![
                 ("ramps", P::strlist(&["dusk", "ember"], r, 4)),
                 ("reverse", P::boolean(false)),
@@ -667,6 +676,7 @@ pub fn all() -> Vec<Generator> {
             name: "forge.fractal.julia",
             version: "1",
             kind: "image",
+            summary: "Julia set, escape time to a ramp with Bayer 8×8",
             params: vec![
                 ("preset", P::int(0, 0, 63)),
                 ("c", P::pair(None, -2.0, 2.0)),
@@ -682,6 +692,7 @@ pub fn all() -> Vec<Generator> {
             name: "compose",
             version: "1",
             kind: "image",
+            summary: "stack image layers (any image generator, data included) with over / under / mask",
             params: vec![],
             size: (256, 256),
             max_size: 2048,
@@ -691,6 +702,7 @@ pub fn all() -> Vec<Generator> {
             name: "draw.annotate",
             version: "1",
             kind: "image",
+            summary: "vector annotations on a transparent canvas (the top layer of a figure)",
             params: vec![("shapes", P::shapes(64))],
             size: (256, 256),
             max_size: 2048,
@@ -700,6 +712,7 @@ pub fn all() -> Vec<Generator> {
             name: "math.domain",
             version: "1",
             kind: "image",
+            summary: "enhanced phase portrait of a complex function (Wegert)",
             params: vec![
                 (
                     "function",
@@ -719,6 +732,7 @@ pub fn all() -> Vec<Generator> {
             name: "math.logistic",
             version: "1",
             kind: "image",
+            summary: "bifurcation diagram of the logistic map",
             params: vec![
                 ("r", P::pair(Some((2.8, 4.0)), 0.0, 4.0)),
                 ("x", P::pair(Some((0.0, 1.0)), 0.0, 1.0)),
@@ -736,6 +750,7 @@ pub fn all() -> Vec<Generator> {
             name: "math.ulam",
             version: "1",
             kind: "image",
+            summary: "the Ulam spiral: primes, or residues mod m",
             params: vec![
                 ("mode", P::str("primes", &["primes", "residue"])),
                 ("modulus", P::int(6, 2, 64)),
@@ -750,6 +765,7 @@ pub fn all() -> Vec<Generator> {
             name: "math.modmult",
             version: "1",
             kind: "image",
+            summary: "chords j → k·j mod n on a circle (cardioid, nephroid, …)",
             params: vec![
                 ("n", P::int(200, 2, 5000)),
                 ("k", P::float(2.0, 0.0, 1000.0)),
@@ -765,6 +781,7 @@ pub fn all() -> Vec<Generator> {
             name: "math.fourier",
             version: "1",
             kind: "image",
+            summary: "Fourier partial sums of a square, sawtooth or triangle wave (Gibbs phenomenon)",
             params: vec![
                 ("wave", P::str("square", &["square", "sawtooth", "triangle"])),
                 ("orders", P::text("1,3,9,27", 64)),
@@ -780,6 +797,7 @@ pub fn all() -> Vec<Generator> {
             name: "math.sandpile",
             version: "1",
             kind: "image",
+            summary: "the identity of the sandpile group on an n × n grid, checked: stable, e ⊕ e = e",
             params: vec![
                 ("n", P::int(64, 1, forge::sandpile::MAX_N)),
                 ("order", P::text("", 400)),
@@ -794,6 +812,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.field",
             version: "1",
             kind: "image",
+            summary: "a gridded data field (CSV, PGM, NPY, JSON): colour scale, hill-shading, iso-lines",
             params: data_params()
                 .into_iter()
                 .chain([("resample", P::str("bilinear", &["bilinear", "nearest"]))])
@@ -806,6 +825,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.scatter",
             version: "1",
             kind: "image",
+            summary: "scattered samples (x, y, value) reconstructed on the raster (exact Delaunay)",
             params: data_params()
                 .into_iter()
                 .chain([
@@ -822,6 +842,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.image",
             version: "1",
             kind: "image",
+            summary: "a true-colour picture (PNG, PPM) resampled and quantised to the palette",
             params: vec![
                 ("resample", P::str("area", &["area", "nearest"])),
                 ("dither", P::str("floyd", &["none", "bayer", "floyd"])),
@@ -839,6 +860,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.catalog",
             version: "1",
             kind: "image",
+            summary: "a catalogue of cell patterns as a mosaic, checked first (still life / oscillator, population, count)",
             params: vec![
                 ("rule", P::text("B3/S23", 24)),
                 ("check", P::str("still", &["still", "oscillator", "ship", "none"])),
@@ -863,6 +885,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.dependent",
             version: "1",
             kind: "image",
+            summary: "boards of cells in which every point has at most k neighbours (kings graph, on the torus or the plane), checked first: k, the populations, distinct up to symmetry",
             params: vec![
                 ("k", P::int(4, 0, 8)),
                 ("topology", P::str("torus", &["torus", "plane"])),
@@ -887,6 +910,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.coloring",
             version: "1",
             kind: "image",
+            summary: "colourings of 1..n (SAT witnesses), checked first: no monochromatic progression (van der Waerden) or sum (Schur)",
             params: vec![
                 ("check", P::str("ap", &["ap", "schur", "none"])),
                 ("lengths", P::text("3", 200)),
@@ -909,6 +933,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.instances",
             version: "1",
             kind: "image",
+            summary: "instance masks (COCO RLE) checked first: no empty mask, no overlap, one-to-one IoU > 1/2, exact PQ, captions",
             params: vec![
                 ("mode", P::str("compare", &["compare", "instances"])),
                 ("show", P::str("truth", &["truth", "prediction"])),
@@ -929,6 +954,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.triangle",
             version: "1",
             kind: "image",
+            summary: "right triangles with rational sides (congruent numbers), checked exactly: a² + b² = c², a·b/2 = n",
             params: vec![
                 ("squarefree", P::boolean(true)),
                 ("distinct", P::boolean(true)),
@@ -946,6 +972,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.rank",
             version: "1",
             kind: "image",
+            summary: "rank lower bounds for y² = x³ − n²x, checked first: points on the curve, every combination with the torsion outside 2E (a sign or a prime as witness)",
             params: vec![
                 ("rank", P::int(0, 0, 8)),
                 ("curves", P::int(0, 0, 64)),
@@ -966,6 +993,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.circuit",
             version: "2",
             kind: "image",
+            summary: "a Boolean circuit of two-input gates, checked first on every one of its 2^n inputs against the function",
             params: vec![
                 ("function", P::text("", 400)),
                 ("inputs", P::int(0, 0, 20)),
@@ -986,6 +1014,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.circuit_refutation",
             version: "1",
             kind: "image",
+            summary: "an LRAT proof that no circuit of s gates computes the function, checked first against a formula exactfig writes from the claim",
             params: vec![
                 ("function", P::text("", 400)),
                 ("inputs", P::int(0, 0, 12)),
@@ -1003,6 +1032,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.refutation",
             version: "1",
             kind: "image",
+            summary: "an LRAT proof that 1..n cannot be coloured, checked first against a formula exactfig writes from the claim",
             params: vec![
                 ("check", P::str("ap", &["ap", "schur"])),
                 ("lengths", P::text("3", 200)),
@@ -1022,6 +1052,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.pratt",
             version: "1",
             kind: "image",
+            summary: "a Pratt certificate of primality as a tree, checked first: p − 1 factored, g of order p − 1, down to 2",
             params: vec![
                 ("prime", P::text("", 4000)),
                 ("primes", P::int(0, 0, 100_000)),
@@ -1037,6 +1068,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.sequence",
             version: "1",
             kind: "image",
+            summary: "the terms of an integer sequence (OEIS b-file) as bars, the new terms highlighted and checked",
             params: vec![
                 ("scale", P::str("log", &["log", "linear"])),
                 ("new_from", P::int(-1, -1, 1_000_000_000)),
@@ -1058,6 +1090,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.bits",
             version: "1",
             kind: "image",
+            summary: "the binary expansions of exact integers (OEIS b-file), the positions of their ones checked bit for bit",
             params: vec![
                 ("combs", P::text("", 4000)),
                 ("complete", P::boolean(true)),
@@ -1080,6 +1113,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.bounds",
             version: "1",
             kind: "image",
+            summary: "a table of exact values and bounds (Ramsey, van der Waerden numbers…), checked first: ranges non-empty, stated cells, order and symmetry",
             params: vec![
                 ("rows", P::int(0, 0, 64)),
                 ("columns", P::int(0, 0, 64)),
@@ -1104,6 +1138,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.enclosures",
             version: "1",
             kind: "image",
+            summary: "certified enclosures (interval arithmetic) on a log10 axis, each ball checked exactly to exclude 0, with the bounds and published values it is quoted with",
             params: vec![
                 ("rows", P::int(0, 0, 256)),
                 ("min_digits", P::int(0, 0, 10000)),
@@ -1124,6 +1159,7 @@ pub fn all() -> Vec<Generator> {
             name: "data.dependent3d",
             version: "1",
             kind: "image",
+            summary: "boxes of cubes in which every cube has at most k of its 26 neighbours (on the 3D torus or in the box), checked first, drawn in isometric view",
             params: vec![
                 ("k", P::int(4, 0, 26)),
                 ("topology", P::str("torus", &["torus", "plane"])),
@@ -1151,6 +1187,7 @@ pub fn all() -> Vec<Generator> {
             name: "anim.dependent3d",
             version: "1",
             kind: "animation",
+            summary: "one box of a 3D k-dependent set (checked first) turning by quarter turns, built layer by layer",
             params: vec![
                 ("k", P::int(4, 0, 26)),
                 ("topology", P::str("torus", &["torus", "plane"])),
@@ -1182,6 +1219,7 @@ pub fn all() -> Vec<Generator> {
             name: "anim.life",
             version: "1",
             kind: "animation",
+            summary: "Life-like cellular automata, any B/S rule, coloured by age",
             params: vec![
                 ("rule", P::text("B3/S23", 24)),
                 (
@@ -1209,6 +1247,7 @@ pub fn all() -> Vec<Generator> {
             name: "anim.wave",
             version: "1",
             kind: "animation",
+            summary: "the 2-D wave equation (leapfrog): slits, diffraction, interference",
             params: vec![
                 (
                     "scene",
@@ -1234,6 +1273,7 @@ pub fn all() -> Vec<Generator> {
             name: "anim.lorenz",
             version: "1",
             kind: "animation",
+            summary: "the Lorenz attractor by Runge-Kutta 4, drawn as a fading trail",
             params: vec![
                 ("sigma", P::float(10.0, 0.0, 100.0)),
                 ("rho", P::float(28.0, 0.0, 200.0)),
@@ -1259,6 +1299,7 @@ pub fn all() -> Vec<Generator> {
             name: "anim.diffuse",
             version: "1",
             kind: "animation",
+            summary: "the heat equation run on a data grid: its own diffusion, frame by frame",
             params: vec![
                 ("alpha", P::float(0.2, 0.0, 0.25)),
                 ("frames", P::int(40, 1, 1000)),
@@ -1275,6 +1316,7 @@ pub fn all() -> Vec<Generator> {
             name: "anim.epicycles",
             version: "1",
             kind: "animation",
+            summary: "a closed curve drawn by epicycles: its discrete Fourier transform, term by term",
             params: vec![
                 ("curve", P::str("heart", &forge::motion::CURVES)),
                 ("samples", P::int(256, 8, 1024)),
@@ -1294,6 +1336,7 @@ pub fn all() -> Vec<Generator> {
             name: "anim.frames",
             version: "1",
             kind: "animation",
+            summary: "a sequence of grids computed elsewhere (e.g. by Lean), frame by frame",
             params: vec![
                 ("ramp", P::str("seq", &DATA_RAMPS)),
                 ("range", P::pair(None, -1e12, 1e12)),
@@ -1307,6 +1350,7 @@ pub fn all() -> Vec<Generator> {
             name: "music.piece",
             version: "1",
             kind: "midi",
+            summary: "a looping piece from a mathematical sequence: harmonised by dynamic programming, optimal voice leading",
             params: vec![
                 ("title", P::text("Untitled", 64)),
                 ("text", P::text("", 200)),

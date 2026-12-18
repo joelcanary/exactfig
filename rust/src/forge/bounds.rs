@@ -22,7 +22,7 @@ pub const MAX_DIGITS: usize = 4000;
 /// The kinds of cell in their order along the ramp, then the unknown ones (`bounds.KINDS` + "unknown").
 const KINDS: [&str; 5] = ["lower", "exact", "range", "upper", "unknown"];
 /// `bounds.NAMES`, in the order of KINDS.
-const NAMES: [&str; 5] = ["LOWER BOUND", "EXACT", "RANGE", "UPPER BOUND", "UNKNOWN"];
+pub(crate) const NAMES: [&str; 5] = ["LOWER BOUND", "EXACT", "RANGE", "UPPER BOUND", "UNKNOWN"];
 
 /// One cell: the text drawn, and the integers lo ≤ x ≤ hi it allows (None for an open end).
 #[derive(Debug, Clone, PartialEq)]

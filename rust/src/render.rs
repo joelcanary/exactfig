@@ -9,6 +9,7 @@
 use crate::anim;
 use crate::canvas::Canvas;
 use crate::dataio;
+use crate::forge::describe;
 use crate::forge::motion::Frames;
 use crate::json::Json;
 use crate::palette::{self, Palette, Ramps};
@@ -238,6 +239,8 @@ pub struct Rendered {
     /// Frames and total duration of an animation (0 for an image).
     pub frames: usize,
     pub duration_ms: i64,
+    /// The alternative text, exact (`forge::describe`); for a composition, each layer's in turn.
+    pub alt: String,
 }
 
 /// The extension of a file name as `posixpath.splitext` gives it, lower-cased.
@@ -354,6 +357,7 @@ fn animation(
         height: hh,
         frames: frames.len(),
         duration_ms: duration,
+        alt: String::new(),
     })
 }
 
@@ -605,12 +609,14 @@ fn draw_one(
     w: usize,
     h: usize,
     base: &str,
-) -> Result<Canvas, String> {
-    let out = match gen.draw {
-        Draw::Plain(draw) => draw(seed, pal, w, h, params)?,
+) -> Result<(Canvas, String), String> {
+    // the alternative text is written after the generator has drawn, and so after its data have passed their checks
+    let (out, alt) = match gen.draw {
+        Draw::Plain(draw) => (draw(seed, pal, w, h, params)?, describe::text(gen, params, None, w, h)?),
         Draw::Data(shape, draw) => {
             let data = load_input(input.expect("normalize gave the input"), shape, base)?;
-            draw(seed, pal, w, h, params, &data)?
+            let out = draw(seed, pal, w, h, params, &data)?;
+            (out, describe::text(gen, params, Some(&data), w, h)?)
         }
         Draw::Compose => unreachable!("a layer is never compose"),
         Draw::Anim(_) | Draw::AnimData(..) => unreachable!("an animation is drawn by render"),
@@ -619,16 +625,24 @@ fn draw_one(
     if (out.w, out.h) != (w, h) {
         return Err(format!("{} drew {}x{}, asked {}x{}", gen.name, out.w, out.h, w, h));
     }
-    Ok(out)
+    Ok((out, alt))
 }
 
 /// `render._compose`: the layers stacked in order. `over`: the layer's opaque pixels cover what is below; `under`: they
 /// only fill what is still transparent; `mask`: what is below survives only where the layer is opaque.
-fn compose(layers: &[Layer], pal: &Arc<Palette>, w: usize, h: usize, base: &str) -> Result<Canvas, String> {
+fn compose(
+    layers: &[Layer],
+    pal: &Arc<Palette>,
+    w: usize,
+    h: usize,
+    base: &str,
+    alts: &mut Vec<String>,
+) -> Result<Canvas, String> {
     let mut out = Canvas::new(w, h, Arc::clone(pal)).map_err(|e| e.0)?;
     for layer in layers {
         let gen = registry::get(&layer.generator)?;
-        let top = draw_one(&gen, &layer.seed, &layer.params, layer.input.as_ref(), pal, w, h, base)?;
+        let (top, alt) = draw_one(&gen, &layer.seed, &layer.params, layer.input.as_ref(), pal, w, h, base)?;
+        alts.push(alt);
         for (o, &c) in out.px.iter_mut().zip(&top.px) {
             match layer.blend.as_str() {
                 "over" if c.is_some() => *o = c,
@@ -657,13 +671,17 @@ pub fn render(recipe: &Json, base: &str) -> Result<Rendered, String> {
             height: 0,
             frames: 0,
             duration_ms: 0,
+            alt: describe::text(&gen, &n.params, None, 0, 0)?,
         });
     }
     let pal = Arc::new(palette_of(&n.palette)?);
     let (w, h) = n.size;
     budget(&gen, &n.params, n.scale, w, h)?;
     let frames = match gen.draw {
-        Draw::Anim(draw) => Some(draw(&n.seed, &pal, w, h, &n.params)?),
+        Draw::Anim(draw) => {
+            let frames = draw(&n.seed, &pal, w, h, &n.params)?;
+            Some((frames, describe::text(&gen, &n.params, None, w, h)?))
+        }
         Draw::AnimData(shape, draw) => {
             let data = load_input(n.input.as_ref().expect("normalize gave the input"), shape, base)?;
             // the frame count comes from the file, known only now (`Generator.frames_of` in Python)
@@ -675,17 +693,35 @@ pub fn render(recipe: &Json, base: &str) -> Result<Rendered, String> {
             if let Some(frames) = frames {
                 pixel_budget(frames, w, h, n.scale)?;
             }
-            Some(draw(&n.seed, &pal, w, h, &n.params, &data)?)
+            let frames = draw(&n.seed, &pal, w, h, &n.params, &data)?;
+            Some((frames, describe::text(&gen, &n.params, Some(&data), w, h)?))
         }
         _ => None,
     };
-    if let Some(frames) = frames {
+    if let Some((frames, alt)) = frames {
         let container = container_of(recipe.get("output"))?;
-        return animation(&gen, frames, &pal, n.scale, w, h, container);
+        let mut out = animation(&gen, frames, &pal, n.scale, w, h, container)?;
+        out.alt = alt;
+        return Ok(out);
     }
+    let mut alts = Vec::new();
     let out = match gen.draw {
-        Draw::Compose => compose(&n.layers, &pal, w, h, base)?,
-        _ => draw_one(&gen, &n.seed, &n.params, n.input.as_ref(), &pal, w, h, base)?,
+        Draw::Compose => compose(&n.layers, &pal, w, h, base, &mut alts)?,
+        _ => {
+            let (out, alt) = draw_one(&gen, &n.seed, &n.params, n.input.as_ref(), &pal, w, h, base)?;
+            alts.push(alt);
+            out
+        }
+    };
+    let alt = if alts.len() == 1 {
+        alts.pop().expect("one")
+    } else {
+        let each: Vec<String> = alts
+            .iter()
+            .enumerate()
+            .map(|(i, a)| format!("Layer {}: {a}", i + 1))
+            .collect();
+        each.join(" ")
     };
     output_text(recipe.get("output"))?; // image_container: .svg gives the same pixels (not ported yet)
     let cv = out.scaled(n.scale).map_err(|e| e.0)?;
@@ -699,5 +735,6 @@ pub fn render(recipe: &Json, base: &str) -> Result<Rendered, String> {
         height: cv.h,
         frames: 0,
         duration_ms: 0,
+        alt,
     })
 }

@@ -262,7 +262,7 @@ fn items<'a>(text: &'a str, what: &str) -> Result<Vec<(&'a str, &'a str, &'a str
 type Claim<'a> = (&'a str, &'static str, Rational, &'a str);
 
 /// `enclosures.parse_claims`.
-fn parse_claims(text: &str) -> Result<Vec<Claim<'_>>, String> {
+pub(crate) fn parse_claims(text: &str) -> Result<Vec<Claim<'_>>, String> {
     let mut out = Vec::new();
     for (lab, rest, item) in items(text, "claim")? {
         // the regular expression (>=|<=|≥|≤) ?(.+), matched in full ('.' is any character but a newline)
@@ -289,7 +289,7 @@ fn parse_claims(text: &str) -> Result<Vec<Claim<'_>>, String> {
 }
 
 /// `enclosures.parse_agrees`: (label, re, im, tol) per agreement.
-fn parse_agrees(text: &str) -> Result<Vec<(&str, Rational, Rational, Rational)>, String> {
+pub(crate) fn parse_agrees(text: &str) -> Result<Vec<(&str, Rational, Rational, Rational)>, String> {
     let mut out = Vec::new();
     for (lab, rest, item) in items(text, "agreement")? {
         let parts: Vec<&str> = rest.split(',').map(strip).collect();
@@ -310,7 +310,7 @@ fn parse_agrees(text: &str) -> Result<Vec<(&str, Rational, Rational, Rational)>,
 }
 
 /// `enclosures.check`: the checks of the module; per row, (label, |c|², r, digits missed).
-fn check<'a>(rows: &'a [Ball], p: &Params) -> Result<Vec<(&'a str, Rational, &'a Rational, i64)>, String> {
+pub(crate) fn check<'a>(rows: &'a [Ball], p: &Params) -> Result<Vec<(&'a str, Rational, &'a Rational, i64)>, String> {
     let want = p.int("rows");
     if want != 0 && rows.len() as i64 != want {
         return Err(format!("{} enclosures, the recipe states {want}", rows.len()));

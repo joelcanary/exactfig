@@ -20,7 +20,7 @@ use std::sync::Arc;
 type Comb = (BigInt, BigInt, BigInt, BigInt);
 
 /// `bits.parse_combs`: `n:start,step,count; …` as (n, start, step, count).
-fn parse_combs(text: &str) -> Result<Vec<Comb>, String> {
+pub(crate) fn parse_combs(text: &str) -> Result<Vec<Comb>, String> {
     let mut out: Vec<Comb> = Vec::new();
     for item in text.split(';').map(strip) {
         if item.is_empty() {
@@ -57,7 +57,7 @@ fn parse_combs(text: &str) -> Result<Vec<Comb>, String> {
 }
 
 /// `bits.parse_ones`: `n:k; …` as (n, k).
-fn parse_ones(text: &str) -> Result<Vec<(BigInt, BigInt)>, String> {
+pub(crate) fn parse_ones(text: &str) -> Result<Vec<(BigInt, BigInt)>, String> {
     let mut out: Vec<(BigInt, BigInt)> = Vec::new();
     for item in text.split(';').map(strip) {
         if item.is_empty() {
@@ -93,7 +93,7 @@ fn index(n: &BigInt) -> Option<i64> {
 type Row<'a> = (i64, &'a BigInt, Vec<usize>);
 
 /// `bits.check`: the checks of the module; (n, value, positions of its ones) for each drawn term.
-fn check<'a>(terms: &'a [(i64, BigInt)], p: &Params) -> Result<Vec<Row<'a>>, String> {
+pub(crate) fn check<'a>(terms: &'a [(i64, BigInt)], p: &Params) -> Result<Vec<Row<'a>>, String> {
     let (first, last) = (p.int("first"), p.int("last"));
     let terms: Vec<&(i64, BigInt)> = terms
         .iter()

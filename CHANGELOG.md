@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Rust port: the alternative text** (`forge/describe.py`). Every rendering now carries the exact description of what
+  it shows (`Rendered.alt`), with the checks its data passed, for every generator, each layer of a composition and the
+  MIDI pieces; the registry gains each generator's one-line summary, which the default text starts from. The 2,236
+  recipes that draw in the render fixtures (`render_alt.txt`, among them three cut at 1,000 characters after text with
+  characters of more than one byte) give Python's text character for character, and so did 6,655 recipes more on three other seeds.
+
 - **Rust port: `music.piece`**, the last generator of the Python package not yet in Rust: the 57 sources, the Viterbi
   harmonisation, the voicings with least voice leading, the composer of day, night and combat pieces and the Standard
   MIDI File writer. The gallery's four pieces come out byte for byte; 2,589 cases of the parts (MIDI files, harmonies,
