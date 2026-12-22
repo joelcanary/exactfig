@@ -40,6 +40,8 @@ jobs:
           python-version: "3.12"
       - name: Re-render every gallery entry and compare with the manifest
         run: python -m exactfig verify --manifest gallery/manifest.json --strict
+      - name: The logo is an exactfig figure too
+        run: python -m exactfig verify --manifest docs/logo/manifest.json --strict
 
   rust:
     name: Rust port / ${{ matrix.os }}
@@ -65,7 +67,8 @@ jobs:
           python rust/tests/make_render_fixture.py
           python rust/tests/make_dataio_fixture.py
           python rust/tests/make_bigint_fixture.py
-          git diff --exit-code -- rust/tests/fixtures
+          python rust/tests/make_pydoc.py
+          git diff --exit-code -- rust/tests/fixtures rust/src/pydoc.rs
       - name: Formatting and lints
         if: matrix.os == 'ubuntu-latest'
         working-directory: rust
@@ -75,3 +78,6 @@ jobs:
       - name: Rust reproduces the Python package bit for bit
         working-directory: rust
         run: cargo test --release
+      - name: The Rust program checks this machine and the gallery
+        working-directory: rust
+        run: cargo run --release -q -- selftest --gallery ../gallery/manifest.json

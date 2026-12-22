@@ -8,7 +8,7 @@
 //! The order of every sum is Python's, so the floats are the same to the bit.
 
 use crate::fmath as fm;
-use crate::palette::{lin, oklab, srgb};
+use crate::palette::{lin, oklab, oklab_to_rgb, srgb, to_hex};
 use crate::pxmath::{py_max, py_min};
 use std::sync::OnceLock;
 
@@ -109,4 +109,148 @@ pub fn sobel(field: &[f64], w: usize, h: usize) -> Vec<f64> {
         }
     }
     out
+}
+
+fn channel_range(bx: &[[i64; 3]], c: usize) -> i64 {
+    bx.iter().map(|p| p[c]).max().expect("a colour") - bx.iter().map(|p| p[c]).min().expect("a colour")
+}
+
+/// floor(x + 0.5) as an integer: the rounding convert.py uses for colours.
+fn round_half_up(x: f64) -> i64 {
+    fm::floor(x + 0.5) as i64
+}
+
+/// `convert.median_cut`: k (or fewer, if there are fewer distinct colours) RGB colours. Ties are broken by channel
+/// order, then by the colours themselves, so the result depends on the set of colours only.
+pub fn median_cut(colours: &[Option<[f64; 3]>], k: usize) -> Result<Vec<[i64; 3]>, String> {
+    let set: std::collections::BTreeSet<[i64; 3]> = colours
+        .iter()
+        .flatten()
+        .map(|c| [round_half_up(c[0]), round_half_up(c[1]), round_half_up(c[2])])
+        .collect();
+    if set.is_empty() {
+        return Err("the image has no opaque pixel".into());
+    }
+    let mut boxes: Vec<Vec<[i64; 3]>> = vec![set.into_iter().collect()];
+    while boxes.len() < k {
+        // the box with the widest channel; on a tie the first
+        let best = (0..boxes.len())
+            .max_by_key(|&b| {
+                (
+                    (0..3).map(|c| channel_range(&boxes[b], c)).max().expect("3"),
+                    std::cmp::Reverse(b),
+                )
+            })
+            .expect("a box");
+        if boxes[best].len() < 2 {
+            break;
+        }
+        let bx = &boxes[best];
+        let c = (0..3usize)
+            .max_by_key(|&ch| (channel_range(bx, ch), std::cmp::Reverse(ch)))
+            .expect("3");
+        let mut bx = bx.clone();
+        bx.sort_by(|p, q| (p[c], *p).cmp(&(q[c], *q)));
+        let mid = bx.len() / 2;
+        let (a, b) = (bx[..mid].to_vec(), bx[mid..].to_vec());
+        boxes.splice(best..best + 1, [a, b]);
+    }
+    Ok(boxes
+        .iter()
+        .map(|b| {
+            let mean = |c: usize| round_half_up(b.iter().map(|p| p[c]).sum::<i64>() as f64 / b.len() as f64);
+            [mean(0), mean(1), mean(2)]
+        })
+        .collect())
+}
+
+/// `convert.kmeans`: k RGB colours minimising the summed squared OKLab distance of the image's colours to their
+/// nearest centre (a local minimum: Lloyd's iterations from the median-cut palette). Every pixel counts.
+pub fn kmeans(colours: &[Option<[f64; 3]>], k: usize, iterations: usize) -> Result<Vec<[i64; 3]>, String> {
+    let pts: Vec<Option<[f64; 3]>> = colours.iter().filter(|c| c.is_some()).copied().collect();
+    let labs: Vec<[f64; 3]> = pts.iter().flatten().map(|&c| oklab(c)).collect();
+    let mut centres: Vec<[f64; 3]> = median_cut(&pts, k)?
+        .iter()
+        .map(|c| oklab([c[0] as f64, c[1] as f64, c[2] as f64]))
+        .collect();
+    let mut assign = vec![usize::MAX; labs.len()];
+    for _ in 0..iterations {
+        let mut changed = 0;
+        for (i, lab) in labs.iter().enumerate() {
+            let mut best = 0;
+            let mut bd = fm::dist2(lab, &centres[0]);
+            for (c, centre) in centres.iter().enumerate().skip(1) {
+                let d = fm::dist2(lab, centre);
+                if d < bd {
+                    best = c;
+                    bd = d;
+                }
+            }
+            if best != assign[i] {
+                assign[i] = best;
+                changed += 1;
+            }
+        }
+        let mut sums = vec![[0.0f64, 0.0, 0.0, 0.0]; centres.len()];
+        for (lab, &a) in labs.iter().zip(&assign) {
+            let s = &mut sums[a];
+            s[0] += lab[0];
+            s[1] += lab[1];
+            s[2] += lab[2];
+            s[3] += 1.0;
+        }
+        centres = sums
+            .iter()
+            .enumerate()
+            .map(|(c, s)| {
+                if s[3] > 0.0 {
+                    [s[0] / s[3], s[1] / s[3], s[2] / s[3]]
+                } else {
+                    centres[c]
+                }
+            })
+            .collect();
+        if changed == 0 {
+            break;
+        }
+    }
+    Ok(centres
+        .iter()
+        .map(|&c| {
+            let rgb = oklab_to_rgb(c);
+            [round_half_up(rgb[0]), round_half_up(rgb[1]), round_half_up(rgb[2])]
+        })
+        .collect())
+}
+
+/// `convert.palette_object`: a recipe palette {name, colors, ramps} with the colours sorted by OKLab lightness (dark
+/// to light): ramp `all` is then a usable dark-to-light ramp, and `ink` / `paper` are its ends.
+pub fn palette_object(name: &str, rgb: &[[i64; 3]]) -> crate::json::Json {
+    use crate::json::Json;
+    let set: std::collections::BTreeSet<[i64; 3]> = rgb.iter().copied().collect();
+    let f = |c: &[i64; 3]| [c[0] as f64, c[1] as f64, c[2] as f64];
+    let mut order: Vec<[i64; 3]> = set.into_iter().collect();
+    order.sort_by(|a, b| {
+        oklab(f(a))[0]
+            .partial_cmp(&oklab(f(b))[0])
+            .expect("finite")
+            .then_with(|| a.cmp(b))
+    });
+    let n = order.len();
+    let int = |i: usize| Json::Int(i.to_string());
+    Json::Obj(vec![
+        ("name".into(), Json::Str(name.into())),
+        (
+            "colors".into(),
+            Json::Arr(order.iter().map(|c| Json::Str(to_hex(f(c)))).collect()),
+        ),
+        (
+            "ramps".into(),
+            Json::Obj(vec![
+                ("all".into(), Json::Arr((0..n).map(int).collect())),
+                ("ink".into(), Json::Arr(vec![int(0)])),
+                ("paper".into(), Json::Arr(vec![int(n.saturating_sub(1))])),
+            ]),
+        ),
+    ])
 }

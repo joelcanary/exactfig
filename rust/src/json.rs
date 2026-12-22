@@ -742,3 +742,58 @@ pub fn py_eq(a: &Json, b: &Json) -> bool {
         _ => false,
     }
 }
+
+/// Python's `json.dumps(v, ensure_ascii=ensure_ascii)` with its default separators (", " and ": "), or with
+/// `separators=(",", ":")` when `compact`: keys in their order. With `ensure_ascii` every character beyond ASCII is
+/// written \uxxxx (a surrogate pair beyond the BMP), as json.dumps does by default.
+pub fn dumps_py(v: &Json, ensure_ascii: bool, compact: bool) -> String {
+    fn string(s: &str, ascii: bool, out: &mut String) {
+        let plain = dumps(&Json::Str(s.to_string()), false);
+        if !ascii {
+            out.push_str(&plain);
+            return;
+        }
+        for c in plain.chars() {
+            if (c as u32) < 0x80 {
+                out.push(c);
+            } else {
+                let mut buf = [0u16; 2];
+                for u in c.encode_utf16(&mut buf) {
+                    out.push_str(&format!("\\u{:04x}", u));
+                }
+            }
+        }
+    }
+    fn go(v: &Json, ascii: bool, compact: bool, out: &mut String) {
+        let (item, key) = if compact { (",", ":") } else { (", ", ": ") };
+        match v {
+            Json::Str(s) => string(s, ascii, out),
+            Json::Arr(items) => {
+                out.push('[');
+                for (k, x) in items.iter().enumerate() {
+                    if k > 0 {
+                        out.push_str(item);
+                    }
+                    go(x, ascii, compact, out);
+                }
+                out.push(']');
+            }
+            Json::Obj(kv) => {
+                out.push('{');
+                for (k, (name, x)) in kv.iter().enumerate() {
+                    if k > 0 {
+                        out.push_str(item);
+                    }
+                    string(name, ascii, out);
+                    out.push_str(key);
+                    go(x, ascii, compact, out);
+                }
+                out.push('}');
+            }
+            other => out.push_str(&dumps(other, false)),
+        }
+    }
+    let mut out = String::new();
+    go(v, ensure_ascii, compact, &mut out);
+    out
+}

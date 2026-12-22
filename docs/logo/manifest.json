@@ -1,0 +1,835 @@
+{
+ "format": "exactfig.manifest/1",
+ "assets": {
+  "logo.svg": {
+   "kind": "image",
+   "generator": {
+    "name": "draw.annotate",
+    "version": "1",
+    "code_sha256": "2c56ac619f67ec5f045cac3a3ab44ed0e9ae27679b526d734a70b94091d7e0ca"
+   },
+   "tool": {
+    "name": "exactfig",
+    "version": "0.18.0"
+   },
+   "recipe": {
+    "generator": "draw.annotate",
+    "seed": "exactfig-logo",
+    "params": {
+     "shapes": [
+      {
+       "type": "polygon",
+       "points": [
+        [
+         2,
+         0
+        ],
+        [
+         97,
+         0
+        ],
+        [
+         99,
+         2
+        ],
+        [
+         99,
+         21
+        ],
+        [
+         97,
+         23
+        ],
+        [
+         2,
+         23
+        ],
+        [
+         0,
+         21
+        ],
+        [
+         0,
+         2
+        ]
+       ],
+       "fill": true,
+       "ramp": "ink"
+      },
+      {
+       "type": "line",
+       "points": [
+        [
+         4,
+         20
+        ],
+        [
+         20,
+         20
+        ]
+       ],
+       "ramp": "grey"
+      },
+      {
+       "type": "line",
+       "points": [
+        [
+         4,
+         4
+        ],
+        [
+         4,
+         20
+        ]
+       ],
+       "ramp": "grey"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         15,
+         11
+        ],
+        [
+         15,
+         11
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         15,
+         13
+        ],
+        [
+         15,
+         13
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         15,
+         15
+        ],
+        [
+         15,
+         15
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         15,
+         17
+        ],
+        [
+         15,
+         17
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         15,
+         19
+        ],
+        [
+         15,
+         19
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         5,
+         7
+        ],
+        [
+         5,
+         7
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         7,
+         7
+        ],
+        [
+         7,
+         7
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         9,
+         7
+        ],
+        [
+         9,
+         7
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         11,
+         7
+        ],
+        [
+         11,
+         7
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "polyline",
+       "points": [
+        [
+         5,
+         18
+        ],
+        [
+         7,
+         17
+        ],
+        [
+         9,
+         15
+        ],
+        [
+         11,
+         12
+        ],
+        [
+         13,
+         9
+        ],
+        [
+         15,
+         7
+        ],
+        [
+         17,
+         9
+        ],
+        [
+         19,
+         12
+        ],
+        [
+         20,
+         14
+        ]
+       ],
+       "ramp": "sun"
+      },
+      {
+       "type": "polyline",
+       "points": [
+        [
+         5,
+         19
+        ],
+        [
+         7,
+         18
+        ],
+        [
+         9,
+         16
+        ],
+        [
+         11,
+         13
+        ],
+        [
+         13,
+         10
+        ],
+        [
+         15,
+         8
+        ],
+        [
+         17,
+         10
+        ],
+        [
+         19,
+         13
+        ],
+        [
+         20,
+         15
+        ]
+       ],
+       "ramp": "sun"
+      },
+      {
+       "type": "circle",
+       "points": [
+        [
+         15,
+         7
+        ]
+       ],
+       "r": 2,
+       "fill": true,
+       "ramp": "sea"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         15,
+         20
+        ],
+        [
+         15,
+         21
+        ]
+       ],
+       "fill": true,
+       "ramp": "sea"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         3,
+         7
+        ],
+        [
+         4,
+         7
+        ]
+       ],
+       "fill": true,
+       "ramp": "sea"
+      },
+      {
+       "type": "text",
+       "points": [
+        [
+         29,
+         7
+        ]
+       ],
+       "text": "EXACT",
+       "r": 2,
+       "ramp": "bone"
+      },
+      {
+       "type": "text",
+       "points": [
+        [
+         69,
+         7
+        ]
+       ],
+       "text": "FIG",
+       "r": 2,
+       "ramp": "sun"
+      }
+     ]
+    },
+    "palette": {
+     "name": "exactfig",
+     "colors": [
+      "#141a33",
+      "#4a5687",
+      "#2c3560",
+      "#ffd166",
+      "#06d6a0",
+      "#f4f1ea"
+     ],
+     "ramps": {
+      "ink": [
+       0
+      ],
+      "grey": [
+       1
+      ],
+      "stone": [
+       2
+      ],
+      "sun": [
+       3
+      ],
+      "sea": [
+       4
+      ],
+      "bone": [
+       5
+      ]
+     }
+    },
+    "size": [
+     100,
+     24
+    ],
+    "scale": 1
+   },
+   "recipe_sha256": "eef34b63fbab5584413bb790b9781b44a0675b33cc8acc94167fd4c78578b93f",
+   "output": {
+    "file_sha256": "ef67118399fe047fd428d90aaa5aa8f87ba59150fcd5894c571b126ae5ffe681",
+    "content_sha256": "dab76f017488f98d0294ed73fa20943b8994df9312c76e4b6ed6a9b9db55700c",
+    "bytes": 4905,
+    "width": 100,
+    "height": 24
+   },
+   "budget": {
+    "recipe_bytes": 1668,
+    "pixels": 2400
+   },
+   "palette": [
+    "#141a33",
+    "#4a5687",
+    "#2c3560",
+    "#ffd166",
+    "#06d6a0",
+    "#f4f1ea"
+   ],
+   "alt": "Vector annotations on a transparent canvas (the top layer of a figure) (image, 100 × 24 pixels, exactfig generator draw.annotate)."
+  },
+  "mark.svg": {
+   "kind": "image",
+   "generator": {
+    "name": "draw.annotate",
+    "version": "1",
+    "code_sha256": "2c56ac619f67ec5f045cac3a3ab44ed0e9ae27679b526d734a70b94091d7e0ca"
+   },
+   "tool": {
+    "name": "exactfig",
+    "version": "0.18.0"
+   },
+   "recipe": {
+    "generator": "draw.annotate",
+    "seed": "exactfig-logo",
+    "params": {
+     "shapes": [
+      {
+       "type": "polygon",
+       "points": [
+        [
+         2,
+         0
+        ],
+        [
+         21,
+         0
+        ],
+        [
+         23,
+         2
+        ],
+        [
+         23,
+         21
+        ],
+        [
+         21,
+         23
+        ],
+        [
+         2,
+         23
+        ],
+        [
+         0,
+         21
+        ],
+        [
+         0,
+         2
+        ]
+       ],
+       "fill": true,
+       "ramp": "ink"
+      },
+      {
+       "type": "line",
+       "points": [
+        [
+         4,
+         20
+        ],
+        [
+         20,
+         20
+        ]
+       ],
+       "ramp": "grey"
+      },
+      {
+       "type": "line",
+       "points": [
+        [
+         4,
+         4
+        ],
+        [
+         4,
+         20
+        ]
+       ],
+       "ramp": "grey"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         15,
+         11
+        ],
+        [
+         15,
+         11
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         15,
+         13
+        ],
+        [
+         15,
+         13
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         15,
+         15
+        ],
+        [
+         15,
+         15
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         15,
+         17
+        ],
+        [
+         15,
+         17
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         15,
+         19
+        ],
+        [
+         15,
+         19
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         5,
+         7
+        ],
+        [
+         5,
+         7
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         7,
+         7
+        ],
+        [
+         7,
+         7
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         9,
+         7
+        ],
+        [
+         9,
+         7
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         11,
+         7
+        ],
+        [
+         11,
+         7
+        ]
+       ],
+       "fill": true,
+       "ramp": "stone"
+      },
+      {
+       "type": "polyline",
+       "points": [
+        [
+         5,
+         18
+        ],
+        [
+         7,
+         17
+        ],
+        [
+         9,
+         15
+        ],
+        [
+         11,
+         12
+        ],
+        [
+         13,
+         9
+        ],
+        [
+         15,
+         7
+        ],
+        [
+         17,
+         9
+        ],
+        [
+         19,
+         12
+        ],
+        [
+         20,
+         14
+        ]
+       ],
+       "ramp": "sun"
+      },
+      {
+       "type": "polyline",
+       "points": [
+        [
+         5,
+         19
+        ],
+        [
+         7,
+         18
+        ],
+        [
+         9,
+         16
+        ],
+        [
+         11,
+         13
+        ],
+        [
+         13,
+         10
+        ],
+        [
+         15,
+         8
+        ],
+        [
+         17,
+         10
+        ],
+        [
+         19,
+         13
+        ],
+        [
+         20,
+         15
+        ]
+       ],
+       "ramp": "sun"
+      },
+      {
+       "type": "circle",
+       "points": [
+        [
+         15,
+         7
+        ]
+       ],
+       "r": 2,
+       "fill": true,
+       "ramp": "sea"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         15,
+         20
+        ],
+        [
+         15,
+         21
+        ]
+       ],
+       "fill": true,
+       "ramp": "sea"
+      },
+      {
+       "type": "rect",
+       "points": [
+        [
+         3,
+         7
+        ],
+        [
+         4,
+         7
+        ]
+       ],
+       "fill": true,
+       "ramp": "sea"
+      }
+     ]
+    },
+    "palette": {
+     "name": "exactfig",
+     "colors": [
+      "#141a33",
+      "#4a5687",
+      "#2c3560",
+      "#ffd166",
+      "#06d6a0"
+     ],
+     "ramps": {
+      "ink": [
+       0
+      ],
+      "grey": [
+       1
+      ],
+      "stone": [
+       2
+      ],
+      "sun": [
+       3
+      ],
+      "sea": [
+       4
+      ]
+     }
+    },
+    "size": [
+     24,
+     24
+    ],
+    "scale": 1
+   },
+   "recipe_sha256": "63fece53919ae4a773907164b3b1aecd506ebaca3321244a5da61e0b26693db7",
+   "output": {
+    "file_sha256": "1e354d367091af1d45aa2aaf5bc3a1760520451efa3c3bea2bdf6b315fe14049",
+    "content_sha256": "e41254d3ecd347b10b0ce04b0a5689a1b9cf5e30c5a5cf2ccfaafbff6c584dfc",
+    "bytes": 3831,
+    "width": 24,
+    "height": 24
+   },
+   "budget": {
+    "recipe_bytes": 1511,
+    "pixels": 576
+   },
+   "palette": [
+    "#141a33",
+    "#4a5687",
+    "#2c3560",
+    "#ffd166",
+    "#06d6a0"
+   ],
+   "alt": "Vector annotations on a transparent canvas (the top layer of a figure) (image, 24 × 24 pixels, exactfig generator draw.annotate)."
+  }
+ },
+ "manifest_sha256": "da0c1c2e6a8a9921c852373aae92d2ae26d9bbc89b2f89ca027fde2f5e9443b8"
+}

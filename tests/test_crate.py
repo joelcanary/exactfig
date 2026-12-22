@@ -103,6 +103,9 @@ class TestCrate(unittest.TestCase):
                 json.dump({"format": "exactfig.manifest/1", "assets": {}}, fh)
             with self.assertRaises(ValueError):
                 crate.build(empty, date="2026-11-22")
+            for bad in ("20261122", "2026-W47-7", "2026-11-31", "2026-11-22T00:00", "２０２６-11-22"):
+                with self.subTest(date=bad), self.assertRaisesRegex(ValueError, "not an ISO 8601 date"):
+                    crate.build(MANIFEST, date=bad)
             g = os.path.join(d, "gal")                          # a copy of the gallery, then spoiled two ways
             shutil.copytree(GALLERY, g)
             crate.write(os.path.join(g, "manifest.json"), date="2026-11-22")

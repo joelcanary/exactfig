@@ -1,0 +1,368 @@
+{
+ "generator": "draw.annotate",
+ "seed": "exactfig-logo",
+ "size": [
+  24,
+  24
+ ],
+ "palette": {
+  "name": "exactfig",
+  "colors": [
+   "#141a33",
+   "#4a5687",
+   "#2c3560",
+   "#ffd166",
+   "#06d6a0"
+  ],
+  "ramps": {
+   "ink": [
+    0
+   ],
+   "grey": [
+    1
+   ],
+   "stone": [
+    2
+   ],
+   "sun": [
+    3
+   ],
+   "sea": [
+    4
+   ]
+  }
+ },
+ "params": {
+  "shapes": [
+   {
+    "type": "polygon",
+    "points": [
+     [
+      2,
+      0
+     ],
+     [
+      21,
+      0
+     ],
+     [
+      23,
+      2
+     ],
+     [
+      23,
+      21
+     ],
+     [
+      21,
+      23
+     ],
+     [
+      2,
+      23
+     ],
+     [
+      0,
+      21
+     ],
+     [
+      0,
+      2
+     ]
+    ],
+    "fill": true,
+    "ramp": "ink"
+   },
+   {
+    "type": "line",
+    "points": [
+     [
+      4,
+      20
+     ],
+     [
+      20,
+      20
+     ]
+    ],
+    "ramp": "grey"
+   },
+   {
+    "type": "line",
+    "points": [
+     [
+      4,
+      4
+     ],
+     [
+      4,
+      20
+     ]
+    ],
+    "ramp": "grey"
+   },
+   {
+    "type": "rect",
+    "points": [
+     [
+      15,
+      11
+     ],
+     [
+      15,
+      11
+     ]
+    ],
+    "fill": true,
+    "ramp": "stone"
+   },
+   {
+    "type": "rect",
+    "points": [
+     [
+      15,
+      13
+     ],
+     [
+      15,
+      13
+     ]
+    ],
+    "fill": true,
+    "ramp": "stone"
+   },
+   {
+    "type": "rect",
+    "points": [
+     [
+      15,
+      15
+     ],
+     [
+      15,
+      15
+     ]
+    ],
+    "fill": true,
+    "ramp": "stone"
+   },
+   {
+    "type": "rect",
+    "points": [
+     [
+      15,
+      17
+     ],
+     [
+      15,
+      17
+     ]
+    ],
+    "fill": true,
+    "ramp": "stone"
+   },
+   {
+    "type": "rect",
+    "points": [
+     [
+      15,
+      19
+     ],
+     [
+      15,
+      19
+     ]
+    ],
+    "fill": true,
+    "ramp": "stone"
+   },
+   {
+    "type": "rect",
+    "points": [
+     [
+      5,
+      7
+     ],
+     [
+      5,
+      7
+     ]
+    ],
+    "fill": true,
+    "ramp": "stone"
+   },
+   {
+    "type": "rect",
+    "points": [
+     [
+      7,
+      7
+     ],
+     [
+      7,
+      7
+     ]
+    ],
+    "fill": true,
+    "ramp": "stone"
+   },
+   {
+    "type": "rect",
+    "points": [
+     [
+      9,
+      7
+     ],
+     [
+      9,
+      7
+     ]
+    ],
+    "fill": true,
+    "ramp": "stone"
+   },
+   {
+    "type": "rect",
+    "points": [
+     [
+      11,
+      7
+     ],
+     [
+      11,
+      7
+     ]
+    ],
+    "fill": true,
+    "ramp": "stone"
+   },
+   {
+    "type": "polyline",
+    "points": [
+     [
+      5,
+      18
+     ],
+     [
+      7,
+      17
+     ],
+     [
+      9,
+      15
+     ],
+     [
+      11,
+      12
+     ],
+     [
+      13,
+      9
+     ],
+     [
+      15,
+      7
+     ],
+     [
+      17,
+      9
+     ],
+     [
+      19,
+      12
+     ],
+     [
+      20,
+      14
+     ]
+    ],
+    "ramp": "sun"
+   },
+   {
+    "type": "polyline",
+    "points": [
+     [
+      5,
+      19
+     ],
+     [
+      7,
+      18
+     ],
+     [
+      9,
+      16
+     ],
+     [
+      11,
+      13
+     ],
+     [
+      13,
+      10
+     ],
+     [
+      15,
+      8
+     ],
+     [
+      17,
+      10
+     ],
+     [
+      19,
+      13
+     ],
+     [
+      20,
+      15
+     ]
+    ],
+    "ramp": "sun"
+   },
+   {
+    "type": "circle",
+    "points": [
+     [
+      15,
+      7
+     ]
+    ],
+    "r": 2,
+    "fill": true,
+    "ramp": "sea"
+   },
+   {
+    "type": "rect",
+    "points": [
+     [
+      15,
+      20
+     ],
+     [
+      15,
+      21
+     ]
+    ],
+    "fill": true,
+    "ramp": "sea"
+   },
+   {
+    "type": "rect",
+    "points": [
+     [
+      3,
+      7
+     ],
+     [
+      4,
+      7
+     ]
+    ],
+    "fill": true,
+    "ramp": "sea"
+   }
+  ]
+ },
+ "output": "mark.svg"
+}

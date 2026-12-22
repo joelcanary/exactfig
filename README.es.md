@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo/logo.svg" width="500" alt="El logo de exactfig: una campana de Gauss dibujada sobre una rejilla de píxeles, con su máximo leído en los dos ejes, junto a la palabra EXACTFIG."></p>
+
 # exactfig
 
 **Figuras científicas que comprueban sus datos antes de dibujarlos, y que cualquiera puede volver a ejecutar bit a bit.**
@@ -816,15 +818,20 @@ Cada figura sale además con su texto alternativo exacto (`forge::describe`, con
 datos), y las 2.236 recetas de esos fixtures que dibujan dan el texto de Python carácter a carácter. Una imagen
 cuyo `output` acaba en `.svg` se escribe como la escribe Python, con ese texto y la procedencia dentro: las 1.859
 recetas de imagen de esos fixtures dan el fichero de Python byte a byte, y el lector da la respuesta o el rechazo de
-Python en 1.309 ficheros buenos y alterados. Rust va de 3 a 50 veces más rápido en la galería y unas 100 veces en un coloreado de dominio grande
+Python en 1.309 ficheros buenos y alterados. Los manifiestos se graban y se verifican como los graba y los verifica
+Python (las mismas entradas, los mismos informes), y `cargo build --release` da un programa `exactfig` con todas las
+órdenes del de Python y la misma salida: 57 líneas de órdenes comparadas (salida, errores, código de salida y los
+ficheros que escriben), y la galería grabada por cualquiera de los dos pasa el `verify --strict` del otro. Rust va de 3 a 50 veces más rápido en la galería y unas 100 veces en un coloreado de dominio grande
 (`cargo run --release --example render -- receta.json salida.png`, con `--base DIR` para la carpeta de los ficheros de
 entrada). Los bytes del
 PNG no son los de Python (su zlib frente a nuestro deflate), y por eso `verify` compara píxeles. El port y las recetas al azar
 encontraron además varios fallos del paquete de Python, arreglados en los dos (ver el CHANGELOG). El paquete de Python
-sigue siendo la referencia hasta que el de Rust reproduzca la galería entera.
+sigue siendo la referencia: los fixtures salen de él, y el `code_sha256` de cada generador sigue siendo el hash de su
+fuente en Python.
 
 ```sh
 cd rust && cargo test --release
+cargo run --release -- selftest --gallery ../gallery/manifest.json    # el programa de Rust, como python -m exactfig
 ```
 
 ## Referencias

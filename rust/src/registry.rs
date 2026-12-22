@@ -49,7 +49,8 @@ pub enum Kind {
 }
 
 impl Kind {
-    fn name(self) -> &'static str {
+    /// The kind's name, as `exactfig list` prints it.
+    pub fn name(self) -> &'static str {
         match self {
             Kind::Int => "int",
             Kind::Float => "float",

@@ -7,7 +7,7 @@ A manifest as an RO-Crate / el manifiesto como RO-Crate.
 recorded file described as a run in the Process Run Crate profile (https://w3id.org/ro/wfrun/process/0.6), whose
 provenance terms align with W3C PROV:
 
-  root "./"          a Dataset: name (default: the folder's), description, datePublished (given, or today), license
+  root "./"          a Dataset: name (default: the folder's), description, datePublished (given, or today in UTC), license
                      (an SPDX id; recommended, the command warns without it), author (optional), conformsTo the
                      profile, hasPart every file, mentions every run
   each output        a File with its encodingFormat, contentSize, sha256 (the workflow-run term) and, as its
@@ -79,8 +79,11 @@ def build(manifest_path: str, date: str | None = None, license_id: str | None = 
     assets = man["assets"]
     if not assets:
         raise ValueError(f"{manifest_path}: the manifest records no file; nothing to describe")
-    date = date or datetime.date.today().isoformat()
+    date = date or datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     try:
+        # fromisoformat alone takes 20260131 and 2026-W05-6 from Python 3.11 on, and refuses them on 3.10
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", date):
+            raise ValueError
         datetime.date.fromisoformat(date)
     except ValueError:
         raise ValueError(f"--date {ascii(date)} is not an ISO 8601 date (YYYY-MM-DD)") from None

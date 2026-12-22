@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **A logo, drawn with exactfig.** `docs/logo/` holds two `draw.annotate` recipes (the logo, 100 × 24, and its square
+  mark, 24 × 24), the SVGs they make and their manifest: a bell curve on a pixel grid with its peak read off both axes.
+  CI re-draws them with `verify --strict` like the gallery, so the logo cannot drift from its recipe.
+
+- **Fixed: `crate --date` took other ISO 8601 forms on Python 3.11 and later** (`20260131`, `2026-W05-6`), wrote them
+  into the crate as given, and refused them on 3.10; the message always asked for YYYY-MM-DD. It now takes YYYY-MM-DD
+  only, on every Python. Without `--date` the date is today's in UTC, not in the machine's time zone, so two people
+  describing the same manifest on the same day get the same crate. Found while porting `crate` to Rust.
+
+- **Rust port: the command line** (`cli.py`, `selftest.py`, `pixel/cvd.py`, `provenance/crate.py`, the palette
+  functions of `pixel/convert.py`). `cargo build --release` gives an `exactfig` program with every sub-command of
+  `python -m exactfig`: render, record, verify, cvd, alt, crate, palette, edit, video, selftest, list and palettes. It
+  parses its arguments as argparse does (abbreviations, `--opt=value`, `--`, the same refusals in the same order) and
+  prints the same help. 57 command lines, from `list` to an RO-Crate, a k-means palette, an edit that breaks a recipe
+  and a self-test against a damaged gallery, give Python's stdout, stderr and exit code, and leave the same bytes in the
+  files they write (`cli.txt`). Not compared: `video`, which needs ffmpeg and whose MP4 is not verifiable, and the
+  wording of errors that come from the operating system on Windows. The gallery recorded by the Rust program passes
+  Python's `verify --strict`, and the gallery recorded by Python passes the Rust one's.
+
 - **Rust port: record and verify** (`provenance/__init__.py`). The crate writes a manifest entry as Python does (the
   normal-form recipe and its hash, the generator's identity, the output's hashes and size, the palette, the budget,
   each input file with its size and what its data hold, the alternative text), records recipes into a manifest

@@ -59,6 +59,14 @@ fn set(obj: &mut Json, key: &str, value: Json) {
     }
 }
 
+/// An I/O error as Python's command line words it (`cli._plain`): "path: reason", the reason in lower case and
+/// without Rust's "(os error N)".
+pub fn io_msg(path: &str, e: &std::io::Error) -> String {
+    let t = e.to_string();
+    let reason = t.rfind(" (os error ").map_or(t.as_str(), |i| &t[..i]);
+    format!("{path}: {}", reason.to_lowercase())
+}
+
 /// `os.path.abspath`: the path joined to the current folder and normalised without touching the disk.
 pub fn abspath(path: &str) -> PathBuf {
     let p = Path::new(path);
@@ -93,7 +101,7 @@ pub fn base_of(manifest_path: &str) -> String {
 
 /// `render.load_recipe`: a recipe file, a JSON object in UTF-8 (with or without a BOM) or UTF-16 with a BOM.
 pub fn load_recipe(path: &str) -> Result<Json, String> {
-    let raw = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    let raw = std::fs::read(path).map_err(|e| io_msg(path, &e))?;
     if raw.len() > MAX_RECIPE_BYTES {
         return Err(format!(
             "{path}: a recipe of more than 4 MiB (recipes are small; data goes in input files)"
@@ -124,7 +132,7 @@ pub fn load(path: &str) -> Result<Json, String> {
     if !Path::new(path).exists() {
         return Ok(empty());
     }
-    let raw = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    let raw = std::fs::read(path).map_err(|e| io_msg(path, &e))?;
     let text = json::decode_text(&raw, path).map_err(|e| e.0)?;
     let man = dataio::parse_json(&text, path)?;
     if man.get("format") != Some(&s(FORMAT)) || !matches!(man, Json::Obj(_)) {

@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo/logo.svg" width="500" alt="The exactfig logo: a bell curve drawn on a pixel grid, its peak read off both axes, beside the word EXACTFIG."></p>
+
 # exactfig
 
 **Scientific figures that check their data before they draw it, and that anyone can re-run bit for bit.**
@@ -774,15 +776,20 @@ third of them invalid on purpose, give the same pixels or bytes or the same erro
 also carries its exact alternative text (`forge::describe`, with the checks its data passed), and the 2,236 recipes that
 draw in those fixtures give Python's text character for character. An image whose `output` ends in `.svg` is
 written as Python writes it, with that text and the provenance inside: the 1,859 image recipes of those fixtures give
-Python's file byte for byte, and the reader gives Python's answer or refusal on 1,309 good and altered files. Rust is 3 to
+Python's file byte for byte, and the reader gives Python's answer or refusal on 1,309 good and altered files. Manifests
+are recorded and verified as Python records and verifies them (the same entries, the same reports), and
+`cargo build --release` gives an `exactfig` program with every sub-command of the Python one and the same output: 57
+command lines compared (stdout, stderr, exit code and the files written), and the gallery recorded by either passes the
+other's `verify --strict`. Rust is 3 to
 50 times faster on the gallery and about 100 times on a large domain colouring
 (`cargo run --release --example render -- recipe.json out.png`, with `--base DIR` for the folder of the input files). The PNG bytes differ
 from Python's (its zlib against our deflate), which is why `verify` compares pixels. Porting and the random recipes also found
-several bugs in the Python package, fixed in both (see the CHANGELOG). The Python package stays the reference until the Rust one
-reproduces the whole gallery.
+several bugs in the Python package, fixed in both (see the CHANGELOG). The Python package stays the reference: the
+fixtures come from it, and a generator's `code_sha256` still hashes its Python source.
 
 ```sh
 cd rust && cargo test --release
+cargo run --release -- selftest --gallery ../gallery/manifest.json    # the Rust program, as python -m exactfig
 ```
 
 ## References
