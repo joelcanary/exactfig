@@ -57,9 +57,11 @@ fn verify_reports_match_python() {
                 _ => Vec::new(),
             };
             let got = provenance::main_verify("case/manifest.json", flag("strict"), flag("json"), &only);
-            // a message names the folder as ascii() writes it: on Windows each backslash doubled
+            // a message names the folder as ascii() writes it: on Windows each backslash doubled, and doubled again
+            // when the report is JSON, so the longest spelling is replaced first
             let clean = |t: &str| {
-                t.replace(&base.replace('\\', "\\\\"), "<BASE>")
+                t.replace(&base.replace('\\', "\\\\\\\\"), "<BASE>")
+                    .replace(&base.replace('\\', "\\\\"), "<BASE>")
                     .replace(&base, "<BASE>")
             };
             let ok = match (&got, r.get("err").and_then(json::Json::as_str)) {
