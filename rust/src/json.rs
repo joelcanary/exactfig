@@ -656,3 +656,89 @@ fn py_int_digits(s: &str) -> Result<(bool, String), String> {
     }
     Ok((neg, digits))
 }
+
+/// Python's `json.dumps(v, ensure_ascii=False, indent=indent)`: as `dumps` (keys in their order), each item of a
+/// non-empty array or object on its own line, `indent` more spaces per level, ", " never written, ": " after a key.
+pub fn dumps_indent(v: &Json, indent: usize) -> String {
+    fn go(v: &Json, indent: usize, level: usize, out: &mut String) {
+        let pad = |n: usize| " ".repeat(indent * n);
+        match v {
+            Json::Arr(items) if !items.is_empty() => {
+                out.push_str("[\n");
+                for (k, x) in items.iter().enumerate() {
+                    if k > 0 {
+                        out.push_str(",\n");
+                    }
+                    out.push_str(&pad(level + 1));
+                    go(x, indent, level + 1, out);
+                }
+                out.push('\n');
+                out.push_str(&pad(level));
+                out.push(']');
+            }
+            Json::Obj(kv) if !kv.is_empty() => {
+                out.push_str("{\n");
+                for (k, (key, x)) in kv.iter().enumerate() {
+                    if k > 0 {
+                        out.push_str(",\n");
+                    }
+                    out.push_str(&pad(level + 1));
+                    out.push_str(&dumps(&Json::Str(key.clone()), false));
+                    out.push_str(": ");
+                    go(x, indent, level + 1, out);
+                }
+                out.push('\n');
+                out.push_str(&pad(level));
+                out.push('}');
+            }
+            other => out.push_str(&dumps(other, false)),
+        }
+    }
+    let mut out = String::new();
+    go(v, indent, 0, &mut out);
+    out
+}
+
+/// Python's `==` between two values `json.loads` gave: objects equal as dicts (key order ignored), arrays item by
+/// item, numbers by value whatever their type (1 == 1.0, True == 1), strings by text.
+pub fn py_eq(a: &Json, b: &Json) -> bool {
+    /// A number as Python compares it: an integer exactly (when it fits in 128 bits) or a float.
+    enum Num {
+        I(i128),
+        F(f64),
+        Big(String),
+    }
+    fn num(v: &Json) -> Option<Num> {
+        match v {
+            Json::Bool(x) => Some(Num::I(*x as i128)),
+            Json::Int(t) => Some(t.parse::<i128>().map(Num::I).unwrap_or_else(|_| Num::Big(t.clone()))),
+            Json::Float(x) => Some(Num::F(*x)),
+            _ => None,
+        }
+    }
+    fn int_float(i: i128, f: f64) -> bool {
+        // exact: the float must be a whole number in range, and equal as integers
+        f.is_finite() && f.fract() == 0.0 && f.abs() < 1.7e38 && (f as i128) == i
+    }
+    if let (Some(x), Some(y)) = (num(a), num(b)) {
+        return match (x, y) {
+            (Num::I(p), Num::I(q)) => p == q,
+            (Num::F(p), Num::F(q)) => p == q,
+            (Num::I(p), Num::F(q)) | (Num::F(q), Num::I(p)) => int_float(p, q),
+            (Num::Big(p), Num::Big(q)) => p == q,
+            // an integer beyond 128 bits is never equal to one within, and a float that large is not compared here
+            _ => false,
+        };
+    }
+    match (a, b) {
+        (Json::Null, Json::Null) => true,
+        (Json::Str(p), Json::Str(q)) => p == q,
+        (Json::Arr(p), Json::Arr(q)) => p.len() == q.len() && p.iter().zip(q).all(|(x, y)| py_eq(x, y)),
+        (Json::Obj(p), Json::Obj(q)) => {
+            p.len() == q.len()
+                && p.iter()
+                    .all(|(k, x)| q.iter().find(|(kk, _)| kk == k).is_some_and(|(_, y)| py_eq(x, y)))
+        }
+        _ => false,
+    }
+}

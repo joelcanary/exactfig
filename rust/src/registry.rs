@@ -557,7 +557,61 @@ fn data_params() -> Vec<(&'static str, P)> {
 }
 
 /// Every generator ported so far.
+/// The generators in the order Python registers them (`registry.all_generators()`): what `list` and the message for an
+/// unknown generator show.
+pub const ORDER: [&str; 42] = [
+    "forge.tile.stone",
+    "forge.tile.terrain",
+    "forge.tile.cave",
+    "forge.sprite.critters",
+    "forge.icon.gem",
+    "forge.flora.tree",
+    "forge.sky.gradient",
+    "forge.fractal.julia",
+    "data.field",
+    "data.scatter",
+    "anim.life",
+    "anim.wave",
+    "anim.lorenz",
+    "anim.diffuse",
+    "compose",
+    "draw.annotate",
+    "math.domain",
+    "math.logistic",
+    "math.ulam",
+    "math.modmult",
+    "data.image",
+    "data.catalog",
+    "data.dependent",
+    "data.dependent3d",
+    "anim.dependent3d",
+    "data.coloring",
+    "data.instances",
+    "data.triangle",
+    "data.rank",
+    "data.pratt",
+    "data.circuit",
+    "data.circuit_refutation",
+    "data.refutation",
+    "data.sequence",
+    "data.bits",
+    "data.bounds",
+    "data.enclosures",
+    "math.sandpile",
+    "math.fourier",
+    "anim.epicycles",
+    "anim.frames",
+    "music.piece",
+];
+
+/// Every generator, in Python's order (`ORDER`).
 pub fn all() -> Vec<Generator> {
+    let mut gens = all_unordered();
+    gens.sort_by_key(|g| ORDER.iter().position(|n| *n == g.name).unwrap_or(usize::MAX));
+    gens
+}
+
+fn all_unordered() -> Vec<Generator> {
     let (r, d, bg) = (&RAMPS, &DATA_RAMPS, &BG_RAMPS);
     vec![
         Generator {
@@ -1441,7 +1495,7 @@ pub fn get(name: &str) -> Result<Generator, String> {
     }
     let names: Vec<&str> = all().iter().map(|g| g.name).collect();
     Err(format!(
-        "unknown generator {} (known in Rust so far: {})",
+        "unknown generator {} (known: {})",
         py_ascii(name),
         names.join(", ")
     ))

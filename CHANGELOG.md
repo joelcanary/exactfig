@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **Rust port: record and verify** (`provenance/__init__.py`). The crate writes a manifest entry as Python does (the
+  normal-form recipe and its hash, the generator's identity, the output's hashes and size, the palette, the budget,
+  each input file with its size and what its data hold, the alternative text), records recipes into a manifest
+  (rendered twice, written under the manifest's folder, a changed entry keeping up to 20 earlier states in its
+  history) and verifies one: the same checks, the same messages, the same report as text or JSON, the same exit
+  status. One manifest serves both. The 2,236 recipes that draw in the render fixtures give Python's entry key for key
+  (`entry.txt`); a manifest of every kind of file (PNG, SVG, GIF, APNG, MIDI and an image that reads a data file),
+  verified as it is and in 30 altered copies (a pixel, a colour outside the palette, partial alpha, the compression,
+  a truncated, missing or foreign file, the size, the recipe, the generator's version or source, the alternative
+  text, the recorded hashes, the SVG's embedded provenance, a GIF delay, a MIDI byte, the input file, the digest, the
+  manifest itself), gives Python's 130 reports character for character (`verify.txt`); and 27 record calls in a row,
+  one entry changed until its history is full, leave Python's manifest and log (`record.txt`). The one difference
+  is by design: a PNG's compressed bytes. Python compresses with the system's zlib and the crate with its own
+  deflate, so their PNG files have the same pixels and different bytes; verify compares pixels, and files recorded by
+  Python pass `verify --strict` in the crate.
+
+- The crate lists its generators in Python's order, and names them all when a recipe asks for one that does not exist
+  ("known: …"), as Python does: the 42 are ported.
+
 - **Rust port: SVG** (`pixel/svg.py`). An image whose `output` ends in `.svg` is written as Python writes it: the
   same rectangles in the same order, the alternative text as `<title>` and `<desc>`, and the provenance in `<metadata>`
   (the normal-form recipe and its hash, the generator's identity, the exactfig version, the content hash and the input

@@ -80,7 +80,7 @@ pub struct Input {
 
 /// Characters a path may not hold (render.py `_UNSHOWN`): control characters, line and paragraph separators and
 /// bidirectional formatting. A fixed list, not a Unicode property, so every version agrees.
-fn unshown(c: char) -> bool {
+pub(crate) fn unshown(c: char) -> bool {
     matches!(
         c,
         '\u{0}'..='\u{1f}'
@@ -210,6 +210,11 @@ fn input_of(gen: &Generator, shape: &str, inp: Option<&Json>, base: Option<&str>
 
 /// `render._load`: the file of `inp` under `base`, checked against its pin, read as `shape` data.
 pub fn load_input(inp: &Input, shape: &str, base: &str) -> Result<dataio::Data, String> {
+    load_described(inp, shape, base).map(|(data, _)| data)
+}
+
+/// `render._load` with what it records: the data, and `{**inp, "bytes": size, **data.describe()}`.
+pub fn load_described(inp: &Input, shape: &str, base: &str) -> Result<(dataio::Data, Json), String> {
     let path = join(base, &inp.path);
     if !std::path::Path::new(&path).is_file() {
         return Err(format!(
@@ -228,7 +233,18 @@ pub fn load_input(inp: &Input, shape: &str, base: &str) -> Result<dataio::Data, 
         ));
     }
     let raw = dataio::read_file(&path)?;
-    dataio::load_bytes(&path, &raw, shape, &inp.format)
+    let data = dataio::load_bytes(&path, &raw, shape, &inp.format)?;
+    let Json::Obj(mut info) = input_json(inp) else {
+        unreachable!("an object")
+    };
+    info.push(("bytes".into(), Json::Int(raw.len().to_string())));
+    for (k, v) in data.describe() {
+        match info.iter_mut().find(|(key, _)| *key == k) {
+            Some(slot) => slot.1 = v, // a later key replaces an earlier one, as {**a, **b} does
+            None => info.push((k, v)),
+        }
+    }
+    Ok((data, Json::Obj(info)))
 }
 
 /// The output of a recipe.
@@ -241,6 +257,11 @@ pub struct Rendered {
     pub content_sha256: String,
     pub width: usize,
     pub height: usize,
+    /// The palette's colours as "#rrggbb" (empty for a MIDI file), what verify holds the pixels to.
+    pub palette: Vec<String>,
+    /// Each input file as it was read, in order: the recipe's input (path, format, sha256), its size in bytes and
+    /// what its data hold (`Data::describe`). Empty when the recipe reads no file.
+    pub inputs: Vec<Json>,
     /// Frames and total duration of an animation (0 for an image).
     pub frames: usize,
     pub duration_ms: i64,
@@ -249,7 +270,7 @@ pub struct Rendered {
 }
 
 /// The extension of a file name as `posixpath.splitext` gives it, lower-cased.
-fn extension(name: &str) -> String {
+pub(crate) fn extension(name: &str) -> String {
     let base = &name[name.rfind('/').map_or(0, |i| i + 1)..];
     match base.rfind('.') {
         Some(dot) if base[..dot].chars().any(|c| c != '.') => base[dot..].to_lowercase(),
@@ -360,6 +381,8 @@ fn animation(
         content_sha256: anim::frames_sha256(ww as u32, hh as u32, &canon),
         width: ww,
         height: hh,
+        palette: Vec::new(),
+        inputs: Vec::new(),
         frames: frames.len(),
         duration_ms: duration,
         alt: String::new(),
@@ -704,12 +727,14 @@ fn draw_one(
     w: usize,
     h: usize,
     base: &str,
+    inputs: &mut Vec<Json>,
 ) -> Result<(Canvas, String), String> {
     // the alternative text is written after the generator has drawn, and so after its data have passed their checks
     let (out, alt) = match gen.draw {
         Draw::Plain(draw) => (draw(seed, pal, w, h, params)?, describe::text(gen, params, None, w, h)?),
         Draw::Data(shape, draw) => {
-            let data = load_input(input.expect("normalize gave the input"), shape, base)?;
+            let (data, info) = load_described(input.expect("normalize gave the input"), shape, base)?;
+            inputs.push(info);
             let out = draw(seed, pal, w, h, params, &data)?;
             (out, describe::text(gen, params, Some(&data), w, h)?)
         }
@@ -732,11 +757,22 @@ fn compose(
     h: usize,
     base: &str,
     alts: &mut Vec<String>,
+    inputs: &mut Vec<Json>,
 ) -> Result<Canvas, String> {
     let mut out = Canvas::new(w, h, Arc::clone(pal)).map_err(|e| e.0)?;
     for layer in layers {
         let gen = registry::get(&layer.generator)?;
-        let (top, alt) = draw_one(&gen, &layer.seed, &layer.params, layer.input.as_ref(), pal, w, h, base)?;
+        let (top, alt) = draw_one(
+            &gen,
+            &layer.seed,
+            &layer.params,
+            layer.input.as_ref(),
+            pal,
+            w,
+            h,
+            base,
+            inputs,
+        )?;
         alts.push(alt);
         for (o, &c) in out.px.iter_mut().zip(&top.px) {
             match layer.blend.as_str() {
@@ -806,6 +842,8 @@ pub fn render_as(recipe: &Json, base: &str, container: Option<&str>) -> Result<R
             data,
             width: 0,
             height: 0,
+            palette: Vec::new(),
+            inputs: Vec::new(),
             frames: 0,
             duration_ms: 0,
             alt: describe::text(&gen, &n.params, None, 0, 0)?,
@@ -814,13 +852,15 @@ pub fn render_as(recipe: &Json, base: &str, container: Option<&str>) -> Result<R
     let pal = Arc::new(palette_of(&n.palette)?);
     let (w, h) = n.size;
     budget(&gen, &n.params, n.scale, w, h)?;
+    let mut inputs = Vec::new();
     let frames = match gen.draw {
         Draw::Anim(draw) => {
             let frames = draw(&n.seed, &pal, w, h, &n.params)?;
             Some((frames, describe::text(&gen, &n.params, None, w, h)?))
         }
         Draw::AnimData(shape, draw) => {
-            let data = load_input(n.input.as_ref().expect("normalize gave the input"), shape, base)?;
+            let (data, info) = load_described(n.input.as_ref().expect("normalize gave the input"), shape, base)?;
+            inputs.push(info);
             // the frame count comes from the file, known only now (`Generator.frames_of` in Python)
             let frames = match &data {
                 dataio::Data::Frames(grids) => Some(grids.len()),
@@ -842,13 +882,25 @@ pub fn render_as(recipe: &Json, base: &str, container: Option<&str>) -> Result<R
         };
         let mut out = animation(&gen, frames, &pal, n.scale, w, h, container)?;
         out.alt = alt;
+        out.palette = pal.hex.clone();
+        out.inputs = inputs;
         return Ok(out);
     }
     let mut alts = Vec::new();
     let out = match gen.draw {
-        Draw::Compose => compose(&n.layers, &pal, w, h, base, &mut alts)?,
+        Draw::Compose => compose(&n.layers, &pal, w, h, base, &mut alts, &mut inputs)?,
         _ => {
-            let (out, alt) = draw_one(&gen, &n.seed, &n.params, n.input.as_ref(), &pal, w, h, base)?;
+            let (out, alt) = draw_one(
+                &gen,
+                &n.seed,
+                &n.params,
+                n.input.as_ref(),
+                &pal,
+                w,
+                h,
+                base,
+                &mut inputs,
+            )?;
             alts.push(alt);
             out
         }
@@ -881,6 +933,8 @@ pub fn render_as(recipe: &Json, base: &str, container: Option<&str>) -> Result<R
         content_sha256,
         width: cv.w,
         height: cv.h,
+        palette: pal.hex.clone(),
+        inputs,
         frames: 0,
         duration_ms: 0,
         alt,

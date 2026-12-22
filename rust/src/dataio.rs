@@ -2170,6 +2170,203 @@ pub fn read_enclosures(path: &str, raw: &[u8]) -> Result<Vec<Ball>, String> {
     Ok(out)
 }
 
+/// Python's `min()` of a non-empty run of floats: the first value no later value is below (NaN as Python orders it).
+fn py_min(v: &[f64]) -> f64 {
+    v[1..].iter().fold(v[0], |m, &x| if x < m { x } else { m })
+}
+
+/// Python's `max()` of a non-empty run of floats.
+fn py_max(v: &[f64]) -> f64 {
+    v[1..].iter().fold(v[0], |m, &x| if x > m { x } else { m })
+}
+
+impl Data {
+    /// `Data.describe()` of each io class: what a manifest records about an input file next to its hash, key by key in
+    /// Python's order.
+    pub fn describe(&self) -> Vec<(String, Json)> {
+        let int = |n: usize| Json::Int(n.to_string());
+        let ints = |v: &[usize]| Json::Arr(v.iter().map(|&n| int(n)).collect());
+        let s = |t: String| Json::Str(t);
+        let kv = |pairs: Vec<(&str, Json)>| pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+        let pops = |p: Vec<usize>| ints(&[*p.iter().min().expect("one"), *p.iter().max().expect("one")]);
+        match self {
+            Data::Grid(g) => {
+                let vals: Vec<f64> = g.values.iter().copied().filter(|v| !v.is_nan()).collect();
+                let (lo, hi) = if vals.is_empty() {
+                    (Json::Null, Json::Null)
+                } else {
+                    (Json::Float(py_min(&vals)), Json::Float(py_max(&vals)))
+                };
+                kv(vec![
+                    ("shape", ints(&[g.height, g.width])),
+                    ("missing", int(g.width * g.height - vals.len())),
+                    ("min", lo),
+                    ("max", hi),
+                ])
+            }
+            Data::Points(p) => kv(vec![
+                ("points", int(p.xs.len())),
+                ("min", Json::Float(py_min(&p.vs))),
+                ("max", Json::Float(py_max(&p.vs))),
+                (
+                    "x",
+                    Json::Arr(vec![Json::Float(py_min(&p.xs)), Json::Float(py_max(&p.xs))]),
+                ),
+                (
+                    "y",
+                    Json::Arr(vec![Json::Float(py_min(&p.ys)), Json::Float(py_max(&p.ys))]),
+                ),
+            ]),
+            Data::Frames(grids) => {
+                let vals: Vec<f64> = grids
+                    .iter()
+                    .flat_map(|g| g.values.iter().copied())
+                    .filter(|v| !v.is_nan())
+                    .collect();
+                kv(vec![
+                    ("frames", int(grids.len())),
+                    ("shape", ints(&[grids[0].height, grids[0].width])),
+                    ("min", Json::Float(py_min(&vals))),
+                    ("max", Json::Float(py_max(&vals))),
+                ])
+            }
+            Data::Image(im) => kv(vec![
+                ("shape", ints(&[im.height, im.width])),
+                (
+                    "opaque",
+                    int(im.rgba.iter().skip(3).step_by(4).filter(|&&a| a >= 128).count()),
+                ),
+            ]),
+            Data::Patterns(pats) => {
+                let side = pats
+                    .iter()
+                    .map(|c| {
+                        c.iter()
+                            .map(|&(x, _)| x)
+                            .max()
+                            .expect("cells")
+                            .max(c.iter().map(|&(_, y)| y).max().expect("cells"))
+                            + 1
+                    })
+                    .max()
+                    .expect("patterns");
+                kv(vec![
+                    ("patterns", int(pats.len())),
+                    ("population", pops(pats.iter().map(|c| c.len()).collect())),
+                    ("largest_side", int(side)),
+                ])
+            }
+            Data::Boards(boards) => {
+                let sizes: std::collections::BTreeSet<String> =
+                    boards.iter().map(|b| format!("{}x{}", b.w, b.h)).collect();
+                kv(vec![
+                    ("boards", int(boards.len())),
+                    ("population", pops(boards.iter().map(|b| b.cells.len()).collect())),
+                    ("sizes", Json::Arr(sizes.into_iter().map(s).collect())),
+                ])
+            }
+            Data::Boxes(boxes) => {
+                let sizes: std::collections::BTreeSet<String> = boxes
+                    .iter()
+                    .map(|b| format!("{}x{}x{}", b.dims.0, b.dims.1, b.dims.2))
+                    .collect();
+                kv(vec![
+                    ("boxes", int(boxes.len())),
+                    ("population", pops(boxes.iter().map(|b| b.cells.len()).collect())),
+                    ("sizes", Json::Arr(sizes.into_iter().map(s).collect())),
+                ])
+            }
+            Data::Colorings(cs) => {
+                let n: std::collections::BTreeSet<usize> = cs.iter().map(|c| c.len()).collect();
+                let colors = cs
+                    .iter()
+                    .map(|c| *c.iter().max().expect("colours") as usize)
+                    .max()
+                    .expect("colourings")
+                    + 1;
+                kv(vec![
+                    ("colorings", int(cs.len())),
+                    ("n", Json::Arr(n.into_iter().map(int).collect())),
+                    ("colors", int(colors)),
+                ])
+            }
+            Data::Instances(inst) => {
+                let mut out = kv(vec![
+                    ("size", ints(&[inst.width, inst.height])),
+                    ("truth", int(inst.truth.len())),
+                ]);
+                if let Some(p) = &inst.prediction {
+                    out.push(("prediction".into(), int(p.len())));
+                }
+                out
+            }
+            Data::Triangles(ts) => kv(vec![
+                ("triangles", int(ts.len())),
+                ("n", Json::Arr(ts.iter().take(8).map(|t| s(t[0].to_string())).collect())),
+            ]),
+            Data::Curves(cs) => kv(vec![
+                ("curves", int(cs.len())),
+                ("n", Json::Arr(cs.iter().take(8).map(|c| s(c.0.to_string())).collect())),
+                ("points", Json::Arr(cs.iter().take(8).map(|c| int(c.1.len())).collect())),
+            ]),
+            Data::Sequence(terms) => kv(vec![
+                ("terms", int(terms.len())),
+                (
+                    "n",
+                    Json::Arr(vec![
+                        Json::Int(terms[0].0.to_string()),
+                        Json::Int(terms[terms.len() - 1].0.to_string()),
+                    ]),
+                ),
+            ]),
+            Data::Primes(nodes) => {
+                let root = nodes[0].0.to_string();
+                let shown = if root.chars().count() <= 40 {
+                    root.clone()
+                } else {
+                    let c: Vec<char> = root.chars().collect();
+                    format!(
+                        "{}…{}",
+                        c[..18].iter().collect::<String>(),
+                        c[c.len() - 18..].iter().collect::<String>()
+                    )
+                };
+                kv(vec![
+                    ("primes", int(nodes.len())),
+                    ("root", s(shown)),
+                    ("digits", int(root.chars().count())),
+                ])
+            }
+            Data::Proof(p) => {
+                let added = p.steps.iter().filter(|st| matches!(st, Step::Add(..))).count();
+                kv(vec![
+                    ("steps", int(p.steps.len())),
+                    ("added", int(added)),
+                    ("deletions", int(p.steps.len() - added)),
+                ])
+            }
+            Data::Circuit(c) => kv(vec![
+                ("inputs", int(c.inputs)),
+                ("gates", int(c.gates.len())),
+                ("output", s(c.output.clone())),
+            ]),
+            Data::Bounds(b) => kv(vec![
+                ("rows", int(b.rows.len())),
+                ("columns", int(b.cols.len())),
+                (
+                    "cells",
+                    int(b
+                        .rows
+                        .iter()
+                        .map(|(_, cells)| cells.iter().filter(|c| c.is_some()).count())
+                        .sum()),
+                ),
+            ]),
+            Data::Enclosures(rows) => kv(vec![("enclosures", int(rows.len()))]),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
