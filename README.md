@@ -780,9 +780,12 @@ Python's file byte for byte, and the reader gives Python's answer or refusal on 
 are recorded and verified as Python records and verifies them (the same entries, the same reports), and
 `cargo build --release` gives an `exactfig` program with every sub-command of the Python one and the same output: 57
 command lines compared (stdout, stderr, exit code and the files written), and the gallery recorded by either passes the
-other's `verify --strict`. Rust is 3 to
-50 times faster on the gallery and about 100 times on a large domain colouring
-(`cargo run --release --example render -- recipe.json out.png`, with `--base DIR` for the folder of the input files). The PNG bytes differ
+other's `verify --strict`. On the 68 gallery figures the Rust program is 5.9 to 41 times faster than
+Python, about 12 times on the median figure. That is the whole `exactfig render` command for each figure, start-up
+included, best of three runs on the same computer, measured in December 2026: the long animations gain the least,
+image processing, relief maps and domain colouring the most. On its own, a large domain colouring (`exp(1/z)` at
+1024 × 1024) takes 0.25 s against 24.6 s, about 100 times faster. `cargo run --release --example render -- recipe.json
+out.png` renders one recipe, with `--base DIR` for the folder of the input files. The PNG bytes differ
 from Python's (its zlib against our deflate), which is why `verify` compares pixels. Porting and the random recipes also found
 several bugs in the Python package, fixed in both (see the CHANGELOG). The Python package stays the reference: the
 fixtures come from it, and a generator's `code_sha256` still hashes its Python source.
@@ -834,8 +837,10 @@ cargo run --release -- selftest --gallery ../gallery/manifest.json    # the Rust
 
 ## Citing
 
-[CITATION.cff](CITATION.cff) gives the citation; GitHub shows it as "Cite this repository". When a publication uses an
-exactfig figure, publish the figure's manifest (or its `manifest_sha256`) with it: that is what lets a reader check it.
+exactfig is alpha-stage software, and its recipe format can still change. If you use it, please name it with its
+version and a link to this repository, so the figures can be reproduced; please do not cite it as a formal reference
+yet. [CITATION.cff](CITATION.cff) holds the name, author, version and licence. When a publication uses an exactfig
+figure, publish the figure's manifest (or its `manifest_sha256`) with it: that is what lets a reader check it.
 Changes by version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing, security, licence

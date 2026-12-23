@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use exactfig for a figure in a publication, please cite it as below, and publish the manifest_sha256 of the figures."
+message: "exactfig is alpha-stage software. If you use it, please name it with its version and a link so the figures can be reproduced, and publish the manifest_sha256 of the figures; please do not cite it as a formal reference yet."
 title: "exactfig: scientific figures that check their data before they draw it, and that anyone can re-run bit for bit"
 type: software
 authors:

@@ -821,9 +821,13 @@ recetas de imagen de esos fixtures dan el fichero de Python byte a byte, y el le
 Python en 1.309 ficheros buenos y alterados. Los manifiestos se graban y se verifican como los graba y los verifica
 Python (las mismas entradas, los mismos informes), y `cargo build --release` da un programa `exactfig` con todas las
 órdenes del de Python y la misma salida: 57 líneas de órdenes comparadas (salida, errores, código de salida y los
-ficheros que escriben), y la galería grabada por cualquiera de los dos pasa el `verify --strict` del otro. Rust va de 3 a 50 veces más rápido en la galería y unas 100 veces en un coloreado de dominio grande
-(`cargo run --release --example render -- receta.json salida.png`, con `--base DIR` para la carpeta de los ficheros de
-entrada). Los bytes del
+ficheros que escriben), y la galería grabada por cualquiera de los dos pasa el `verify --strict` del otro. En las 68 figuras de la galería, el programa de Rust va de 5,9 a 41 veces más
+rápido que Python, unas 12 veces en la figura mediana. Es la orden `exactfig render` entera para cada figura, arranque
+incluido, el mejor de tres intentos en el mismo ordenador, medido en diciembre de 2026: las animaciones largas son las
+que menos ganan, y el tratamiento de imágenes, los mapas de relieve y los coloreados de dominio los que más. Por sí
+solo, un coloreado de dominio grande (`exp(1/z)` a 1024 × 1024) tarda 0,25 s frente a 24,6 s, unas 100 veces más
+rápido. `cargo run --release --example render -- receta.json salida.png` dibuja una receta, con `--base DIR` para la
+carpeta de los ficheros de entrada. Los bytes del
 PNG no son los de Python (su zlib frente a nuestro deflate), y por eso `verify` compara píxeles. El port y las recetas al azar
 encontraron además varios fallos del paquete de Python, arreglados en los dos (ver el CHANGELOG). El paquete de Python
 sigue siendo la referencia: los fixtures salen de él, y el `code_sha256` de cada generador sigue siendo el hash de su
@@ -840,8 +844,11 @@ La lista completa, con autores y años, está en la versión en inglés: [README
 
 ## Citar
 
-[CITATION.cff](CITATION.cff) da la cita; GitHub la muestra como «Cite this repository». Si una publicación usa una figura de
-exactfig, publica con ella su manifiesto (o su `manifest_sha256`): es lo que permite a quien la lea comprobarla. Cambios por
+exactfig es software en fase alfa, y el formato de las recetas todavía puede cambiar. Si lo usas, nómbralo con su
+versión y un enlace a este repositorio, para que las figuras se puedan reproducir; por ahora, no lo cites como referencia
+formal. [CITATION.cff](CITATION.cff) recoge el nombre, el autor, la versión y la licencia. Si una publicación usa una
+figura de exactfig, publica con ella su manifiesto (o su `manifest_sha256`): es lo que permite a quien la lea
+comprobarla. Cambios por
 versión: [CHANGELOG.md](CHANGELOG.md).
 
 ## Contribuir, seguridad, licencia
