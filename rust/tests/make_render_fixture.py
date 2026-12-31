@@ -229,8 +229,7 @@ def write_data():
         os.makedirs(folder, exist_ok=True)
         files = data_files(r)
         for name, raw in files.items():
-            with open(os.path.join(folder, name), "wb") as fh:
-                fh.write(raw)
+            put(os.path.join(folder, name), raw)
         shas = {name: hashlib.sha256(raw).hexdigest() for name, raw in files.items()}
         lines = []
         for gname in DATA:
@@ -338,8 +337,7 @@ def write_boards():
         files = board_files(r)
         shas, truth = {}, {}
         for name, raw in files.items():
-            with open(os.path.join(DATA_BASE, name), "wb") as fh:
-                fh.write(raw)
+            put(os.path.join(DATA_BASE, name), raw)
             shas[name] = hashlib.sha256(raw).hexdigest()
             boards = dataio.read_boards(os.path.join(DATA_BASE, name)).boards
             truth[name] = ([len(c) for _, _, c in boards], len(boards))
@@ -484,8 +482,7 @@ def write_ranks():
         shas, truth = {}, {}
         for name, raw in rank_files(r).items():
             path = os.path.join(DATA_BASE, name)
-            with open(path, "wb") as fh:
-                fh.write(raw)
+            put(path, raw)
             shas[name] = hashlib.sha256(raw).hexdigest()
             if name != "e-65.ecpoints":
                 truth[name] = dataio.read_ecpoints(path).curves
@@ -715,8 +712,7 @@ def write_tricol():
         files.update(col_files(r))
         for name, raw in files.items():
             path = os.path.join(DATA_BASE, name)
-            with open(path, "wb") as fh:
-                fh.write(raw)
+            put(path, raw)
             shas[name] = hashlib.sha256(raw).hexdigest()
             if name.startswith("t-"):
                 truth[name] = [t[0] for t in dataio.read_triangles(path).triangles]
@@ -860,8 +856,7 @@ def write_sequences():
     try:
         shas, truth = {}, {}
         for name, (raw, terms) in seq_files(r).items():
-            with open(os.path.join(DATA_BASE, name), "wb") as fh:
-                fh.write(raw)
+            put(os.path.join(DATA_BASE, name), raw)
             shas[name] = hashlib.sha256(raw).hexdigest()
             assert dataio.read_bfile(os.path.join(DATA_BASE, name)).terms == terms, name
             truth[name] = terms
@@ -991,8 +986,7 @@ def write_boxes():
         files = box_files(r)
         shas, truth = {}, {}
         for name, raw in files.items():
-            with open(os.path.join(DATA_BASE, name), "wb") as fh:
-                fh.write(raw)
+            put(os.path.join(DATA_BASE, name), raw)
             shas[name] = hashlib.sha256(raw).hexdigest()
             boxes = dataio.read_boards3d(os.path.join(DATA_BASE, name)).boxes
             truth[name] = ([len(c) for _, c in boxes], len(boxes))
@@ -1136,8 +1130,7 @@ def write_anims():
         files = data_files(SplitMix(0x5EED_0006))                 # the files of write_data(), already on disk
         shas = {name: hashlib.sha256(raw).hexdigest() for name, raw in files.items()}
         for name, raw in frame_files(SplitMix(0x5EED_000C)).items():
-            with open(os.path.join(DATA_BASE, name), "wb") as fh:
-                fh.write(raw)
+            put(os.path.join(DATA_BASE, name), raw)
             shas[name] = hashlib.sha256(raw).hexdigest()
         lines = []
         recs = [anim_recipe(r, g, shas) for g in ANIMS for _ in range(PER_ANIM)]
@@ -1592,8 +1585,7 @@ def write_pratts():
         shas, truth, roots = {}, {}, {}
         for name, raw in pratt_files(r).items():
             path = os.path.join(DATA_BASE, name)
-            with open(path, "wb") as fh:
-                fh.write(raw)
+            put(path, raw)
             shas[name] = hashlib.sha256(raw).hexdigest()
             if name != "p-bad.txt":
                 truth[name] = dataio.read_pratt(path).nodes
@@ -1798,8 +1790,7 @@ def write_catalogs():
         shas, truth, pats = {}, {}, {}
         for name, (raw, what) in catalog_files(r).items():
             path = os.path.join(DATA_BASE, name)
-            with open(path, "wb") as fh:
-                fh.write(raw)
+            put(path, raw)
             shas[name] = hashlib.sha256(raw).hexdigest()
             truth[name] = what
             pats[name] = dataio.read_catalog(path).patterns
@@ -1906,8 +1897,7 @@ def write_images():
     try:
         shas = {}
         for name, raw in image_files(r).items():
-            with open(os.path.join(DATA_BASE, name), "wb") as fh:
-                fh.write(raw)
+            put(os.path.join(DATA_BASE, name), raw)
             shas[name] = hashlib.sha256(raw).hexdigest()
         with open(os.path.join(DATA_BASE, "field.csv"), "rb") as fh:
             shas["field.csv"] = hashlib.sha256(fh.read()).hexdigest()
@@ -2104,8 +2094,7 @@ def write_instances():
     try:
         shas = {}
         for name, raw in instance_files(r).items():
-            with open(os.path.join(DATA_BASE, name), "wb") as fh:
-                fh.write(raw)
+            put(os.path.join(DATA_BASE, name), raw)
             shas[name] = hashlib.sha256(raw).hexdigest()
         stats = {name: instance_stats(name) for name in INSTANCE_FILES}
         lines = []
@@ -2239,8 +2228,7 @@ def write_circuits():
         shas = {}
         for name, text in circuit_files(r).items():
             raw = text.encode()
-            with open(os.path.join(DATA_BASE, name), "wb") as fh:
-                fh.write(raw)
+            put(os.path.join(DATA_BASE, name), raw)
             shas[name] = hashlib.sha256(raw).hexdigest()
         facts = {name: circuit_truth(name) for name in CIRCUIT_FILES}
         lines = []
@@ -2354,8 +2342,7 @@ def write_refutations():
         shas = {}
         for name, text in refutation_files().items():
             raw = text.encode()
-            with open(os.path.join(DATA_BASE, name), "wb") as fh:
-                fh.write(raw)
+            put(os.path.join(DATA_BASE, name), raw)
             shas[name] = hashlib.sha256(raw).hexdigest()
         lines = []
         for _ in range(PER_REFUTATIONS):
@@ -2464,8 +2451,7 @@ def write_circuit_refutations():
         shas = {}
         for name, text in circuit_proof_files().items():
             raw = text.encode()
-            with open(os.path.join(DATA_BASE, name), "wb") as fh:
-                fh.write(raw)
+            put(os.path.join(DATA_BASE, name), raw)
             shas[name] = hashlib.sha256(raw).hexdigest()
         lines = []
         for _ in range(PER_CIRCUIT_REFUTATIONS):
@@ -2614,8 +2600,7 @@ def write_bounds():
         shas, truth = {}, {}
         for name, text in bounds_files().items():
             raw = text.encode()
-            with open(os.path.join(DATA_BASE, name), "wb") as fh:
-                fh.write(raw)
+            put(os.path.join(DATA_BASE, name), raw)
             shas[name] = hashlib.sha256(raw).hexdigest()
             truth[name] = bounds_truth(name)
         lines = []
@@ -2789,8 +2774,7 @@ def write_enclosures():
         shas, truth = {}, {}
         for name, text in encl_files().items():
             raw = text.encode()
-            with open(os.path.join(DATA_BASE, name), "wb") as fh:
-                fh.write(raw)
+            put(os.path.join(DATA_BASE, name), raw)
             shas[name] = hashlib.sha256(raw).hexdigest()
             truth[name] = encl_truth(name)
         lines = []
@@ -2992,11 +2976,36 @@ WRITERS = (write_drawn, write_data, write_layers, write_anims, write_boards, wri
            write_circuit_refutations, write_bounds, write_enclosures, write_music, write_names)
 
 
+def put(path, raw):
+    """Write a data file, unless it holds these bytes already: another writer may be reading it."""
+    if os.path.exists(path):
+        with open(path, "rb") as fh:
+            if fh.read() == raw:
+                return
+    with open(path, "wb") as fh:
+        fh.write(raw)
+
+
+def data_on_disk():
+    folder = os.path.join(ROOT, DATA_BASE)
+    if not os.path.isdir(folder):
+        return {}
+    found = {}
+    for name in sorted(os.listdir(folder)):
+        with open(os.path.join(folder, name), "rb") as fh:
+            found[name] = fh.read()
+    return found
+
+
 def main():
-    """Each writer has its own random stream and its own files, so they run side by side."""
-    with ProcessPoolExecutor(min(6, os.cpu_count() or 1)) as pool:
-        for job in [pool.submit(w) for w in WRITERS]:
-            job.result()
+    """Each writer has its own random stream and its own fixtures, so they run side by side. Some read data files that
+    another one writes: when a data file changes they all run again, now with every file in place."""
+    before = None
+    while (now := data_on_disk()) != before:
+        before = now
+        with ProcessPoolExecutor(min(6, os.cpu_count() or 1)) as pool:
+            for job in [pool.submit(w) for w in WRITERS]:
+                job.result()
 
 
 if __name__ == "__main__":
