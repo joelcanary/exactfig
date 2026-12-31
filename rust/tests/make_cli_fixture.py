@@ -10,8 +10,8 @@ Usage errors are argparse's (Python 3.12 wording). Cases whose message comes fro
 file or directory") are marked "posix": their wording differs on Windows.
 
 The first line is {"pristine": {path: base64}}, the starting folder; each other line is a JSON object {"case",
-"removed": [path], "put": {path: base64}, "argv", "out", "err", "code", "after": {path: base64}, "posix"}: the case's
-folder is the starting one without "removed" and with "put". The folder's absolute path is written <BASE>.
+"removed": [path], "put": {path: base64}, "argv", "in": base64 (when it reads
+standard input), "out", "err", "code", "after": {path: base64}, "posix"}: the case's folder is the starting one without "removed" and with "put". The folder's absolute path is written <BASE>.
 
 Run from the repository root (after make_entry_fixture.py):  python rust/tests/make_cli_fixture.py
 """
@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, ROOT)
@@ -76,7 +77,43 @@ def put(rel, data):
     return go
 
 
+def puts(files):
+    def go(folder):
+        for rel, data in files.items():
+            put(rel, data)(folder)
+    return go
+
+
+def lines(*items):
+    """JSON Lines, as `exactfig stream` reads them; a string goes in as it is."""
+    return "".join((x if isinstance(x, str) else json.dumps(x, ensure_ascii=False)) + "\n" for x in items).encode()
+
+
 M = ["--manifest", "manifest.json"]
+ULAM = {"generator": "math.ulam", "seed": "s", "palette": "sci", "size": [9, 9]}
+CLEAR = {"generator": "forge.gem", "seed": "s", "palette": "mf32", "size": [12, 12]}
+FIELD = {"generator": "data.field", "seed": "s", "palette": "sci", "size": [8, 6], "input": {"format": "csv"}}
+CHART = {"generator": "data.table", "seed": "s", "palette": "sci", "size": [200, 100], "input": {"path": "t.csv", "format": "csv"},
+         "params": {"x": "t", "y": "ms", "where": "ms<100", "claims": "rows=3"}}
+TABLE = b"t,ms\n1,20\n2,35.5\n3,28\n4,900\n"
+# (name, what comes in on standard input, more arguments, files that must match, preparation)
+STREAMS = [
+    ("stream-empty", b"", [], [], None),
+    ("stream", lines(ULAM, dict(ULAM, seed="t", output="named.svg"), {"name": "third", "recipe": ULAM}), [], ["000002.svg"], None),
+    ("stream-data", lines({"name": "a", "recipe": FIELD, "data": "1 2 3\n4 5 6\n"},
+                          {"name": "b", "recipe": dict(FIELD, output="b.svg"), "data": "7,8\n9,ñ\n"},
+                          {"name": "c", "recipe": FIELD}, {"name": "d", "recipe": ULAM, "data": "1"},
+                          {"name": "e", "recipe": dict(FIELD, input={"format": "npy"}), "data": "x"},
+                          {"name": "f", "recipe": dict(FIELD, input={"format": "csv", "path": "t.csv"}), "data": "1"}),
+     ["--out-dir", "out"], ["out/a.csv", "out/b.csv"], None),
+    ("stream-errors", lines(ULAM, "not json", "", "[1]", "7", {"name": "../x", "recipe": ULAM}, {"name": "ok", "recipe": 3},
+                            {"recipe": ULAM, "extra": 1}, {"name": "dup", "recipe": ULAM}, {"name": "dup", "recipe": ULAM},
+                            dict(ULAM, size=[0, 0]), {"name": "n", "recipe": ULAM, "data": 5}, dict(ULAM, output="../up.png")),
+     [], [], None),
+    ("stream-no-newline", lines(ULAM)[:-1], [], [], None),
+    ("stream-not-utf8", b"\xff\xfe\n" + lines(ULAM), [], [], None),
+    ("stream-table", lines(CHART, dict(CHART, params=dict(CHART["params"], claims="rows=4"))), [], [], put("t.csv", TABLE)),
+]
 # (name, argv, files written that must match, posix only, preparation)
 CASES = [
     ("version", ["--version"], [], False, None),
@@ -140,52 +177,84 @@ CASES = [
     ("edit-not-int", ["edit", "r.json", "--set", "size.x=1"], [], False, None),
     ("edit-into-string", ["edit", "r.json", "--set", "seed.x=1"], [], False, None),
     ("edit-no-set", ["edit", "r.json"], [], False, None),
+    ("export-csv", ["export", "r.json", "--out", "o.csv"], ["o.csv"], False, None),
+    ("export-npy", ["export", "s.json", "--out", "o.npy"], ["o.npy"], False, None),
+    ("export-ppm", ["export", "r.json", "--out", "deep/o.ppm"], ["deep/o.ppm"], False, None),
+    ("export-txt", ["export", "d.json", "--out", "o.txt"], ["o.txt"], False, None),
+    ("export-tex", ["export", "r.json", "--out", "o.tex"], ["o.tex"], False, None),
+    ("export-clear-ppm", ["export", "c.json", "--out", "o.ppm"], ["o.ppm"], False, put("c.json", lines(CLEAR))),
+    ("export-clear-csv", ["export", "c.json", "--out", "o.csv"], ["o.csv"], False, put("c.json", lines(CLEAR))),
+    ("export-clear-tex", ["export", "c.json", "--out", "o.tex"], ["o.tex"], False, put("c.json", lines(CLEAR))),
+    ("export-odd", ["export", "r.json", "--out", "o.xlsx"], [], False, None),
+    ("export-bare", ["export", "r.json", "--out", "o"], [], False, None),
+    ("export-animation", ["export", "a.json", "--out", "o.csv"], [], False, None),
+    ("export-music", ["export", "m.json", "--out", "o.csv"], [], False, None),
+    ("export-no-out", ["export", "r.json"], [], False, None),
+    ("bundle", ["bundle", "r.json", "--out", "f.pyz"], ["f.pyz"], False, None),
+    ("bundle-data", ["bundle", "d.json", "--out", "f.pyz"], ["f.pyz"], False, None),
+    ("bundle-music", ["bundle", "m.json", "--out", "deep/f.pyz"], ["deep/f.pyz"], False, None),
+    ("bundle-invalid", ["bundle", "bad.json", "--out", "f.pyz"], [], False, put("bad.json", lines(dict(ULAM, size=[0, 1])))),
+    ("bundle-no-out", ["bundle", "r.json"], [], False, None),
+    ("table", ["render", "t.json"], ["t.svg"], False,
+     puts({"t.json": lines(dict(CHART, output="t.svg")), "t.csv": TABLE})),
+    ("table-false-claim", ["render", "t.json"], [], False,
+     puts({"t.json": lines(dict(CHART, params={"x": "t", "y": "ms", "claims": "max(ms)<900"})), "t.csv": TABLE})),
+    ("bytes", ["render", "b.json"], ["b.svg"], False,
+     puts({"b.json": lines({"generator": "data.bytes", "seed": "s", "palette": "sci", "size": [16, 16], "output": "b.svg",
+                            "input": {"path": "k.bin", "format": "raw"}, "params": {"claims": "size=64;repeats=0"}}),
+           "k.bin": bytes(range(64))})),
     ("selftest", ["selftest"], [], False, None),
     ("selftest-gallery", ["selftest", "--gallery", "manifest.json"], [], False, None),
     ("selftest-gallery-bad", ["selftest", "--gallery", "manifest.json"], [], False, drop("m.mid")),
 ]
 
 
-def run(folder, argv):
-    p = subprocess.run([sys.executable, "-m", "exactfig"] + argv, cwd=folder, capture_output=True,
+def run(folder, argv, given=None):
+    p = subprocess.run([sys.executable, "-m", "exactfig"] + argv, cwd=folder, capture_output=True, input=given or b"",
                        env=dict(os.environ, PYTHONPATH=ROOT, PYTHONIOENCODING="utf-8", COLUMNS="80"))
     base = os.path.realpath(folder)
     clean = lambda b: b.decode("utf-8").replace(base, "<BASE>")  # noqa: E731
     return clean(p.stdout), clean(p.stderr), p.returncode
 
 
+def case(root, start, first, recipes, name, argv, after, posix, prep, given=None):
+    """One line of the fixture."""
+    folder = os.path.join(root, "case-" + name)
+    shutil.copytree(start, folder)
+    if prep == "RECORD":
+        for fn, src, out in (("ra.json", "anim/a.gif", "anim/ra.gif"), ("rm.json", "m.mid", "rm.mid")):
+            with open(os.path.join(folder, fn), "w", encoding="utf-8") as fh:
+                json.dump(dict(recipes[src], output=out), fh)
+    elif prep:
+        prep(folder)
+    files = snapshot(folder)
+    line = {"case": name, "removed": sorted(set(first) - set(files)), "put": {k: v for k, v in files.items() if first.get(k) != v},
+            "argv": argv}
+    if given is not None:
+        line["in"] = base64.b64encode(given).decode()
+    line["out"], line["err"], line["code"] = run(folder, argv, given)
+    line["after"] = {}
+    for rel in after:
+        p = os.path.join(folder, rel)
+        if os.path.exists(p):
+            with open(p, "rb") as fh:
+                line["after"][rel] = base64.b64encode(fh.read()).decode()
+        elif line["code"] == 0:
+            raise SystemExit(f"{name}: {rel} was not written")
+    line["posix"] = posix
+    return json.dumps(line, ensure_ascii=False)
+
+
 def main():
     recipes = pick()
-    lines = []
-    with tempfile.TemporaryDirectory() as root:
+    todo = [(*c, None) for c in CASES] + [(n, ["stream"] + more, after, False, prep, given) for n, given, more, after, prep in STREAMS]
+    with tempfile.TemporaryDirectory() as root, ThreadPoolExecutor(4) as pool:
         start = pristine(root, recipes)
         first = snapshot(start)
-        lines.append(json.dumps({"pristine": first}))
-        for name, argv, after, posix, prep in CASES:
-            folder = os.path.join(root, "case-" + name)
-            shutil.copytree(start, folder)
-            if prep == "RECORD":
-                for fn, src, out in (("ra.json", "anim/a.gif", "anim/ra.gif"), ("rm.json", "m.mid", "rm.mid")):
-                    with open(os.path.join(folder, fn), "w", encoding="utf-8") as fh:
-                        json.dump(dict(recipes[src], output=out), fh)
-            elif prep:
-                prep(folder)
-            files = snapshot(folder)
-            removed = sorted(set(first) - set(files))
-            changed = {k: v for k, v in files.items() if first.get(k) != v}
-            out, err, code = run(folder, argv)
-            done = {}
-            for rel in after:
-                p = os.path.join(folder, rel)
-                if os.path.exists(p):
-                    with open(p, "rb") as fh:
-                        done[rel] = base64.b64encode(fh.read()).decode()
-            lines.append(json.dumps({"case": name, "removed": removed, "put": changed, "argv": argv, "out": out, "err": err, "code": code,
-                                     "after": done, "posix": posix}, ensure_ascii=False))
-            print(f"{name:24} {code}  {err.splitlines()[-1][:70] if err else ''}")
+        out = [json.dumps({"pristine": first})] + list(pool.map(lambda c: case(root, start, first, recipes, *c), todo))
     with open(os.path.join(FIXTURES, "cli.txt"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write("\n".join(lines) + "\n")
-    print(f"cli.txt: {len(lines) - 1} cases")
+        fh.write("\n".join(out) + "\n")
+    print(f"cli.txt: {len(out) - 1} cases")
 
 
 if __name__ == "__main__":

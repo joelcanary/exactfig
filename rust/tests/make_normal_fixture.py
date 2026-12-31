@@ -22,29 +22,21 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from drawn import DATA_BASE, drawn, write_lines  # noqa: E402
 from exactfig import render  # noqa: E402
-
-FIXTURES = os.path.join("rust", "tests", "fixtures")
-DATA_BASE = "rust/tests/fixtures/data"
-SKIP = {"render_alt.txt"}
 
 
 def normal_lines():
-    names = sorted(n for n in os.listdir(FIXTURES) if n.startswith("render") and n.endswith(".txt") and n not in SKIP)
     lines = []
-    for name in names:
-        with open(os.path.join(FIXTURES, name), encoding="utf-8") as fh:
-            for line in fh.read().splitlines():
-                rec, want = line.split("\t", 1)
-                if not want.startswith("ok:"):
-                    continue
-                r = render.normalize(json.loads(rec), DATA_BASE)
-                ordered = json.dumps(r, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-                ident = render.canonical(render.identity(r)).decode()
-                for t in (ordered, ident):
-                    if "\t" in t or "\n" in t or "\r" in t:
-                        raise SystemExit(f"{name}: a raw separator in {t[:60]!r}")
-                lines.append(f"{name}\t{rec}\t{ordered}\t{render.sha256(render.canonical(r))}\t{ident}")
+    for name, rec, _ in drawn():
+        r = render.normalize(json.loads(rec), DATA_BASE)
+        ordered = json.dumps(r, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        ident = render.canonical(render.identity(r)).decode()
+        for t in (ordered, ident):
+            if "\t" in t or "\n" in t or "\r" in t:
+                raise SystemExit(f"{name}: a raw separator in {t[:60]!r}")
+        lines.append(f"{name}\t{rec}\t{ordered}\t{render.sha256(render.canonical(r))}\t{ident}")
     return lines
 
 
@@ -105,11 +97,8 @@ def dumps_lines():
 
 def main():
     os.chdir(ROOT)
-    for path, lines in ((os.path.join(FIXTURES, "normal.txt"), normal_lines()),
-                        (os.path.join(FIXTURES, "json_dumps.txt"), dumps_lines())):
-        with open(path, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write("\n".join(lines) + "\n")
-        print(f"{path}: {len(lines)} lines")
+    write_lines("normal.txt", normal_lines())
+    write_lines("json_dumps.txt", dumps_lines())
 
 
 if __name__ == "__main__":

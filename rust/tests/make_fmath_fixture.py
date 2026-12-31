@@ -12,29 +12,9 @@ import sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
 from exactfig import fmath as fm  # noqa: E402
+from splitmix import SplitMix  # noqa: E402
 
 M64 = (1 << 64) - 1
-
-
-class SplitMix:
-    def __init__(self, seed):
-        self.s = seed
-
-    def next(self):
-        self.s = (self.s + 0x9E3779B97F4A7C15) & M64
-        z = self.s
-        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & M64
-        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & M64
-        return z ^ (z >> 31)
-
-    def unit(self):
-        return (self.next() >> 11) / float(1 << 53)
-
-    def uniform(self, a, b):
-        return a + (b - a) * self.unit()
-
-    def anybits(self):
-        return struct.unpack("<d", struct.pack("<Q", self.next()))[0]
 
 
 def bits(x):
@@ -67,9 +47,9 @@ def main():
             one(name, fn, x)
         lo, hi = ranges[name]
         for _ in range(400):
-            one(name, fn, r.uniform(lo, hi))
+            one(name, fn, r.span(lo, hi))
         for _ in range(100):                       # small arguments, where the kernels and the reductions switch
-            one(name, fn, r.uniform(-4.0, 4.0) if name not in ("log", "log2") else r.uniform(1e-3, 4.0))
+            one(name, fn, r.span(-4.0, 4.0) if name not in ("log", "log2") else r.span(1e-3, 4.0))
         for _ in range(50):
             one(name, fn, r.anybits())
     for _ in range(20):
@@ -81,10 +61,10 @@ def main():
             one(name, fn, a, b)
         for _ in range(300):
             if name == "pow":
-                one(name, fn, r.uniform(0.0, 100.0), r.uniform(-20.0, 20.0))
-                one(name, fn, r.uniform(-10.0, 10.0), float(int(r.uniform(-70.0, 70.0))))
+                one(name, fn, r.span(0.0, 100.0), r.span(-20.0, 20.0))
+                one(name, fn, r.span(-10.0, 10.0), float(int(r.span(-70.0, 70.0))))
             else:
-                one(name, fn, r.uniform(-1e3, 1e3), r.uniform(-1e3, 1e3))
+                one(name, fn, r.span(-1e3, 1e3), r.span(-1e3, 1e3))
     path = os.path.join(ROOT, "rust", "tests", "fixtures", "fmath.txt")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="ascii", newline="\n") as fh:

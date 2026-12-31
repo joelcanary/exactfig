@@ -6,10 +6,11 @@
 //! float.
 
 use super::annotate::{text, text_width};
-use super::sequence::{ascii_int, head40};
+use super::sequence::head40;
 use super::{new_canvas, ramp};
 use crate::bigint::BigInt;
 use crate::canvas::Canvas;
+use crate::dataio::exact::ascii_int;
 use crate::dataio::Data;
 use crate::palette::Palette;
 use crate::pystr::{py_ascii, strip};

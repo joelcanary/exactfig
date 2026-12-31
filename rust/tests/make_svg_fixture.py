@@ -20,31 +20,21 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from drawn import DATA_BASE, drawn, in_parallel, same_picture, write_lines  # noqa: E402
 from exactfig import registry, render  # noqa: E402
 from exactfig.pixel import svg  # noqa: E402
 
-FIXTURES = os.path.join("rust", "tests", "fixtures")
-DATA_BASE = "rust/tests/fixtures/data"
-SKIP = {"render_alt.txt"}
 
-
-def render_lines():
-    names = sorted(n for n in os.listdir(FIXTURES) if n.startswith("render") and n.endswith(".txt") and n not in SKIP)
-    lines = []
-    for name in names:
-        with open(os.path.join(FIXTURES, name), encoding="utf-8") as fh:
-            for line in fh.read().splitlines():
-                rec, want = line.split("\t", 1)
-                if not want.startswith("ok:"):
-                    continue
-                r = json.loads(rec)
-                if registry.get(render.normalize(r, DATA_BASE)["generator"]).kind != "image":
-                    continue
-                out = render.render(r, DATA_BASE, container="svg")
-                if out.content_sha256 != want.split(":")[1]:
-                    raise SystemExit(f"{name}: the fixture is stale ({rec[:80]})")
-                lines.append(f"{name}\t{rec}\t{hashlib.sha256(out.data).hexdigest()}\t{len(out.data)}")
-    return lines
+def svg_line(case):
+    """The line of one drawn recipe, or None when it is not an image."""
+    name, rec, want = case
+    r = json.loads(rec)
+    if registry.get(render.normalize(r, DATA_BASE)["generator"]).kind != "image":
+        return None
+    out = render.render(r, DATA_BASE, container="svg")
+    same_picture(name, rec, want, out)
+    return f"{name}\t{rec}\t{hashlib.sha256(out.data).hexdigest()}\t{len(out.data)}"
 
 
 def outcome(data: bytes) -> str:
@@ -196,12 +186,8 @@ def decode_lines():
 
 def main():
     os.chdir(ROOT)
-    for path, lines in ((os.path.join(FIXTURES, "svg_render.txt"), render_lines()),
-                        (os.path.join(FIXTURES, "svg_decode.txt"), decode_lines())):
-        with open(path, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write("\n".join(lines) + "\n")
-        ok = sum("\tok " in l for l in lines)
-        print(f"{path}: {len(lines)} lines" + (f" ({ok} decoded)" if path.endswith("decode.txt") else ""))
+    write_lines("svg_render.txt", [x for x in in_parallel(svg_line, drawn()) if x])
+    write_lines("svg_decode.txt", decode_lines())
 
 
 if __name__ == "__main__":

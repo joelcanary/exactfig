@@ -16,28 +16,22 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from drawn import DATA_BASE, FIXTURES, in_parallel, write_lines  # noqa: E402
 from exactfig import provenance, render  # noqa: E402
 
-FIXTURES = os.path.join("rust", "tests", "fixtures")
-DATA_BASE = "rust/tests/fixtures/data"
+
+def entry_of(line):
+    name, rec, _ = line.split("\t")
+    recipe = json.loads(rec)
+    e = provenance.entry_for(recipe, render.render(recipe, DATA_BASE), DATA_BASE)
+    return f"{name}\t{rec}\t{json.dumps(e, ensure_ascii=False, separators=(',', ':'))}"
 
 
 def main():
     os.chdir(ROOT)
-    lines, kinds, inputs = [], {}, 0
     with open(os.path.join(FIXTURES, "render_alt.txt"), encoding="utf-8") as fh:
-        for line in fh.read().splitlines():
-            name, rec, _ = line.split("\t")
-            recipe = json.loads(rec)
-            out = render.render(recipe, DATA_BASE)
-            e = provenance.entry_for(recipe, out, DATA_BASE)
-            kinds[e["kind"]] = kinds.get(e["kind"], 0) + 1
-            inputs += len(e.get("inputs", []))
-            lines.append(f"{name}\t{rec}\t{json.dumps(e, ensure_ascii=False, separators=(',', ':'))}")
-    path = os.path.join(FIXTURES, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write("\n".join(lines) + "\n")
-    print(f"{path}: {len(lines)} entries {kinds}, {inputs} input files described")
+        write_lines("entry.txt", in_parallel(entry_of, fh.read().splitlines()))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,1 @@
+{"generator": "data.table", "seed": "requests", "palette": "sci", "size": [720, 280], "input": {"path": "data/requests.jsonl", "format": "jsonl"}, "params": {"x": "time", "by": "status", "bin": 600, "agg": "count", "mark": "bars", "text_size": 2}, "output": "requests-status.png"}

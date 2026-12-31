@@ -1,0 +1,1 @@
+{"generator": "data.rank", "seed": "exact-ranks", "palette": "sci", "input": {"path": "data/exact-ranks.ecpoints", "format": "ecpoints"}, "params": {"exact": true, "curves": 4, "text_size": 2}, "size": [420, 560], "output": "exact-ranks.png"}

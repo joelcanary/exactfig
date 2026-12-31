@@ -2,9 +2,9 @@
 //! (`forge/coloring.py`): no colour holds an arithmetic progression of its length (van der Waerden), or no colour holds
 //! x, y and x + y (Schur). Each colouring is drawn as rows of squares, 1 at the top left.
 
-use super::sequence::ascii_int;
 use super::{new_canvas, ramp};
 use crate::canvas::Canvas;
+use crate::dataio::exact::ascii_int;
 use crate::dataio::Data;
 use crate::palette::Palette;
 use crate::pystr::py_ascii;

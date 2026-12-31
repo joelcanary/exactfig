@@ -34,8 +34,8 @@ fn alternative_texts_match_python() {
         }
         n += 1;
     }
-    assert_eq!(n, 2236);
-    assert_eq!(files.len(), 20, "{files:?}"); // the 19 render fixtures and the extra recipes
+    assert_eq!(n, 2435);
+    assert_eq!(files.len(), 21, "{files:?}"); // the 20 render fixtures and the extra recipes
     let missing: Vec<&str> = registry::all()
         .iter()
         .map(|g| g.name)

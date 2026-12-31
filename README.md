@@ -45,6 +45,9 @@ checked by drat-trim and cake_lpr, that 1..40 has none: w(4; 2,3,3,3) = 40.
 - [Using it for research](#using-it-for-research)
 - [Recipes: seeds, palettes, parameters, editing](#recipes-seeds-palettes-parameters-editing)
 - [Your own data](#your-own-data)
+- [Tables, logs and measurements](#tables-logs-and-measurements)
+- [The bytes of a file](#the-bytes-of-a-file)
+- [Programs, streams and other formats](#programs-streams-and-other-formats)
 - [Catalogues of patterns](#catalogues-of-patterns)
 - [Colourings and SAT witnesses](#colourings-and-sat-witnesses)
 - [Instance masks and segmentation](#instance-masks-and-segmentation)
@@ -74,9 +77,9 @@ checked by drat-trim and cake_lpr, that 1..40 has none: w(4; 2,3,3,3) = 40.
 | The same bits on every platform | transcendental functions come from `exactfig.fmath` (basic IEEE 754 arithmetic only); checked on x86-64 and ARM64 |
 | The whole set is pinned | `manifest_sha256` covers every entry; sign or publish that one value |
 | Recipes cannot smuggle a picture | closed parameter schemas: typed, ranged values, no pixel arrays; data enters only as a named, hashed file |
-| The figure shows only what the data proves | `data.catalog`, `data.dependent`, `data.coloring`, `data.refutation`, `data.instances`, `data.sequence`, `data.bits`, `data.triangle`, `data.rank`, `data.pratt`, `data.circuit`, `data.circuit_refutation`, `data.bounds`, `data.enclosures` and `math.sandpile` check the data against what the recipe states (rule, size, sequence term, progressions, sums, overlaps, exact scores, captions, primality, the cells of a table of bounds, that a certified ball excludes 0) and refuse to draw otherwise |
+| The figure shows only what the data proves | `data.catalog`, `data.dependent`, `data.coloring`, `data.refutation`, `data.instances`, `data.sequence`, `data.bits`, `data.triangle`, `data.rank`, `data.pratt`, `data.circuit`, `data.circuit_refutation`, `data.bounds`, `data.enclosures`, `data.table`, `data.bytes` and `math.sandpile` check the data against what the recipe states (rule, size, sequence term, progressions, sums, overlaps, exact scores, captions, primality, the cells of a table of bounds, that a certified ball excludes 0, the maxima, means and counts of a log) and refuse to draw otherwise |
 | The description says what was checked | every recorded file carries an alternative text written after its data passed their checks, from the checked numbers themselves (counts, sizes, the function a circuit computes, the exact panoptic quality); `verify` notices a text that no longer matches |
-| Mistakes end in a clear message | one line saying what and why, never a traceback; more than 110 real mistakes are tested, one process each |
+| Mistakes end in a clear message | one line saying what and why, never a traceback; 150 real mistakes are tested, one process each |
 
 What it does not prove: who wrote the code or chose the recipe (sign the manifest digest for that), or that a model or a
 dataset is right. It proves that *this output is what this code computes from these inputs*.
@@ -128,6 +131,10 @@ Every file below comes from a recipe in [`examples/recipes`](examples/recipes) a
 | ![ships](gallery/conway-ships.png) | `data.catalog` with `check: "ship"`: Conway's light, middle and heavy spaceships, each checked to come back moved by (−2, 0) after exactly 4 generations, and to no translate of itself before. |
 | ![congruent](gallery/congruent-triangles.png) | `data.triangle`: right triangles with rational sides for the congruent numbers 5, 6, 7 and 157; the last one has sides with numerators of up to 48 digits. a² + b² = c² and a·b/2 = n are checked in exact fractions before drawing. |
 | ![ranks](gallery/congruent-ranks.png) | `data.rank`: lower bounds for the rank of the congruent-number curves y² = x³ − n²x, rank ≥ 2 for n = 34 and 41 and rank ≥ 3 for n = 1254. One row per sum of the points, one column per torsion point; each cell names the coordinate (x, x − n or x + n) that is not a square and its witness, a sign or a prime. Every cell is checked in exact fractions before drawing, so the figure is the proof. |
+| ![exact ranks](gallery/exact-ranks.png) | `data.rank` with `exact: true`: the points give a lower bound and a complete 2-descent, computed by exactfig, the same number as an upper bound, so the rank is known exactly: 1 for n = 5 and 6, 2 for n = 41, 3 for n = 1254. A curve whose two bounds differ is refused. |
+| ![requests](gallery/requests-status.png) | `data.table`: 1,473 requests of a simulated web server, counted every ten minutes by status. The 503 errors all fall in four consecutive intervals. |
+| ![latency](gallery/requests-latency.png) | `data.table`, the same log filtered with `where: "status=200"`: the mean response time per path. The recipe claims that no mean passes 100 ms, the dashed line; with a log that breaks the claim there is no figure. |
+| ![AES-ECB](gallery/aes-ecb.png) ![AES-CTR](gallery/aes-ctr.png) | `data.bytes`: the same 16 KiB picture encrypted with AES in two modes. ECB (above) encrypts equal blocks equally: 992 of its 1,024 blocks repeat an earlier one and the picture shows through. CTR (below) repeats none, at 7.989 bits of entropy per byte. |
 | ![Pratt](gallery/pratt-m127.png) | `data.pratt`: the Pratt certificate that 2^127 − 1 is prime, as a tree: below each prime, the primes of p − 1, down to 2; the disc grows with the bits. Each of the 19 lines is checked before drawing (p − 1 factored, a witness of order p − 1). A composite number has no certificate, so no file can make this figure lie. |
 | ![MOD3 circuit](gallery/mod3-circuit.png) | `data.circuit`: a circuit of 9 two-input gates that outputs 1 exactly when x1 + … + x5 leaves remainder 1 on division by 3, the smallest size for this function (Knuth, TAOCP 7.1.2). Inputs on top, each gate on the row of its depth, coloured by its operation; along the bottom, the output on each of the 32 inputs. Before drawing, exactfig evaluates the circuit on all 32 and refuses it if one differs, if a gate is unused or if it does not have 9 gates. |
 | ![MOD3 lower bound](gallery/mod3-n3-refutation.png) | `data.circuit_refutation`: the proof (CaDiCaL, LRAT, 677 clauses) that no circuit of 3 gates outputs 1 exactly when one of x1, x2, x3 is 1, checked against the formula exactfig writes from the claim; one row per gate, in proof order. With [the 4-gate circuit](gallery/mod3-n3-circuit.png), whose recipe names this proof by its SHA-256, the size is exactly 4. |
@@ -265,15 +272,90 @@ and a marker colour.
 | Netpbm PGM | P2 or P5, 8 or 16 bits | — |
 | NumPy `.npy` | format 1.0–3.0, 2-D, C or Fortran order; float16/32/64, integers, bool; either byte order | — |
 | JSON | `{"values": [[…], …]}` or a list of rows; `null` = missing | `{"points": [[x, y, v], …]}` or `{"x": […], "y": […], "value": […]}` |
+| Esri ASCII grid `.asc` | ArcGIS, QGIS, GDAL, GRASS: terrain and climate rasters, with `nodata_value` | — |
+| Matrix Market `.mtx` | SciPy, Julia, MATLAB, SuiteSparse: sparse or dense, real, integer or pattern, general or symmetric | — |
+| FITS `.fits` | astronomy and space missions: the first 2-D image, integer or floating, with `BSCALE`, `BZERO` and `BLANK` | — |
 
 The input path is relative to the manifest folder and may not leave it; `record` fills in its SHA-256. Files are data only:
 nothing is evaluated, object arrays are refused, sizes are capped (64 MiB, 4096 × 4096 cells, 200 000 points), and every
-refusal says why. The readers agree with NumPy and Pillow on the same files (tested when those are installed).
+refusal says why. A `.dat` or `.xyz` file is read as CSV. What a file leaves open is
+refused, not guessed: a complex matrix, a cube of images, an entry given twice. The readers agree with NumPy and Pillow on the same files (tested when those are installed).
 
 `data.field` draws a grid by value, by hill-shading or by both (`mode`), with iso-lines (`contours` or `interval`), the colour
 range from the data or from `range`, and optional dithering between palette steps. `data.scatter` reconstructs scattered
 samples by Delaunay piecewise-linear interpolation (`linear`) or nearest sample (`nearest`); pixels outside the convex hull
 have no value and stay transparent unless `nodata_ramp` is set. Full parameter lists: `python -m exactfig list`.
+
+## Tables, logs and measurements
+
+`data.table` charts a table of records: a CSV file with a header, or JSON Lines (`.jsonl`, `.ndjson`), one object per
+line, which is what most servers, sensors and experiment trackers write. The recipe says which records count, how to group
+them and what must be true of the result:
+
+| Parameter | What it does |
+|---|---|
+| `where` | keeps the records that meet every condition: `status>=500; host=db1; time>=2026-03-01; path~login` (`~` is "contains") |
+| `x` | a column of numbers or of ISO 8601 times; empty = the number of the record |
+| `y`, `by` | one series per column of `y`, or one per value of the column `by` (at most 8) |
+| `bin`, `agg` | groups the records in intervals of x (seconds, for times) and draws the `count`, `sum`, `mean`, `min` or `max` of each |
+| `mark`, `scale`, `limits` | line, steps, bars or points; linear or logarithmic; dashed lines at given values |
+| `claims` | what must hold of the values drawn, or nothing is drawn: `max(ms)<=250; count(errors)>=3; rows=1440` |
+
+```json
+{"generator": "data.table", "seed": "requests", "palette": "sci", "size": [720, 280],
+ "input": {"path": "data/requests.jsonl", "format": "jsonl"},
+ "params": {"where": "status=200", "x": "time", "y": "ms", "by": "path", "bin": 600, "agg": "mean",
+            "limits": "100", "claims": "max(/login)<=100; max(/api)<=100", "text_size": 2},
+ "output": "latency.png"}
+```
+
+The conditions are part of the recipe, so the figure's hash and its alternative text say which records were left out and
+how many. A false claim is refused with the value that contradicts it. Claims read the values *drawn* (the means, here),
+not the raw records. So a recipe is also a test:
+`render` exits with 2 when the data no longer support the figure.
+
+## The bytes of a file
+
+`data.bytes` (`"format": "raw"`) draws any file, one cell per byte, in rows or along a Hilbert curve: its values, their
+classes (zero, control, printable, high, 0xff) or, with `color_by: "repeat"`, the blocks of `block` bytes that occur more
+than once. Before drawing it computes the facts a recipe can claim: `size`, `distinct`, `blocks`, `repeats`, `entropy` (bits
+per byte) and `chi2` (Pearson's statistic against 256 equally likely values).
+
+```json
+{"generator": "data.bytes", "seed": "aes-ecb", "palette": "sci", "size": [256, 256],
+ "input": {"path": "data/aes-ecb.bin", "format": "raw"},
+ "params": {"color_by": "repeat", "order": "rows", "ramp": "cat", "claims": "size=16384; repeats>900"}}
+```
+
+It describes bytes and proves nothing about the strength of a cipher: compressed data have high entropy too.
+
+## Programs, streams and other formats
+
+**From any program, one line at a time.** `exactfig stream` reads JSON Lines on its standard input and answers each with one
+line as soon as that figure is written, so a simulation, a sensor or a script in any language can drive it. A line is a
+recipe, or `{"name", "recipe", "data"}` where `data` is the text of the input file: it is written beside the figure and
+pinned by its SHA-256 like any other.
+
+```sh
+printf '%s\n' '{"name": "t0", "recipe": {"generator": "data.field", "seed": 0, "palette": "sci", "size": [64, 64], "input": {"format": "csv"}}, "data": "1 2 3\n4 5 6\n"}' | python -m exactfig stream --out-dir out
+```
+
+A line that fails answers `"ok": false` with the reason and the stream goes on; the exit code is 1 if any failed.
+
+**To other programs.** `exactfig export RECIPE.json --out FILE` writes the exact pixels, never a resampled copy:
+
+| Extension | For |
+|---|---|
+| `.csv` | the palette index of each pixel and the colours in comments: spreadsheets, R, Julia, gnuplot; exactfig reads it back |
+| `.npy` | the same indices as a NumPy int16 array |
+| `.ppm` | 8-bit RGB: ImageMagick, GIMP, OpenCV (no transparency: a transparent figure is refused) |
+| `.txt` | one character per pixel and a legend: a terminal, an e-mail |
+| `.tex` | TikZ rectangles, for a LaTeX document with no image file |
+
+**One file that proves itself.** `exactfig bundle RECIPE.json --out figure.pyz` packs the recipe, its data and only the part of
+exactfig that this figure needs. Anyone with Python 3.10 or later runs `python figure.pyz FOLDER`, with nothing to install: it
+draws the figure again, compares it with the recorded hash and writes it. The same recipe gives the same bundle, byte for byte,
+from Python or from Rust.
 
 ## Catalogues of patterns
 
@@ -398,6 +480,11 @@ independent modulo 2E(Q) and the torsion, and the rank is at least k. A combinat
 a point off the curve or a missing witness is refused by name. Only a lower bound is proved. The torsion and the doubling
 criterion are proved in Lean 4 in [congruent-number-curves-lean](https://github.com/joelcanary/congruent-number-curves-lean).
 `rank`, `curves` and `squarefree` pin the recipe to the file.
+
+With `exact: true` the figure states the rank itself. exactfig computes the 2-Selmer rank of the curve by a complete
+2-descent (Monsky's matrices over F₂), which bounds the rank from above, and draws the curve only if the points reach it. For
+the 915 squarefree n below 1,500 this bound was compared with PARI/GP 2.19 (`ellrank`): the two agree on every curve. It equals
+the rank PARI proves on 779 of them; on the others the points cannot reach it and the figure is refused.
 
 **`data.pratt`** reads a Pratt certificate of primality (`"format": "pratt"`): one prime per line, `p g q1^e1 q2^e2 …`, a
 witness g and the factorisation of p − 1, the first line being the prime it proves and every factor above 2 having a
@@ -695,7 +782,7 @@ silent success, or a refusal without a message. It runs with the test suite.
 
 ## Limits
 
-- **Speed.** Pure Python: a 256 × 256 field renders in one to two seconds; the gallery animations take seconds to a minute.
+- **Speed.** The Python package: a 256 × 256 field renders in one to two seconds; the gallery animations take seconds to a minute.
   Sizes are capped (2048 px per side for data figures, 1000 frames and 64 million pixels per animation).
 - **PNG and GIF compression** may differ between implementations; `verify` compares decoded pixels and treats file bytes as
   informative unless `--strict`.
@@ -707,20 +794,20 @@ silent success, or a refusal without a message. It runs with the test suite.
 ```
 exactfig/
   fmath.py       portable transcendental functions (fdlibm algorithms, basic IEEE 754 operations only)
-  data/          io (readers of every input format: grids, points, images, catalogues, colourings, instances,
-                 triangles, b-files, Pratt certificates, LRAT proofs, circuits), field (sampling, hill-shading,
-                 marching squares), scatter (exact Delaunay)
+  data/          io (which reader takes each format), readers/ (one module per family: grids, science, images, boards,
+                 instances, numbers, logic, tables, records), exact (exact fractions), values (conditions and claims),
+                 field (sampling, hill-shading, marching squares), scatter (exact Delaunay)
   pixel/         pxmath (dithering, noise, Worley, automata, fractals, Bézier, Bresenham, SDFs, Poisson disc), palettes
-                 (OKLab), palette-locked quantisation, Canvas of palette indices, PNG, SVG and GIF/APNG writers and readers
+                 (OKLab), palette-locked quantisation, Canvas of palette indices, PNG, SVG and GIF/APNG writers and readers, export
   forge/         generators: datavis (data.field, data.scatter, data.image), catalog, coloring, refutation, instances,
-                 sequence, bits, triangle, pratt, circuit, circuit_refutation, sandpile (the data.* that check before they
+                 sequence, bits, triangle, rank, descent, pratt, table, rawbytes, circuit, circuit_refutation, sandpile (the data.* that check before they
                  draw), motion (anim.*), mathviz (math.*), annotate (draw.annotate), tiles, flora, skies, icons, sprites;
                  describe (the exact alternative text of each figure)
   music/         sequences, harmony (Viterbi), voice leading, composer, Standard MIDI File writer
-  provenance/    record, verify, manifest JSON Schema, crate (RO-Crate export)
+  provenance/    record, verify, manifest JSON Schema, crate (RO-Crate export), bundle (.pyz)
   registry.py    the generators, their versions and closed parameter schemas
   render.py      recipe → normal form → output
-  cli.py         the command line; selftest.py the machine check; rng.py the seeded generator
+  cli.py         the command line; stream.py recipes from a pipe; selftest.py the machine check; rng.py the seeded generator
 lean/            Lean 4 proofs and programs whose outputs exactfig draws and cross-checks
 examples/        recipes and the code that makes the example datasets
 gallery/         the recorded outputs, their data and manifest.json
@@ -741,7 +828,7 @@ random animations give Python's GIF bytes and frames, and 1,227 files, crafted o
 error), `palette` (OKLab both ways, the three built-in palettes rebuilt to the
 hex, the nearest colour: 2,320 cases), and `pxmath` and `canvas` (noise, Worley, automata, fractals, curves, dithering,
 Poisson disc, every drawing primitive, shading and outline: 4,203 cases, among them 120 random drawings compared pixel for
-pixel). Forty-two generators run from recipe to PNG, GIF or MIDI: `render` with the closed schemas of `registry`, the eight of
+pixel). Forty-four generators run from recipe to PNG, GIF or MIDI: `render` with the closed schemas of `registry`, the eight of
 `forge.*` (stone, terrain and cave tiles, critters, gems, trees, skies, Julia), six of `math.*` (`domain`, `logistic`,
 `ulam`, `modmult`, `fourier`, and `sandpile` with its exact group order, on integers of any size from `bigint`), the
 two that draw data, `data.field` and `data.scatter`, with their input files pinned by SHA-256, `data.dependent` and `data.dependent3d` (boards
@@ -761,24 +848,25 @@ unit propagation against the formula exactfig writes from the claim), `data.circ
 circuit of s gates computes a function, checked the same way against the formula of the claim), `data.bounds` (a table
 of exact values and bounds on integers of any size, checked for order, symmetry and the cells a caption states),
 `data.enclosures` (certified balls |z − c| ≤ r in exact fractions, checked to exclude 0 by the digits stated and against
-the bounds and published values a caption quotes),
+the bounds and published values a caption quotes), `data.table` (tables and logs: conditions, intervals of time, claims) and
+`data.bytes` (the bytes of any file, their repeated blocks and entropy), with the exact rank of `data.rank` by a 2-descent
+(3,061 values of n compared),
 the readers of `dataio` (CSV, PGM, NPY and JSON, sequences of grids, boards, boxes,
 b-files, triangles, colourings, points of curves, Pratt certificates, catalogues of patterns, PNG and PPM pictures and
-instance masks, circuits, LRAT proofs, tables of bounds and certified balls, to the same values and the same messages: 2,490
-random or damaged
-files) and the exact Delaunay
+instance masks, circuits, LRAT proofs, tables of bounds and certified balls, tables and JSON Lines, Esri ASCII
+grids, Matrix Market and FITS, to the same values and the same messages: 3,360 random or damaged files) and the exact Delaunay
 triangulation of `scatter`, `draw.annotate` with `compose`, which stacks any of them as layers, and seven animations,
 `anim.life`, `anim.wave`, `anim.lorenz`, `anim.diffuse`, `anim.epicycles`, `anim.frames` (grids computed
 elsewhere, by Lean for instance) and `anim.dependent3d`, written as GIF (the same bytes as Python's) or APNG, and
 `music.piece` (its 57 sources, the Viterbi harmony, the voice leading and the Standard MIDI File, the same bytes as
-Python's). Their 68 gallery assets give the pixels or the bytes of the manifest, and 6,625 random recipes, more than a
+Python's). Their 73 gallery assets give the pixels or the bytes of the manifest, and 7,231 random recipes, more than a
 third of them invalid on purpose, give the same pixels or bytes or the same error message as Python. Each rendering
-also carries its exact alternative text (`forge::describe`, with the checks its data passed), and the 2,236 recipes that
+also carries its exact alternative text (`forge::describe`, with the checks its data passed), and the 2,435 recipes that
 draw in those fixtures give Python's text character for character. An image whose `output` ends in `.svg` is
-written as Python writes it, with that text and the provenance inside: the 1,859 image recipes of those fixtures give
+written as Python writes it, with that text and the provenance inside: the 2,058 image recipes of those fixtures give
 Python's file byte for byte, and the reader gives Python's answer or refusal on 1,309 good and altered files. Manifests
 are recorded and verified as Python records and verifies them (the same entries, the same reports), and
-`cargo build --release` gives an `exactfig` program with every sub-command of the Python one and the same output: 57
+`cargo build --release` gives an `exactfig` program with every sub-command of the Python one and the same output: 87
 command lines compared (stdout, stderr, exit code and the files written), and the gallery recorded by either passes the
 other's `verify --strict`. On the 68 gallery figures the Rust program is 5.9 to 41 times faster than
 Python, about 12 times on the median figure. That is the whole `exactfig render` command for each figure, start-up

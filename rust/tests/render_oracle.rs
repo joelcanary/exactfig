@@ -176,7 +176,7 @@ fn errors_say_what_python_says() {
     );
     assert_eq!(
         bad(r#"{"generator": "data.field", "seed": 1, "input": {"path": "b.png"}}"#),
-        "data.field: format 'png' cannot hold grid data (use one of csv, pgm, npy, json)"
+        "data.field: format 'png' cannot hold grid data (use one of csv, pgm, npy, json, asc, mtx, fits)"
     );
     assert_eq!(
         bad(r#"{"generator": "data.scatter", "seed": 1, "input": {"path": "b.csv"}}"#),

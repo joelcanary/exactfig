@@ -1,16 +1,250 @@
 {
  "format": "exactfig.manifest/1",
  "assets": {
+  "aes-ctr.png": {
+   "kind": "image",
+   "generator": {
+    "name": "data.bytes",
+    "version": "1",
+    "code_sha256": "b8439701db9298aa394469cfa57de096eabd32657ec7bbfc6093637fce5525fe"
+   },
+   "tool": {
+    "name": "exactfig",
+    "version": "0.19.0"
+   },
+   "recipe": {
+    "generator": "data.bytes",
+    "seed": "aes-ctr",
+    "params": {
+     "color_by": "value",
+     "order": "rows",
+     "offset": 0,
+     "length": 0,
+     "block": 16,
+     "columns": 0,
+     "cell": 0,
+     "claims": "size=16384; repeats=0; entropy>7.98",
+     "ramp": "seq",
+     "plain_ramp": "grey",
+     "background": ""
+    },
+    "input": {
+     "path": "data/aes-ctr.bin",
+     "format": "raw",
+     "sha256": "87d09fef5b463fa44e8a97fe89af24f88a8203c09bb1cf02c336ffa33c167a9c"
+    },
+    "palette": "sci",
+    "size": [
+     256,
+     256
+    ],
+    "scale": 1
+   },
+   "recipe_sha256": "90baf15c521a4417298b01033c3e97ac9d81348997e1d86f6dad29b39904f222",
+   "output": {
+    "file_sha256": "2b0ee91f23f0378428fe1327513b6d99a6ec24f876489378c68ef99155967fe1",
+    "content_sha256": "3dd608b7064d8a62cc1091e3408325678b6f60ec30b04055a54e609abaf10b1d",
+    "bytes": 11129,
+    "width": 256,
+    "height": 256
+   },
+   "budget": {
+    "recipe_bytes": 408,
+    "pixels": 65536,
+    "input_bytes": 16384
+   },
+   "palette": [
+    "#1a084a",
+    "#14225f",
+    "#0a3b69",
+    "#13526f",
+    "#1a677a",
+    "#217e83",
+    "#279589",
+    "#44ab88",
+    "#74bd85",
+    "#a1ce84",
+    "#cedc87",
+    "#f9ea92",
+    "#124c8e",
+    "#3d6ba4",
+    "#678ab6",
+    "#91a9c7",
+    "#bcc8d8",
+    "#e8e8e8",
+    "#d7c1bd",
+    "#c59b93",
+    "#b2756b",
+    "#9c5045",
+    "#832b20",
+    "#0b0b0b",
+    "#262626",
+    "#434343",
+    "#636363",
+    "#868686",
+    "#a9a9a9",
+    "#cecece",
+    "#f5f5f5",
+    "#060606",
+    "#fdfdfd",
+    "#d84497",
+    "#d88aa2",
+    "#dc8c7f",
+    "#d39562",
+    "#bda257",
+    "#9cae65",
+    "#75b683",
+    "#52b9a7",
+    "#4ab6c7",
+    "#67addd",
+    "#8ca2e4",
+    "#ae96da",
+    "#c88ec3",
+    "#e69f00",
+    "#56b4e9",
+    "#009e73",
+    "#f0e442",
+    "#0072b2",
+    "#d55e00",
+    "#cc79a7"
+   ],
+   "inputs": [
+    {
+     "path": "data/aes-ctr.bin",
+     "format": "raw",
+     "sha256": "87d09fef5b463fa44e8a97fe89af24f88a8203c09bb1cf02c336ffa33c167a9c",
+     "bytes": 16384
+    }
+   ],
+   "alt": "16384 bytes of a file, one cell each in rows, coloured by its value: 256 different values, entropy 7.9894 bits per byte, 0 of 1024 blocks of 16 bytes equal to an earlier one. Checked before drawing: size=16384; repeats=0; entropy>7.98."
+  },
+  "aes-ecb.png": {
+   "kind": "image",
+   "generator": {
+    "name": "data.bytes",
+    "version": "1",
+    "code_sha256": "b8439701db9298aa394469cfa57de096eabd32657ec7bbfc6093637fce5525fe"
+   },
+   "tool": {
+    "name": "exactfig",
+    "version": "0.19.0"
+   },
+   "recipe": {
+    "generator": "data.bytes",
+    "seed": "aes-ecb",
+    "params": {
+     "color_by": "repeat",
+     "order": "rows",
+     "offset": 0,
+     "length": 0,
+     "block": 16,
+     "columns": 0,
+     "cell": 0,
+     "claims": "size=16384; repeats>900",
+     "ramp": "cat",
+     "plain_ramp": "grey",
+     "background": ""
+    },
+    "input": {
+     "path": "data/aes-ecb.bin",
+     "format": "raw",
+     "sha256": "f9176c41b37cb69863cdf233d96da4f61e50abdfce4eba1aa5ff91d9e9a02ae6"
+    },
+    "palette": "sci",
+    "size": [
+     256,
+     256
+    ],
+    "scale": 1
+   },
+   "recipe_sha256": "5311f959c4c79c919149fd9fba1f611f60de875d0e540b068de458f55f188934",
+   "output": {
+    "file_sha256": "6d8fbed5225bbb07a22072c4e3e5ce01130f9e86b5508f0d39207c6d1b149cad",
+    "content_sha256": "0c1e036e0073de5fc9043904d198b89bae3a7467e50e36b61d9645bc7f251f08",
+    "bytes": 722,
+    "width": 256,
+    "height": 256
+   },
+   "budget": {
+    "recipe_bytes": 397,
+    "pixels": 65536,
+    "input_bytes": 16384
+   },
+   "palette": [
+    "#1a084a",
+    "#14225f",
+    "#0a3b69",
+    "#13526f",
+    "#1a677a",
+    "#217e83",
+    "#279589",
+    "#44ab88",
+    "#74bd85",
+    "#a1ce84",
+    "#cedc87",
+    "#f9ea92",
+    "#124c8e",
+    "#3d6ba4",
+    "#678ab6",
+    "#91a9c7",
+    "#bcc8d8",
+    "#e8e8e8",
+    "#d7c1bd",
+    "#c59b93",
+    "#b2756b",
+    "#9c5045",
+    "#832b20",
+    "#0b0b0b",
+    "#262626",
+    "#434343",
+    "#636363",
+    "#868686",
+    "#a9a9a9",
+    "#cecece",
+    "#f5f5f5",
+    "#060606",
+    "#fdfdfd",
+    "#d84497",
+    "#d88aa2",
+    "#dc8c7f",
+    "#d39562",
+    "#bda257",
+    "#9cae65",
+    "#75b683",
+    "#52b9a7",
+    "#4ab6c7",
+    "#67addd",
+    "#8ca2e4",
+    "#ae96da",
+    "#c88ec3",
+    "#e69f00",
+    "#56b4e9",
+    "#009e73",
+    "#f0e442",
+    "#0072b2",
+    "#d55e00",
+    "#cc79a7"
+   ],
+   "inputs": [
+    {
+     "path": "data/aes-ecb.bin",
+     "format": "raw",
+     "sha256": "f9176c41b37cb69863cdf233d96da4f61e50abdfce4eba1aa5ff91d9e9a02ae6",
+     "bytes": 16384
+    }
+   ],
+   "alt": "16384 bytes of a file, one cell each in rows, coloured by the repeated blocks of 16 bytes: 225 different values, entropy 6.1757 bits per byte, 992 of 1024 blocks of 16 bytes equal to an earlier one. Checked before drawing: size=16384; repeats>900."
+  },
   "cave.png": {
    "kind": "image",
    "generator": {
     "name": "forge.tile.cave",
     "version": "1",
-    "code_sha256": "0260f94e0ed09027baf9f777cdd0f1f545d865e0cb2e962d51ccf772ca65b3d5"
+    "code_sha256": "3ff9ca7e99ccd2501d7c93e1a9fa7eb888293a4ec53014f72c95f317ba4c50a8"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "forge.tile.cave",
@@ -92,11 +326,11 @@
    "generator": {
     "name": "data.rank",
     "version": "1",
-    "code_sha256": "1740b4d65c868f8167ecb8e77b4b35a5b6f194fa88551e5f3c066994ade282d3"
+    "code_sha256": "a9ddaa20d09ae282c4a0573e1500b582ec5db3e1014242da53129d70bd355d76"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.rank",
@@ -105,6 +339,7 @@
      "rank": 0,
      "curves": 3,
      "squarefree": true,
+     "exact": false,
      "max_prime": 1000,
      "text_size": 2,
      "legend": true,
@@ -125,7 +360,7 @@
     ],
     "scale": 1
    },
-   "recipe_sha256": "a1651b6ead3a0113be751c6a64ca4058668d92cc671eb5eee429b844df69761b",
+   "recipe_sha256": "d2af4fc2aecae2b5ea302b1015c0600a3c5c0cda9ac0d6fbe23fa5e700a86e59",
    "output": {
     "file_sha256": "4233f78952aea165a05fdf133e9698802333c2868929a0cf4de085e586cf6684",
     "content_sha256": "61ff3de20ab2ce81b6d564395a694c9e9745066be32ca7e6a4df237a28ab8adf",
@@ -134,7 +369,7 @@
     "height": 420
    },
    "budget": {
-    "recipe_bytes": 403,
+    "recipe_bytes": 417,
     "pixels": 176400,
     "input_bytes": 406
    },
@@ -212,18 +447,28 @@
      ]
     }
    ],
-   "alt": "Lower bounds for the rank of the curves y² = x³ − n²x: n = 34 (rank at least 2); n = 41 (rank at least 2); n = 1254 (rank at least 3). For each curve, a table of the sums of its points plus each of the four torsion points (52 in all), each cell naming which of x, x − n or x + n is not a square and the witness, its sign or a prime; all checked in exact fractions before drawing."
+   "alt": "Lower bounds for the rank of the curves y² = x³ − n²x: n = 34 (rank at least 2); n = 41 (rank at least 2); n = 1254 (rank at least 3). For each curve, a table of the sums of its points plus each of the four torsion points (52 in all), each cell naming which of x, x − n or x + n is not a square and the witness, its sign or a prime; all checked in exact fractions before drawing.",
+   "history": [
+    {
+     "recipe_sha256": "a1651b6ead3a0113be751c6a64ca4058668d92cc671eb5eee429b844df69761b",
+     "content_sha256": "61ff3de20ab2ce81b6d564395a694c9e9745066be32ca7e6a4df237a28ab8adf",
+     "generator": {
+      "name": "data.rank",
+      "version": "1"
+     }
+    }
+   ]
   },
   "congruent-triangles.png": {
    "kind": "image",
    "generator": {
     "name": "data.triangle",
     "version": "1",
-    "code_sha256": "cc90f6085338163cb44274f54d8e24b12477740b5adfda1f79c34409a7eaf6ea"
+    "code_sha256": "446f2c6ebcf2c64b1cd71541d8a9ba0f2a3aa33ddc9ecc5e4f8adefede18967d"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.triangle",
@@ -339,11 +584,11 @@
    "generator": {
     "name": "data.image",
     "version": "1",
-    "code_sha256": "da63e013ab09869da87188040552225f90adfc81878f415f03bf227d9e1fe59b"
+    "code_sha256": "0f6b300c1e8747097ee8f78230e313b82de40b90bb17ef1503177cc6aa48ecd0"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.image",
@@ -476,11 +721,11 @@
    "generator": {
     "name": "data.image",
     "version": "1",
-    "code_sha256": "da63e013ab09869da87188040552225f90adfc81878f415f03bf227d9e1fe59b"
+    "code_sha256": "0f6b300c1e8747097ee8f78230e313b82de40b90bb17ef1503177cc6aa48ecd0"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.image",
@@ -555,11 +800,11 @@
    "generator": {
     "name": "data.image",
     "version": "1",
-    "code_sha256": "da63e013ab09869da87188040552225f90adfc81878f415f03bf227d9e1fe59b"
+    "code_sha256": "0f6b300c1e8747097ee8f78230e313b82de40b90bb17ef1503177cc6aa48ecd0"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.image",
@@ -699,11 +944,11 @@
    "generator": {
     "name": "data.catalog",
     "version": "1",
-    "code_sha256": "5e3fe75190dfb9fe18580939a1e9e416e3cad9daecdfb60ef7bd99e5c105ac1d"
+    "code_sha256": "8aeecfb1b5fa3361a8fe232776804a35eb0c164d19d12df0a9431001ec429cc7"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.catalog",
@@ -825,11 +1070,11 @@
    "generator": {
     "name": "forge.sprite.critters",
     "version": "1",
-    "code_sha256": "5d6cb5836a4d40f92eaed54d6c8605a9319244b91f0634840ab838e3b4cb0e3e"
+    "code_sha256": "1d8284f9efdf5ee74132d2b49163e0afc543287d7896bf8b26f5534fc91e8e52"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "forge.sprite.critters",
@@ -917,11 +1162,11 @@
    "generator": {
     "name": "anim.diffuse",
     "version": "1",
-    "code_sha256": "1aaebf392ce6774b2e1c29e3f5c2f174aa54700e23712f07880dc070d09d5ec9"
+    "code_sha256": "06db66e230767d85b5dd9730d43ab6e960d6796c0f4e56f30af1066d308388aa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "anim.diffuse",
@@ -1048,11 +1293,11 @@
    "generator": {
     "name": "data.field",
     "version": "1",
-    "code_sha256": "da63e013ab09869da87188040552225f90adfc81878f415f03bf227d9e1fe59b"
+    "code_sha256": "0f6b300c1e8747097ee8f78230e313b82de40b90bb17ef1503177cc6aa48ecd0"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.field",
@@ -1168,7 +1413,7 @@
      "max": 65535.0
     }
    ],
-   "alt": "A gridded data field (CSV, PGM, NPY, JSON): colour scale, hill-shading, iso-lines (image, 384 × 384 pixels, exactfig generator data.field).",
+   "alt": "A grid of values: colour scale, hill-shading, iso-lines (image, 384 × 384 pixels, exactfig generator data.field).",
    "history": [
     {
      "recipe_sha256": "4d6f5432fce314cc4517eb7b7c9dbe43ea9dff54b0e2c761a515637d8ef9983c",
@@ -1185,11 +1430,11 @@
    "generator": {
     "name": "data.field",
     "version": "1",
-    "code_sha256": "da63e013ab09869da87188040552225f90adfc81878f415f03bf227d9e1fe59b"
+    "code_sha256": "0f6b300c1e8747097ee8f78230e313b82de40b90bb17ef1503177cc6aa48ecd0"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.field",
@@ -1305,7 +1550,7 @@
      "max": 65535.0
     }
    ],
-   "alt": "A gridded data field (CSV, PGM, NPY, JSON): colour scale, hill-shading, iso-lines (image, 384 × 384 pixels, exactfig generator data.field).",
+   "alt": "A grid of values: colour scale, hill-shading, iso-lines (image, 384 × 384 pixels, exactfig generator data.field).",
    "history": [
     {
      "recipe_sha256": "3327284ec8a2991d8c4a294cf5abf5e0b569eaa66dba9e513eae948eefec7835",
@@ -1322,11 +1567,11 @@
    "generator": {
     "name": "math.domain",
     "version": "1",
-    "code_sha256": "bd8812e30d39e65da4b6dcb05094b76c5fcde396d5c95c28fc5148072671d38a"
+    "code_sha256": "a2609d94f5e7f3ab18430f793a761c117e92832ff23698720ed251c517bc7544"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "math.domain",
@@ -1433,11 +1678,11 @@
    "generator": {
     "name": "math.domain",
     "version": "1",
-    "code_sha256": "bd8812e30d39e65da4b6dcb05094b76c5fcde396d5c95c28fc5148072671d38a"
+    "code_sha256": "a2609d94f5e7f3ab18430f793a761c117e92832ff23698720ed251c517bc7544"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "math.domain",
@@ -1544,11 +1789,11 @@
    "generator": {
     "name": "anim.epicycles",
     "version": "1",
-    "code_sha256": "401b5e27e4f350c78440511583974adce6ccc5ef3518f9ce714bb1e5deccdd51"
+    "code_sha256": "06db66e230767d85b5dd9730d43ab6e960d6796c0f4e56f30af1066d308388aa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "anim.epicycles",
@@ -1657,11 +1902,11 @@
    "generator": {
     "name": "anim.epicycles",
     "version": "1",
-    "code_sha256": "401b5e27e4f350c78440511583974adce6ccc5ef3518f9ce714bb1e5deccdd51"
+    "code_sha256": "06db66e230767d85b5dd9730d43ab6e960d6796c0f4e56f30af1066d308388aa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "anim.epicycles",
@@ -1765,16 +2010,146 @@
     }
    ]
   },
+  "exact-ranks.png": {
+   "kind": "image",
+   "generator": {
+    "name": "data.rank",
+    "version": "1",
+    "code_sha256": "a9ddaa20d09ae282c4a0573e1500b582ec5db3e1014242da53129d70bd355d76"
+   },
+   "tool": {
+    "name": "exactfig",
+    "version": "0.19.0"
+   },
+   "recipe": {
+    "generator": "data.rank",
+    "seed": "exact-ranks",
+    "params": {
+     "rank": 0,
+     "curves": 4,
+     "squarefree": true,
+     "exact": true,
+     "max_prime": 1000,
+     "text_size": 2,
+     "legend": true,
+     "ramp": "cat",
+     "text_ramp": "ink",
+     "label_ramp": "paper",
+     "background": "ink"
+    },
+    "input": {
+     "path": "data/exact-ranks.ecpoints",
+     "format": "ecpoints",
+     "sha256": "75f9d2d5a17e4441f8bf5cdc707d4b60dbac458c26145aa01283154bbd2067b1"
+    },
+    "palette": "sci",
+    "size": [
+     420,
+     560
+    ],
+    "scale": 1
+   },
+   "recipe_sha256": "a9927e46de64471a1504d8228c8c29bf8bcd6420796a8c02471a7ce80c15913f",
+   "output": {
+    "file_sha256": "97deca4eb89b72add5a29bc96c01e6308bb9ca701c6f3669af52c5d30af23f7f",
+    "content_sha256": "6c18f8f6d64bdcbe18e848c9b2ca3018b2353602b7070ab51d3c249dec904c63",
+    "bytes": 2442,
+    "width": 420,
+    "height": 560
+   },
+   "budget": {
+    "recipe_bytes": 408,
+    "pixels": 235200,
+    "input_bytes": 261
+   },
+   "palette": [
+    "#1a084a",
+    "#14225f",
+    "#0a3b69",
+    "#13526f",
+    "#1a677a",
+    "#217e83",
+    "#279589",
+    "#44ab88",
+    "#74bd85",
+    "#a1ce84",
+    "#cedc87",
+    "#f9ea92",
+    "#124c8e",
+    "#3d6ba4",
+    "#678ab6",
+    "#91a9c7",
+    "#bcc8d8",
+    "#e8e8e8",
+    "#d7c1bd",
+    "#c59b93",
+    "#b2756b",
+    "#9c5045",
+    "#832b20",
+    "#0b0b0b",
+    "#262626",
+    "#434343",
+    "#636363",
+    "#868686",
+    "#a9a9a9",
+    "#cecece",
+    "#f5f5f5",
+    "#060606",
+    "#fdfdfd",
+    "#d84497",
+    "#d88aa2",
+    "#dc8c7f",
+    "#d39562",
+    "#bda257",
+    "#9cae65",
+    "#75b683",
+    "#52b9a7",
+    "#4ab6c7",
+    "#67addd",
+    "#8ca2e4",
+    "#ae96da",
+    "#c88ec3",
+    "#e69f00",
+    "#56b4e9",
+    "#009e73",
+    "#f0e442",
+    "#0072b2",
+    "#d55e00",
+    "#cc79a7"
+   ],
+   "inputs": [
+    {
+     "path": "data/exact-ranks.ecpoints",
+     "format": "ecpoints",
+     "sha256": "75f9d2d5a17e4441f8bf5cdc707d4b60dbac458c26145aa01283154bbd2067b1",
+     "bytes": 261,
+     "curves": 4,
+     "n": [
+      "5",
+      "6",
+      "41",
+      "1254"
+     ],
+     "points": [
+      1,
+      1,
+      2,
+      3
+     ]
+    }
+   ],
+   "alt": "Exact ranks of the curves y² = x³ − n²x: n = 5 (rank exactly 1); n = 6 (rank exactly 1); n = 41 (rank exactly 2); n = 1254 (rank exactly 3). For each curve, a table of the sums of its points plus each of the four torsion points (48 in all), each cell naming which of x, x − n or x + n is not a square and the witness, its sign or a prime; all checked in exact fractions before drawing. A complete 2-descent gives the same number as an upper bound."
+  },
   "figure-franke.png": {
    "kind": "image",
    "generator": {
     "name": "compose",
     "version": "1+data.scatter@1+draw.annotate@1",
-    "code_sha256": "91d8106ce0d4949949f32e1e81bcd44b97309b3891d0e2e3f0fb06fe3abe3b36"
+    "code_sha256": "287771bdae05f40ff2e7620b646ba33a865c723d203c3eefbf9a2aa7df4e4d40"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "compose",
@@ -1978,11 +2353,11 @@
    "generator": {
     "name": "compose",
     "version": "1+data.field@1+draw.annotate@1",
-    "code_sha256": "91d8106ce0d4949949f32e1e81bcd44b97309b3891d0e2e3f0fb06fe3abe3b36"
+    "code_sha256": "287771bdae05f40ff2e7620b646ba33a865c723d203c3eefbf9a2aa7df4e4d40"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "compose",
@@ -2180,7 +2555,7 @@
      "max": 1.0
     }
    ],
-   "alt": "Layer 1: A gridded data field (CSV, PGM, NPY, JSON): colour scale, hill-shading, iso-lines (image, 256 × 256 pixels, exactfig generator data.field). Layer 2: Vector annotations on a transparent canvas (the top layer of a figure) (image, 256 × 256 pixels, exactfig generator draw.annotate).",
+   "alt": "Layer 1: A grid of values: colour scale, hill-shading, iso-lines (image, 256 × 256 pixels, exactfig generator data.field). Layer 2: Vector annotations on a transparent canvas (the top layer of a figure) (image, 256 × 256 pixels, exactfig generator draw.annotate).",
    "history": [
     {
      "recipe_sha256": "dabc2ba097d28fa473eb830d17b2dacedaf6e5f662f32545df4c2028aac3732c",
@@ -2197,11 +2572,11 @@
    "generator": {
     "name": "math.fourier",
     "version": "1",
-    "code_sha256": "24460050756587adac0d7e69fb8825a7f43d574f1ef1b10d46b6a763b3125460"
+    "code_sha256": "a2609d94f5e7f3ab18430f793a761c117e92832ff23698720ed251c517bc7544"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "math.fourier",
@@ -2304,11 +2679,11 @@
    "generator": {
     "name": "math.fourier",
     "version": "1",
-    "code_sha256": "24460050756587adac0d7e69fb8825a7f43d574f1ef1b10d46b6a763b3125460"
+    "code_sha256": "a2609d94f5e7f3ab18430f793a761c117e92832ff23698720ed251c517bc7544"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "math.fourier",
@@ -2411,11 +2786,11 @@
    "generator": {
     "name": "data.scatter",
     "version": "1",
-    "code_sha256": "da63e013ab09869da87188040552225f90adfc81878f415f03bf227d9e1fe59b"
+    "code_sha256": "0f6b300c1e8747097ee8f78230e313b82de40b90bb17ef1503177cc6aa48ecd0"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.scatter",
@@ -2554,11 +2929,11 @@
    "generator": {
     "name": "data.scatter",
     "version": "1",
-    "code_sha256": "da63e013ab09869da87188040552225f90adfc81878f415f03bf227d9e1fe59b"
+    "code_sha256": "0f6b300c1e8747097ee8f78230e313b82de40b90bb17ef1503177cc6aa48ecd0"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.scatter",
@@ -2697,11 +3072,11 @@
    "generator": {
     "name": "forge.icon.gem",
     "version": "1",
-    "code_sha256": "9c8d045db9f2cd3a113836d8317b4b5b99982012ac20ea88e0f752906c24cecc"
+    "code_sha256": "2eba39c97295da4b4c063b552510786c1dc7513f3288a2020d7d88b56b635468"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "forge.icon.gem",
@@ -2783,11 +3158,11 @@
    "generator": {
     "name": "forge.icon.gem",
     "version": "1",
-    "code_sha256": "9c8d045db9f2cd3a113836d8317b4b5b99982012ac20ea88e0f752906c24cecc"
+    "code_sha256": "2eba39c97295da4b4c063b552510786c1dc7513f3288a2020d7d88b56b635468"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "forge.icon.gem",
@@ -2869,11 +3244,11 @@
    "generator": {
     "name": "forge.icon.gem",
     "version": "1",
-    "code_sha256": "9c8d045db9f2cd3a113836d8317b4b5b99982012ac20ea88e0f752906c24cecc"
+    "code_sha256": "2eba39c97295da4b4c063b552510786c1dc7513f3288a2020d7d88b56b635468"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "forge.icon.gem",
@@ -2955,11 +3330,11 @@
    "generator": {
     "name": "data.enclosures",
     "version": "1",
-    "code_sha256": "2cb118af641cb5e3bd18d74085b93e1cde591440e48d534c84cf1c96e9dd268d"
+    "code_sha256": "1ddc689e4db048b8f7fdcaabcf486b2e4ccc263d7af0f6140f6b6e0e322e7ff4"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.enclosures",
@@ -3072,11 +3447,11 @@
    "generator": {
     "name": "data.instances",
     "version": "1",
-    "code_sha256": "92b1179af5a694a4d761d527d73140552cd961cb8ca7406da6216710bb71d274"
+    "code_sha256": "3f379f8552261f669d9570e8dc9ffea60e053472fc23e6e4b137d8a3de1d644e"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.instances",
@@ -3194,11 +3569,11 @@
    "generator": {
     "name": "data.instances",
     "version": "1",
-    "code_sha256": "92b1179af5a694a4d761d527d73140552cd961cb8ca7406da6216710bb71d274"
+    "code_sha256": "3f379f8552261f669d9570e8dc9ffea60e053472fc23e6e4b137d8a3de1d644e"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.instances",
@@ -3326,11 +3701,11 @@
    "generator": {
     "name": "forge.fractal.julia",
     "version": "1",
-    "code_sha256": "8389f3b35627373029b449ba978a30befc4448ece40d588ab811c84731191acd"
+    "code_sha256": "3166bff12d30ca683fd3bc96b49f439636fa0d35a5fc06dad88117ad76384c9b"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "forge.fractal.julia",
@@ -3412,11 +3787,11 @@
    "generator": {
     "name": "data.dependent",
     "version": "1",
-    "code_sha256": "381109d838151751ab25ac0fe015b042c7f2fa7c4ed3d9208b75956fd1067775"
+    "code_sha256": "430cae7d076001c0603d04b5c9731ef9b4f6ac731155a423124ce3a79b3db8c6"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.dependent",
@@ -3547,11 +3922,11 @@
    "generator": {
     "name": "anim.dependent3d",
     "version": "1",
-    "code_sha256": "e9cd1ae6d61e0dcc89f852374d6bc113c0933933cb544a574027e5a72a3cc55c"
+    "code_sha256": "41ce3d5f8405af308bb4bb0e98c571d6d4c810c324cbe01b95532d06e0a41e53"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "anim.dependent3d",
@@ -3684,11 +4059,11 @@
    "generator": {
     "name": "data.dependent3d",
     "version": "1",
-    "code_sha256": "e9cd1ae6d61e0dcc89f852374d6bc113c0933933cb544a574027e5a72a3cc55c"
+    "code_sha256": "41ce3d5f8405af308bb4bb0e98c571d6d4c810c324cbe01b95532d06e0a41e53"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.dependent3d",
@@ -3815,11 +4190,11 @@
    "generator": {
     "name": "anim.frames",
     "version": "1",
-    "code_sha256": "1aaebf392ce6774b2e1c29e3f5c2f174aa54700e23712f07880dc070d09d5ec9"
+    "code_sha256": "06db66e230767d85b5dd9730d43ab6e960d6796c0f4e56f30af1066d308388aa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "anim.frames",
@@ -3943,11 +4318,11 @@
    "generator": {
     "name": "anim.life",
     "version": "1",
-    "code_sha256": "1aaebf392ce6774b2e1c29e3f5c2f174aa54700e23712f07880dc070d09d5ec9"
+    "code_sha256": "06db66e230767d85b5dd9730d43ab6e960d6796c0f4e56f30af1066d308388aa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "anim.life",
@@ -4058,11 +4433,11 @@
    "generator": {
     "name": "anim.life",
     "version": "1",
-    "code_sha256": "1aaebf392ce6774b2e1c29e3f5c2f174aa54700e23712f07880dc070d09d5ec9"
+    "code_sha256": "06db66e230767d85b5dd9730d43ab6e960d6796c0f4e56f30af1066d308388aa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "anim.life",
@@ -4173,11 +4548,11 @@
    "generator": {
     "name": "math.logistic",
     "version": "1",
-    "code_sha256": "bd8812e30d39e65da4b6dcb05094b76c5fcde396d5c95c28fc5148072671d38a"
+    "code_sha256": "a2609d94f5e7f3ab18430f793a761c117e92832ff23698720ed251c517bc7544"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "math.logistic",
@@ -4288,11 +4663,11 @@
    "generator": {
     "name": "anim.lorenz",
     "version": "1",
-    "code_sha256": "1aaebf392ce6774b2e1c29e3f5c2f174aa54700e23712f07880dc070d09d5ec9"
+    "code_sha256": "06db66e230767d85b5dd9730d43ab6e960d6796c0f4e56f30af1066d308388aa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "anim.lorenz",
@@ -4410,11 +4785,11 @@
    "generator": {
     "name": "data.circuit",
     "version": "2",
-    "code_sha256": "5685dede56093419b90b2fd8624918705ef15321134c038259f5c74df6087ca2"
+    "code_sha256": "db899e88d73fb7324f7ad8593750d10040b617dc3e8f2369011de582ed28a0c2"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.circuit",
@@ -4539,11 +4914,11 @@
    "generator": {
     "name": "data.circuit",
     "version": "2",
-    "code_sha256": "5685dede56093419b90b2fd8624918705ef15321134c038259f5c74df6087ca2"
+    "code_sha256": "db899e88d73fb7324f7ad8593750d10040b617dc3e8f2369011de582ed28a0c2"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.circuit",
@@ -4574,7 +4949,7 @@
    },
    "recipe_sha256": "239aab690866ae100eeca9f282e678d3a5b2953bb7aab9240492341fdb9ce8ff",
    "output": {
-    "file_sha256": "40d0ac726a5c054e4c659a902f93750aab619e7aa366ac55217de2358064e525",
+    "file_sha256": "d53afa4e6a3b8531ba734e306dadfab869c12c659fa18cc13f63325845299f7f",
     "content_sha256": "c316723c5604b77683a3536969b6150b41e16867f70c6487f066dd4cab3f2f04",
     "bytes": 34562,
     "width": 560,
@@ -4658,11 +5033,11 @@
    "generator": {
     "name": "data.circuit",
     "version": "2",
-    "code_sha256": "5685dede56093419b90b2fd8624918705ef15321134c038259f5c74df6087ca2"
+    "code_sha256": "db899e88d73fb7324f7ad8593750d10040b617dc3e8f2369011de582ed28a0c2"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.circuit",
@@ -4787,11 +5162,11 @@
    "generator": {
     "name": "data.circuit_refutation",
     "version": "1",
-    "code_sha256": "ce76ccfdb59c49db8d0b3812b60fa57db7a7852c33aa726c3b2707800b6e8dc1"
+    "code_sha256": "13d22dfbd0641420b29bd0b68330ba56322c1a7490abe6b1c33f4223d61676a4"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.circuit_refutation",
@@ -4903,11 +5278,11 @@
    "generator": {
     "name": "math.modmult",
     "version": "1",
-    "code_sha256": "24460050756587adac0d7e69fb8825a7f43d574f1ef1b10d46b6a763b3125460"
+    "code_sha256": "a2609d94f5e7f3ab18430f793a761c117e92832ff23698720ed251c517bc7544"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "math.modmult",
@@ -5010,11 +5385,11 @@
    "generator": {
     "name": "math.modmult",
     "version": "1",
-    "code_sha256": "24460050756587adac0d7e69fb8825a7f43d574f1ef1b10d46b6a763b3125460"
+    "code_sha256": "a2609d94f5e7f3ab18430f793a761c117e92832ff23698720ed251c517bc7544"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "math.modmult",
@@ -5117,11 +5492,11 @@
    "generator": {
     "name": "music.piece",
     "version": "1",
-    "code_sha256": "a7a1ba164766ce3541a2d2a2382c3b3cdc7c2eadd446e83d5ad3e8b9a8a73f11"
+    "code_sha256": "993e441505a1c418866684e67a7a368354f61dc839e0546db66b00d503f8dc4d"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "music.piece",
@@ -5160,11 +5535,11 @@
    "generator": {
     "name": "music.piece",
     "version": "1",
-    "code_sha256": "a7a1ba164766ce3541a2d2a2382c3b3cdc7c2eadd446e83d5ad3e8b9a8a73f11"
+    "code_sha256": "993e441505a1c418866684e67a7a368354f61dc839e0546db66b00d503f8dc4d"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "music.piece",
@@ -5203,11 +5578,11 @@
    "generator": {
     "name": "music.piece",
     "version": "1",
-    "code_sha256": "a7a1ba164766ce3541a2d2a2382c3b3cdc7c2eadd446e83d5ad3e8b9a8a73f11"
+    "code_sha256": "993e441505a1c418866684e67a7a368354f61dc839e0546db66b00d503f8dc4d"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "music.piece",
@@ -5246,11 +5621,11 @@
    "generator": {
     "name": "music.piece",
     "version": "1",
-    "code_sha256": "a7a1ba164766ce3541a2d2a2382c3b3cdc7c2eadd446e83d5ad3e8b9a8a73f11"
+    "code_sha256": "993e441505a1c418866684e67a7a368354f61dc839e0546db66b00d503f8dc4d"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "music.piece",
@@ -5289,11 +5664,11 @@
    "generator": {
     "name": "data.sequence",
     "version": "1",
-    "code_sha256": "c99c97b8f748dd1e7bf22252396bded525dfab3568832907c24e6f212c3e6c8b"
+    "code_sha256": "f888294a1a2b9d4f182e4bcb962b4e134a23875a28d4159c42e984435bbfd8b4"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.sequence",
@@ -5411,11 +5786,11 @@
    "generator": {
     "name": "data.bits",
     "version": "1",
-    "code_sha256": "84e0380b743e274903c2b94a87d1f6bfe48ee930606e19b9a2799e088a71ebd2"
+    "code_sha256": "741dff0cb50eb7136538a273413e1e8db0849978178030e484d6a2a7a8c48fb2"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.bits",
@@ -5534,11 +5909,11 @@
    "generator": {
     "name": "data.field",
     "version": "1",
-    "code_sha256": "da63e013ab09869da87188040552225f90adfc81878f415f03bf227d9e1fe59b"
+    "code_sha256": "0f6b300c1e8747097ee8f78230e313b82de40b90bb17ef1503177cc6aa48ecd0"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.field",
@@ -5654,7 +6029,7 @@
      "max": 1.0
     }
    ],
-   "alt": "A gridded data field (CSV, PGM, NPY, JSON): colour scale, hill-shading, iso-lines (image, 256 × 256 pixels, exactfig generator data.field).",
+   "alt": "A grid of values: colour scale, hill-shading, iso-lines (image, 256 × 256 pixels, exactfig generator data.field).",
    "history": [
     {
      "recipe_sha256": "81af4c661d301e836bf7aaead246a2ca40298af41fa627c0c62855f14123c543",
@@ -5671,11 +6046,11 @@
    "generator": {
     "name": "data.pratt",
     "version": "1",
-    "code_sha256": "434e99fac1618413fcd0cebee4bae620b7ea7d65eb44aba114a2f6a09ebab806"
+    "code_sha256": "3c32cdf4b2edfa9f9dda084bc63b04a77bd61fdf142915997db57dbc82cc1030"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.pratt",
@@ -5780,16 +6155,270 @@
    ],
    "alt": "The Pratt certificate that 170141183460469231731687303715884105727 is prime, drawn as a tree: 19 lines, each checked (p − 1 is the product of the stated factors and the witness has order exactly p − 1), every factor above 2 with a line of its own, down to the leaves 2. A node's disc grows with the bits of its prime."
   },
+  "requests-latency.png": {
+   "kind": "image",
+   "generator": {
+    "name": "data.table",
+    "version": "1",
+    "code_sha256": "e2482935810a426e8cb05a607bb7872190f468447c92d9080f80b82df09a7fee"
+   },
+   "tool": {
+    "name": "exactfig",
+    "version": "0.19.0"
+   },
+   "recipe": {
+    "generator": "data.table",
+    "seed": "requests",
+    "params": {
+     "where": "status=200",
+     "x": "time",
+     "y": "ms",
+     "by": "path",
+     "bin": 600.0,
+     "agg": "mean",
+     "mark": "line",
+     "scale": "linear",
+     "limits": "100",
+     "claims": "max(/login)<=100; max(/api)<=100; max(/)<=100",
+     "marker": 1,
+     "legend": true,
+     "grid": true,
+     "text_size": 2,
+     "ramp": "cat",
+     "limit_ramp": "mark",
+     "axis_ramp": "grey",
+     "text_ramp": "ink",
+     "background": ""
+    },
+    "input": {
+     "path": "data/requests.jsonl",
+     "format": "jsonl",
+     "sha256": "326759f21760d0762b0ac60770769a33fa974b590576b83f6ea4c780ace37139"
+    },
+    "palette": "sci",
+    "size": [
+     720,
+     280
+    ],
+    "scale": 1
+   },
+   "recipe_sha256": "c2a00b919c12e353cb47ac535c29d3e6129e4ae73cabca2e6e169c7b7f19eb4c",
+   "output": {
+    "file_sha256": "f800cbafd4ea8973054f45213a428fc7c4b6764288be1b71120415b935d59d23",
+    "content_sha256": "4eb936ca19544bd90f66c60c1af99c9e137081e27f758bb492b8df818eaa71b6",
+    "bytes": 5750,
+    "width": 720,
+    "height": 280
+   },
+   "budget": {
+    "recipe_bytes": 548,
+    "pixels": 201600,
+    "input_bytes": 108542
+   },
+   "palette": [
+    "#1a084a",
+    "#14225f",
+    "#0a3b69",
+    "#13526f",
+    "#1a677a",
+    "#217e83",
+    "#279589",
+    "#44ab88",
+    "#74bd85",
+    "#a1ce84",
+    "#cedc87",
+    "#f9ea92",
+    "#124c8e",
+    "#3d6ba4",
+    "#678ab6",
+    "#91a9c7",
+    "#bcc8d8",
+    "#e8e8e8",
+    "#d7c1bd",
+    "#c59b93",
+    "#b2756b",
+    "#9c5045",
+    "#832b20",
+    "#0b0b0b",
+    "#262626",
+    "#434343",
+    "#636363",
+    "#868686",
+    "#a9a9a9",
+    "#cecece",
+    "#f5f5f5",
+    "#060606",
+    "#fdfdfd",
+    "#d84497",
+    "#d88aa2",
+    "#dc8c7f",
+    "#d39562",
+    "#bda257",
+    "#9cae65",
+    "#75b683",
+    "#52b9a7",
+    "#4ab6c7",
+    "#67addd",
+    "#8ca2e4",
+    "#ae96da",
+    "#c88ec3",
+    "#e69f00",
+    "#56b4e9",
+    "#009e73",
+    "#f0e442",
+    "#0072b2",
+    "#d55e00",
+    "#cc79a7"
+   ],
+   "inputs": [
+    {
+     "path": "data/requests.jsonl",
+     "format": "jsonl",
+     "sha256": "326759f21760d0762b0ac60770769a33fa974b590576b83f6ea4c780ace37139",
+     "bytes": 108542,
+     "rows": 1473,
+     "columns": 4
+    }
+   ],
+   "alt": "Line chart of 3 series against time, from 1375 of 1473 records (those with status=200), the mean in each interval of 600.0 seconds. /login: 36 values, from 60.4 to 78.28571428571429; /: 36 values, from 59.81818181818182 to 77.36842105263158; /api: 36 values, from 57.63636363636363 to 80.0909090909091. Checked before drawing: max(/login)<=100; max(/api)<=100; max(/)<=100."
+  },
+  "requests-status.png": {
+   "kind": "image",
+   "generator": {
+    "name": "data.table",
+    "version": "1",
+    "code_sha256": "e2482935810a426e8cb05a607bb7872190f468447c92d9080f80b82df09a7fee"
+   },
+   "tool": {
+    "name": "exactfig",
+    "version": "0.19.0"
+   },
+   "recipe": {
+    "generator": "data.table",
+    "seed": "requests",
+    "params": {
+     "where": "",
+     "x": "time",
+     "y": "",
+     "by": "status",
+     "bin": 600.0,
+     "agg": "count",
+     "mark": "bars",
+     "scale": "linear",
+     "limits": "",
+     "claims": "",
+     "marker": 1,
+     "legend": true,
+     "grid": true,
+     "text_size": 2,
+     "ramp": "cat",
+     "limit_ramp": "mark",
+     "axis_ramp": "grey",
+     "text_ramp": "ink",
+     "background": ""
+    },
+    "input": {
+     "path": "data/requests.jsonl",
+     "format": "jsonl",
+     "sha256": "326759f21760d0762b0ac60770769a33fa974b590576b83f6ea4c780ace37139"
+    },
+    "palette": "sci",
+    "size": [
+     720,
+     280
+    ],
+    "scale": 1
+   },
+   "recipe_sha256": "ca8e86ad90df305fe73b22d8e6182dc8fa75c61bb73b2b81e290b22fa2461df6",
+   "output": {
+    "file_sha256": "4298480ad463351d934e82db1ab2a5049e82826bff40238afebbda5efe66b8db",
+    "content_sha256": "6dac0a317ffd272778da96c3dcd1c051b86425153856d8c9d6862c71ef2de681",
+    "bytes": 1897,
+    "width": 720,
+    "height": 280
+   },
+   "budget": {
+    "recipe_bytes": 491,
+    "pixels": 201600,
+    "input_bytes": 108542
+   },
+   "palette": [
+    "#1a084a",
+    "#14225f",
+    "#0a3b69",
+    "#13526f",
+    "#1a677a",
+    "#217e83",
+    "#279589",
+    "#44ab88",
+    "#74bd85",
+    "#a1ce84",
+    "#cedc87",
+    "#f9ea92",
+    "#124c8e",
+    "#3d6ba4",
+    "#678ab6",
+    "#91a9c7",
+    "#bcc8d8",
+    "#e8e8e8",
+    "#d7c1bd",
+    "#c59b93",
+    "#b2756b",
+    "#9c5045",
+    "#832b20",
+    "#0b0b0b",
+    "#262626",
+    "#434343",
+    "#636363",
+    "#868686",
+    "#a9a9a9",
+    "#cecece",
+    "#f5f5f5",
+    "#060606",
+    "#fdfdfd",
+    "#d84497",
+    "#d88aa2",
+    "#dc8c7f",
+    "#d39562",
+    "#bda257",
+    "#9cae65",
+    "#75b683",
+    "#52b9a7",
+    "#4ab6c7",
+    "#67addd",
+    "#8ca2e4",
+    "#ae96da",
+    "#c88ec3",
+    "#e69f00",
+    "#56b4e9",
+    "#009e73",
+    "#f0e442",
+    "#0072b2",
+    "#d55e00",
+    "#cc79a7"
+   ],
+   "inputs": [
+    {
+     "path": "data/requests.jsonl",
+     "format": "jsonl",
+     "sha256": "326759f21760d0762b0ac60770769a33fa974b590576b83f6ea4c780ace37139",
+     "bytes": 108542,
+     "rows": 1473,
+     "columns": 4
+    }
+   ],
+   "alt": "Bar chart of 3 series against time, from 1473 of 1473 records, the count in each interval of 600.0 seconds. 200: 36 values, from 24.0 to 44.0; 404: 34 values, from 0.0 to 4.0; 503: 4 values, from 12.0 to 16.0."
+  },
   "sandpile-identity.png": {
    "kind": "image",
    "generator": {
     "name": "math.sandpile",
     "version": "1",
-    "code_sha256": "64bd688311aba35d8f911d55445c59283e9834b0a51ef20dd605ce79671d7d25"
+    "code_sha256": "0f56324ad4ea9eafad839e50e4cd15c4e97e9cc6d07ec7a5da1cb46564ce1725"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "math.sandpile",
@@ -5881,11 +6510,11 @@
    "generator": {
     "name": "data.refutation",
     "version": "1",
-    "code_sha256": "f45afd41ddd235820fa9e11a6d8af06a29a904e5d0506da9b268b462282902d0"
+    "code_sha256": "80fae73b86832d062f69d552d51ecfd6d75d7552a52d8295f40f3816ff52cf86"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.refutation",
@@ -5999,11 +6628,11 @@
    "generator": {
     "name": "data.coloring",
     "version": "1",
-    "code_sha256": "b64c7ab8d014e5895274a55a96ac50b2b32559c015c4cc738df330558c03d5e6"
+    "code_sha256": "faba0779da5237c11a5f5100246f1446f2e36849e524e8718084d3c47086f9ff"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.coloring",
@@ -6132,11 +6761,11 @@
    "generator": {
     "name": "forge.sky.gradient",
     "version": "1",
-    "code_sha256": "8389f3b35627373029b449ba978a30befc4448ece40d588ab811c84731191acd"
+    "code_sha256": "3166bff12d30ca683fd3bc96b49f439636fa0d35a5fc06dad88117ad76384c9b"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "forge.sky.gradient",
@@ -6222,11 +6851,11 @@
    "generator": {
     "name": "forge.sky.gradient",
     "version": "1",
-    "code_sha256": "8389f3b35627373029b449ba978a30befc4448ece40d588ab811c84731191acd"
+    "code_sha256": "3166bff12d30ca683fd3bc96b49f439636fa0d35a5fc06dad88117ad76384c9b"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "forge.sky.gradient",
@@ -6283,11 +6912,11 @@
    "generator": {
     "name": "data.catalog",
     "version": "1",
-    "code_sha256": "5e3fe75190dfb9fe18580939a1e9e416e3cad9daecdfb60ef7bd99e5c105ac1d"
+    "code_sha256": "8aeecfb1b5fa3361a8fe232776804a35eb0c164d19d12df0a9431001ec429cc7"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.catalog",
@@ -6419,11 +7048,11 @@
    "generator": {
     "name": "forge.tile.stone",
     "version": "1",
-    "code_sha256": "0260f94e0ed09027baf9f777cdd0f1f545d865e0cb2e962d51ccf772ca65b3d5"
+    "code_sha256": "3ff9ca7e99ccd2501d7c93e1a9fa7eb888293a4ec53014f72c95f317ba4c50a8"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "forge.tile.stone",
@@ -6506,11 +7135,11 @@
    "generator": {
     "name": "forge.tile.stone",
     "version": "1",
-    "code_sha256": "0260f94e0ed09027baf9f777cdd0f1f545d865e0cb2e962d51ccf772ca65b3d5"
+    "code_sha256": "3ff9ca7e99ccd2501d7c93e1a9fa7eb888293a4ec53014f72c95f317ba4c50a8"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "forge.tile.stone",
@@ -6593,11 +7222,11 @@
    "generator": {
     "name": "forge.tile.terrain",
     "version": "1",
-    "code_sha256": "0260f94e0ed09027baf9f777cdd0f1f545d865e0cb2e962d51ccf772ca65b3d5"
+    "code_sha256": "3ff9ca7e99ccd2501d7c93e1a9fa7eb888293a4ec53014f72c95f317ba4c50a8"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "forge.tile.terrain",
@@ -6681,11 +7310,11 @@
    "generator": {
     "name": "forge.tile.terrain",
     "version": "1",
-    "code_sha256": "0260f94e0ed09027baf9f777cdd0f1f545d865e0cb2e962d51ccf772ca65b3d5"
+    "code_sha256": "3ff9ca7e99ccd2501d7c93e1a9fa7eb888293a4ec53014f72c95f317ba4c50a8"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "forge.tile.terrain",
@@ -6769,11 +7398,11 @@
    "generator": {
     "name": "forge.flora.tree",
     "version": "2",
-    "code_sha256": "66578ad351739bb66d63d196d4430a2ad5a2bb198ac9e29e1b5d58f0e36526d7"
+    "code_sha256": "d9ad52959159084b6dff1fb165d65215d9a02a13ea073862d1c0ab9812a64d13"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "forge.flora.tree",
@@ -6858,11 +7487,11 @@
    "generator": {
     "name": "forge.flora.tree",
     "version": "2",
-    "code_sha256": "66578ad351739bb66d63d196d4430a2ad5a2bb198ac9e29e1b5d58f0e36526d7"
+    "code_sha256": "d9ad52959159084b6dff1fb165d65215d9a02a13ea073862d1c0ab9812a64d13"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "forge.flora.tree",
@@ -6947,11 +7576,11 @@
    "generator": {
     "name": "forge.flora.tree",
     "version": "2",
-    "code_sha256": "66578ad351739bb66d63d196d4430a2ad5a2bb198ac9e29e1b5d58f0e36526d7"
+    "code_sha256": "d9ad52959159084b6dff1fb165d65215d9a02a13ea073862d1c0ab9812a64d13"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "forge.flora.tree",
@@ -7036,11 +7665,11 @@
    "generator": {
     "name": "math.ulam",
     "version": "1",
-    "code_sha256": "24460050756587adac0d7e69fb8825a7f43d574f1ef1b10d46b6a763b3125460"
+    "code_sha256": "a2609d94f5e7f3ab18430f793a761c117e92832ff23698720ed251c517bc7544"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "math.ulam",
@@ -7142,11 +7771,11 @@
    "generator": {
     "name": "data.coloring",
     "version": "1",
-    "code_sha256": "b64c7ab8d014e5895274a55a96ac50b2b32559c015c4cc738df330558c03d5e6"
+    "code_sha256": "faba0779da5237c11a5f5100246f1446f2e36849e524e8718084d3c47086f9ff"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.coloring",
@@ -7275,11 +7904,11 @@
    "generator": {
     "name": "data.bounds",
     "version": "1",
-    "code_sha256": "8cafb3a361daead6111b1603bad940b3771dc8d25a3218080e9f3ed2bf3d6d32"
+    "code_sha256": "1dec00c20012e6effcb46e2d323f654a9aa3a7161026f8ccd899df6076ddf73a"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "data.bounds",
@@ -7398,11 +8027,11 @@
    "generator": {
     "name": "anim.wave",
     "version": "1",
-    "code_sha256": "1aaebf392ce6774b2e1c29e3f5c2f174aa54700e23712f07880dc070d09d5ec9"
+    "code_sha256": "06db66e230767d85b5dd9730d43ab6e960d6796c0f4e56f30af1066d308388aa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "anim.wave",
@@ -7514,11 +8143,11 @@
    "generator": {
     "name": "anim.wave",
     "version": "1",
-    "code_sha256": "1aaebf392ce6774b2e1c29e3f5c2f174aa54700e23712f07880dc070d09d5ec9"
+    "code_sha256": "06db66e230767d85b5dd9730d43ab6e960d6796c0f4e56f30af1066d308388aa"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.18.0"
+    "version": "0.19.0"
    },
    "recipe": {
     "generator": "anim.wave",
@@ -7626,5 +8255,5 @@
    ]
   }
  },
- "manifest_sha256": "00957017cc27210d1d1441fe08b989b6913e92ec92345d37306c88f11d6602a0"
+ "manifest_sha256": "9ee2ee988c3de049909bfde6c13edb1752939efa9b47df49a78e60003fb10c6c"
 }

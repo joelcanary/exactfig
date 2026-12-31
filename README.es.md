@@ -47,6 +47,9 @@ receta nombra la prueba DRAT, comprobada por drat-trim y cake_lpr, de que 1..40 
 - [Usarlo para investigar](#usarlo-para-investigar)
 - [Recetas: semillas, paletas, parámetros, edición](#recetas-semillas-paletas-parámetros-edición)
 - [Tus propios datos](#tus-propios-datos)
+- [Tablas, registros y medidas](#tablas-registros-y-medidas)
+- [Los bytes de un fichero](#los-bytes-de-un-fichero)
+- [Programas, flujos y otros formatos](#programas-flujos-y-otros-formatos)
 - [Catálogos de patrones](#catálogos-de-patrones)
 - [Coloraciones y testigos SAT](#coloraciones-y-testigos-sat)
 - [Máscaras de instancias y segmentación](#máscaras-de-instancias-y-segmentación)
@@ -77,8 +80,8 @@ receta nombra la prueba DRAT, comprobada por drat-trim y cake_lpr, de que 1..40 
 | El conjunto entero queda fijado | `manifest_sha256` cubre todas las entradas: basta con firmar o publicar ese valor |
 | Una receta no puede colar una imagen | esquemas de parámetros cerrados (valores con tipo y rango, nada de matrices de píxeles); los datos solo entran como un fichero con nombre y hash |
 | La descripción dice lo que se comprobó | cada fichero apuntado lleva un texto alternativo escrito después de que sus datos pasaran las comprobaciones, con las propias cifras comprobadas (recuentos, tamaños, la función que calcula un circuito, la calidad panóptica exacta); `verify` avisa si un texto ya no coincide |
-| La figura solo enseña lo que prueban los datos | `data.catalog`, `data.dependent`, `data.coloring`, `data.refutation`, `data.instances`, `data.sequence`, `data.bits`, `data.triangle`, `data.rank`, `data.pratt`, `data.circuit`, `data.circuit_refutation`, `data.bounds`, `data.enclosures` y `math.sandpile` comprueban los datos contra lo que dice la receta (regla, tamaño, término de la secuencia, progresiones, sumas, solapes, puntuaciones exactas, pies, primalidad, las casillas de una tabla de cotas, que una bola certificada deja fuera el 0) y si no, no dibujan |
-| Los errores acaban en un mensaje claro | una línea que dice qué y por qué, nunca un traceback; se prueban más de 90 errores reales, un proceso cada uno |
+| La figura solo enseña lo que prueban los datos | `data.catalog`, `data.dependent`, `data.coloring`, `data.refutation`, `data.instances`, `data.sequence`, `data.bits`, `data.triangle`, `data.rank`, `data.pratt`, `data.circuit`, `data.circuit_refutation`, `data.bounds`, `data.enclosures`, `data.table`, `data.bytes` y `math.sandpile` comprueban los datos contra lo que dice la receta (regla, tamaño, término de la secuencia, progresiones, sumas, solapes, puntuaciones exactas, pies, primalidad, las casillas de una tabla de cotas, que una bola certificada deja fuera el 0, los máximos, medias y recuentos de un registro) y si no, no dibujan |
+| Los errores acaban en un mensaje claro | una línea que dice qué y por qué, nunca un traceback; se prueban 150 errores reales, un proceso cada uno |
 
 Lo que no prueba: quién escribió el código o eligió la receta (para eso, firma el resumen del manifiesto), ni que un modelo o
 unos datos sean correctos. Prueba que *esta salida es lo que este código calcula a partir de estas entradas*.
@@ -130,6 +133,10 @@ Cada fichero sale de una receta de [`examples/recipes`](examples/recipes) y est�
 | ![naves](gallery/conway-ships.png) | `data.catalog` con `check: "ship"`: las naves ligera, media y pesada de Conway, cada una comprobada: vuelve desplazada (−2, 0) tras exactamente 4 generaciones, y antes no es ninguna traslación de sí misma. |
 | ![congruentes](gallery/congruent-triangles.png) | `data.triangle`: triángulos rectángulos de lados racionales para los números congruentes 5, 6, 7 y 157; el último tiene lados con numeradores de hasta 48 cifras. a² + b² = c² y a·b/2 = n se comprueban con fracciones exactas antes de dibujar. |
 | ![rangos](gallery/congruent-ranks.png) | `data.rank`: cotas inferiores del rango de las curvas de los números congruentes y² = x³ − n²x, rango ≥ 2 para n = 34 y 41 y rango ≥ 3 para n = 1254. Una fila por cada suma de los puntos y una columna por cada punto de torsión; cada celda dice qué coordenada (x, x − n o x + n) no es un cuadrado y su testigo, un signo o un primo. Cada celda se comprueba con fracciones exactas antes de dibujar, así que la figura es la demostración. |
+| ![rangos exactos](gallery/exact-ranks.png) | `data.rank` con `exact: true`: los puntos dan una cota inferior y un 2-descenso completo, que calcula exactfig, el mismo número como cota superior, así que el rango se sabe exacto: 1 para n = 5 y 6, 2 para n = 41, 3 para n = 1254. Una curva con dos cotas distintas se rechaza. |
+| ![peticiones](gallery/requests-status.png) | `data.table`: 1473 peticiones a un servidor web simulado, contadas cada diez minutos según su estado. Los errores 503 caen todos en cuatro intervalos seguidos. |
+| ![latencia](gallery/requests-latency.png) | `data.table`, el mismo registro filtrado con `where: "status=200"`: el tiempo medio de respuesta por ruta. La receta afirma que ninguna media pasa de 100 ms, la línea discontinua; con un registro que lo incumpla no hay figura. |
+| ![AES-ECB](gallery/aes-ecb.png) ![AES-CTR](gallery/aes-ctr.png) | `data.bytes`: la misma imagen de 16 KiB cifrada con AES en dos modos. ECB (arriba) cifra igual los bloques iguales: 992 de sus 1024 bloques repiten uno anterior y la imagen se transparenta. CTR (abajo) no repite ninguno, con 7,989 bits de entropía por byte. |
 | ![Pratt](gallery/pratt-m127.png) | `data.pratt`: el certificado de Pratt de que 2^127 − 1 es primo, como árbol: bajo cada primo, los primos de p − 1, hasta llegar a 2; el disco crece con los bits. Cada una de las 19 líneas se comprueba antes de dibujar (p − 1 factorizado, un testigo de orden p − 1). Un número compuesto no tiene certificado, así que ningún fichero puede hacer que esta figura mienta. |
 | ![circuito MOD3](gallery/mod3-circuit.png) | `data.circuit`: un circuito de 9 puertas de dos entradas que da 1 exactamente cuando x1 + … + x5 deja resto 1 al dividir entre 3, el tamaño mínimo para esta función (Knuth, TAOCP 7.1.2). Las entradas arriba, cada puerta en la fila de su profundidad y con el color de su operación; abajo, la salida en cada una de las 32 entradas. Antes de dibujar, exactfig evalúa el circuito en las 32 y lo rechaza si alguna no coincide, si sobra una puerta o si no tiene 9 puertas. |
 | ![cota inferior MOD3](gallery/mod3-n3-refutation.png) | `data.circuit_refutation`: la prueba (CaDiCaL, LRAT, 677 cláusulas) de que ningún circuito de 3 puertas da 1 exactamente cuando una de x1, x2, x3 vale 1, comprobada contra la fórmula que exactfig escribe desde la afirmación; una fila por puerta, en el orden de la prueba. Con [el circuito de 4 puertas](gallery/mod3-n3-circuit.png), cuya receta nombra esta prueba por su SHA-256, el tamaño es exactamente 4. |
@@ -269,10 +276,14 @@ neutro (11), grises, tinta, papel y un color de marca.
 | PGM de Netpbm | P2 o P5, 8 o 16 bits | — |
 | `.npy` de NumPy | formato 1.0–3.0, 2-D, orden C o Fortran; float16/32/64, enteros, bool; cualquier orden de bytes | — |
 | JSON | `{"values": [[…], …]}` o una lista de filas; `null` = sin dato | `{"points": [[x, y, v], …]}` o `{"x": […], "y": […], "value": […]}` |
+| Rejilla ASCII de Esri `.asc` | ArcGIS, QGIS, GDAL, GRASS: relieve y clima, con `nodata_value` | — |
+| Matrix Market `.mtx` | SciPy, Julia, MATLAB, SuiteSparse: dispersa o densa, real, entera o de patrón, general o simétrica | — |
+| FITS `.fits` | astronomía y misiones espaciales: la primera imagen 2-D, entera o de coma flotante, con `BSCALE`, `BZERO` y `BLANK` | — |
 
 La ruta de entrada es relativa a la carpeta del manifiesto y no puede salir de ella; `record` rellena su SHA-256. Los ficheros
 son solo datos: no se evalúa nada, se rechazan las matrices de objetos, los tamaños tienen límite (64 MiB, 4096 × 4096
-celdas, 200 000 puntos) y cada rechazo dice el motivo. Los lectores coinciden con NumPy y Pillow en los mismos ficheros (se
+celdas, 200 000 puntos) y cada rechazo dice el motivo. Un `.dat` o un `.xyz` se lee como CSV. Lo que un fichero no deja
+claro se rechaza en vez de adivinarlo: una matriz compleja, un cubo de imágenes, una entrada repetida. Los lectores coinciden con NumPy y Pillow en los mismos ficheros (se
 prueba cuando están instalados).
 
 `data.field` dibuja una rejilla por valor, por sombreado o por ambos (`mode`), con curvas de nivel (`contours` o `interval`), el
@@ -280,6 +291,77 @@ rango de color de los datos o de `range`, y tramado opcional entre tonos de la p
 dispersas por interpolación lineal sobre Delaunay (`linear`) o por la muestra más cercana (`nearest`); los píxeles fuera del
 casco convexo no tienen valor y quedan transparentes salvo que se dé `nodata_ramp`. Listas completas de parámetros:
 `python -m exactfig list`.
+
+## Tablas, registros y medidas
+
+`data.table` dibuja una tabla de registros: un CSV con cabecera o JSON Lines (`.jsonl`, `.ndjson`), un objeto por línea, que es
+lo que escriben casi todos los servidores, sensores y programas de experimentos. La receta dice qué registros cuentan, cómo
+agruparlos y qué tiene que cumplirse:
+
+| Parámetro | Qué hace |
+|---|---|
+| `where` | se queda con los registros que cumplen todas las condiciones: `status>=500; host=db1; time>=2026-03-01; path~login` (`~` es «contiene») |
+| `x` | una columna de números o de fechas ISO 8601; vacío = el número del registro |
+| `y`, `by` | una serie por columna de `y`, o una por cada valor de la columna `by` (8 como mucho) |
+| `bin`, `agg` | agrupa los registros en intervalos de x (segundos, si son fechas) y dibuja de cada uno el recuento, la suma, la media, el mínimo o el máximo (`count`, `sum`, `mean`, `min`, `max`) |
+| `mark`, `scale`, `limits` | línea, escalones, barras o puntos; escala lineal o logarítmica; líneas discontinuas en los valores que se den |
+| `claims` | lo que tiene que cumplirse en los valores dibujados; si no, no se dibuja nada: `max(ms)<=250; count(errors)>=3; rows=1440` |
+
+```json
+{"generator": "data.table", "seed": "requests", "palette": "sci", "size": [720, 280],
+ "input": {"path": "data/requests.jsonl", "format": "jsonl"},
+ "params": {"where": "status=200", "x": "time", "y": "ms", "by": "path", "bin": 600, "agg": "mean",
+            "limits": "100", "claims": "max(/login)<=100; max(/api)<=100", "text_size": 2},
+ "output": "latency.png"}
+```
+
+Las condiciones forman parte de la receta, así que el hash de la figura y su texto alternativo dicen qué registros se dejaron
+fuera y cuántos. Una afirmación falsa se rechaza con el valor que la contradice. Las afirmaciones se leen sobre los valores
+*dibujados* (aquí, las medias), no sobre los registros sueltos. Por eso una receta sirve también de prueba automática: `render`
+termina con código 2 cuando los datos ya no sostienen la figura.
+
+## Los bytes de un fichero
+
+`data.bytes` (`"format": "raw"`) dibuja cualquier fichero, una celda por byte, en filas o sobre una curva de Hilbert: sus
+valores, su clase (cero, control, imprimible, alto, 0xff) o, con `color_by: "repeat"`, los bloques de `block` bytes que salen
+más de una vez. Antes de dibujar calcula los datos que la receta puede afirmar: `size`, `distinct`, `blocks`, `repeats`,
+`entropy` (bits por byte) y `chi2` (el estadístico de Pearson frente a 256 valores igual de probables).
+
+```json
+{"generator": "data.bytes", "seed": "aes-ecb", "palette": "sci", "size": [256, 256],
+ "input": {"path": "data/aes-ecb.bin", "format": "raw"},
+ "params": {"color_by": "repeat", "order": "rows", "ramp": "cat", "claims": "size=16384; repeats>900"}}
+```
+
+Describe bytes y no prueba nada sobre la fortaleza de un cifrado: los datos comprimidos también tienen mucha entropía.
+
+## Programas, flujos y otros formatos
+
+**Desde cualquier programa, línea a línea.** `exactfig stream` lee JSON Lines por la entrada estándar y contesta a cada línea con
+otra en cuanto esa figura está escrita, así que puede manejarlo una simulación, un sensor o un guion en cualquier lenguaje. Una
+línea es una receta, o `{"name", "recipe", "data"}`, donde `data` es el texto del fichero de entrada: se escribe junto a la figura
+y queda fijado por su SHA-256, como cualquier otro.
+
+```sh
+printf '%s\n' '{"name": "t0", "recipe": {"generator": "data.field", "seed": 0, "palette": "sci", "size": [64, 64], "input": {"format": "csv"}}, "data": "1 2 3\n4 5 6\n"}' | python -m exactfig stream --out-dir out
+```
+
+Una línea que falla contesta `"ok": false` con el motivo y el flujo sigue; el código de salida es 1 si falló alguna.
+
+**Hacia otros programas.** `exactfig export RECETA.json --out FICHERO` escribe los píxeles exactos, nunca una copia reescalada:
+
+| Extensión | Para |
+|---|---|
+| `.csv` | el índice de paleta de cada píxel y los colores en comentarios: hojas de cálculo, R, Julia, gnuplot; exactfig lo vuelve a leer |
+| `.npy` | los mismos índices como matriz int16 de NumPy |
+| `.ppm` | RGB de 8 bits: ImageMagick, GIMP, OpenCV (sin transparencia: una figura transparente se rechaza) |
+| `.txt` | un carácter por píxel y una leyenda: un terminal, un correo |
+| `.tex` | rectángulos de TikZ, para un documento LaTeX sin fichero de imagen |
+
+**Un solo fichero que se prueba a sí mismo.** `exactfig bundle RECETA.json --out figura.pyz` empaqueta la receta, sus datos y solo la
+parte de exactfig que necesita esa figura. Quien tenga Python 3.10 o posterior ejecuta `python figura.pyz CARPETA`, sin instalar
+nada: vuelve a dibujar la figura, la compara con el hash apuntado y la escribe. La misma receta da el mismo paquete, byte a byte,
+desde Python o desde Rust.
 
 ## Catálogos de patrones
 
@@ -422,6 +504,11 @@ que cae en la torsión o en 2E, un punto fuera de la curva o un testigo que falt
 demuestra una cota inferior. La torsión y el criterio de duplicación están demostrados en Lean 4 en
 [congruent-number-curves-lean](https://github.com/joelcanary/congruent-number-curves-lean). `rank`, `curves` y
 `squarefree` atan la receta al fichero.
+
+Con `exact: true` la figura afirma el rango. exactfig calcula el rango de 2-Selmer de la curva con un 2-descenso completo (las
+matrices de Monsky sobre F₂), que acota el rango por arriba, y solo dibuja la curva si los puntos llegan a esa cota. En los 915
+n sin cuadrados menores que 1500 se comparó esa cota con PARI/GP 2.19 (`ellrank`): coinciden en todas las curvas. En 779 es igual
+al rango que demuestra PARI; en las demás los puntos no pueden alcanzarla y la figura se rechaza.
 
 **`data.pratt`** lee un certificado de primalidad de Pratt (`"format": "pratt"`): un primo por línea, `p g q1^e1 q2^e2 …`,
 un testigo g y la factorización de p − 1; la primera línea es el primo que se prueba y cada factor mayor que 2 tiene su
@@ -730,13 +817,13 @@ una máquina en segundos. Las rutas con espacios y tildes funcionan; la consola 
 mensajes. exactfig nunca usa la red.
 
 **Cómo se prueba.** [`tests/misuse_bench.py`](tests/misuse_bench.py) lanza la línea de comandos, un proceso por caso, con
-más de 110 errores que un usuario puede cometer de verdad (codificaciones equivocadas, ficheros truncados y corruptos,
+150 errores que un usuario puede cometer de verdad (codificaciones equivocadas, ficheros truncados y corruptos,
 tamaños absurdos, rutas que intentan salir de su carpeta, manifiestos rotos, FFmpeg ausente…) y falla si algún caso acaba
 en traceback, se cuelga, sale bien cuando no debía o se rechaza sin mensaje. Corre con la batería de tests.
 
 ## Límites
 
-- **Velocidad.** Python puro: un campo de 256 × 256 tarda de uno a dos segundos; las animaciones de la galería, de segundos a un
+- **Velocidad.** El paquete de Python: un campo de 256 × 256 tarda de uno a dos segundos; las animaciones de la galería, de segundos a un
   minuto. Los tamaños tienen límite (2048 px por lado en figuras de datos; 1000 fotogramas y 64 millones de píxeles por
   animación).
 - **La compresión PNG y GIF** puede cambiar entre implementaciones; `verify` compara píxeles decodificados y los bytes del
@@ -749,20 +836,20 @@ en traceback, se cuelga, sale bien cuando no debía o se rechaza sin mensaje. Co
 ```
 exactfig/
   fmath.py       funciones trascendentes portables (algoritmos de fdlibm, solo operaciones básicas IEEE 754)
-  data/          io (lectores de todos los formatos de entrada: rejillas, puntos, imágenes, catálogos, coloraciones,
-                 instancias, triángulos, b-files, certificados de Pratt, pruebas LRAT, circuitos), field (muestreo,
-                 sombreado, marching squares), scatter (Delaunay exacto)
+  data/          io (qué lector toma cada formato), readers/ (un módulo por familia: rejillas, ciencia, imágenes, tableros,
+                 instancias, números, lógica, tablas, registros), exact (fracciones exactas), values (condiciones y
+                 afirmaciones), field (muestreo, sombreado, marching squares), scatter (Delaunay exacto)
   pixel/         pxmath (tramado, ruido, Worley, autómatas, fractales, Bézier, Bresenham, SDF, disco de Poisson), paletas
-                 (OKLab), cuantización con paleta bloqueada, lienzo de índices, escritores y lectores PNG, SVG y GIF/APNG
+                 (OKLab), cuantización con paleta bloqueada, lienzo de índices, escritores y lectores PNG, SVG y GIF/APNG, export
   forge/         generadores: datavis (data.field, data.scatter, data.image), catalog, coloring, refutation, instances,
-                 sequence, bits, triangle, pratt, circuit, circuit_refutation, sandpile (los data.* que comprueban antes de
+                 sequence, bits, triangle, rank, descent, pratt, table, rawbytes, circuit, circuit_refutation, sandpile (los data.* que comprueban antes de
                  dibujar), motion (anim.*), mathviz (math.*), annotate (draw.annotate), tiles, flora, skies, icons, sprites;
                  describe (el texto alternativo exacto de cada figura)
   music/         sucesiones, armonía (Viterbi), conducción de voces, compositor, escritor de MIDI estándar
-  provenance/    record, verify, esquema JSON del manifiesto, crate (exportación a RO-Crate)
+  provenance/    record, verify, esquema JSON del manifiesto, crate (exportación a RO-Crate), bundle (.pyz)
   registry.py    los generadores, sus versiones y sus esquemas cerrados de parámetros
   render.py      receta → forma normal → salida
-  cli.py         la línea de órdenes; selftest.py la prueba de la máquina; rng.py el generador con semilla
+  cli.py         la línea de órdenes; stream.py recetas por una tubería; selftest.py la prueba de la máquina; rng.py el generador con semilla
 lean/            demostraciones y programas Lean 4 cuyas salidas exactfig dibuja y contrasta
 examples/        recetas y el código que hace los conjuntos de datos de ejemplo
 gallery/         las salidas apuntadas, sus datos y manifest.json
@@ -783,7 +870,7 @@ de GIF y APNG, LZW incluido: 300 animaciones aleatorias dan los bytes GIF y los 
 fabricados o dañados, los mismos fotogramas o el mismo error), `palette` (OKLab en los dos
 sentidos, las tres paletas incluidas reconstruidas hasta el hexadecimal, el color más cercano: 2.320 casos), y `pxmath` y
 `canvas` (ruido, Worley, autómatas, fractales, curvas, tramado, disco de Poisson, todas las primitivas de dibujo, el
-sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Cuarenta y dos
+sombreado y el contorno: 4.203 casos, entre ellos 120 dibujos al azar comparados píxel a píxel). Cuarenta y cuatro
 generadores ya van de la receta al PNG, al GIF o al MIDI: `render` con los esquemas cerrados de `registry`, los ocho de `forge.*`
 (baldosas de piedra, terreno y cueva, bichos, gemas, árboles, cielos, Julia), seis de `math.*` (`domain`, `logistic`,
 `ulam`, `modmult`, `fourier`, y `sandpile` con el orden exacto de su grupo, sobre enteros de cualquier tamaño de
@@ -806,21 +893,23 @@ afirmación), `data.circuit_refutation` (una prueba LRAT de que ningún circuito
 función, comprobada igual contra la fórmula de la afirmación), `data.bounds` (una tabla de valores exactos y cotas
 sobre enteros de cualquier tamaño, comprobada en orden, simetría y las casillas que cita un pie), `data.enclosures`
 (bolas certificadas |z − c| ≤ r en fracciones exactas, comprobadas: que excluyen el 0 por las cifras declaradas, y
-contra las cotas y los valores publicados que cita un pie), los lectores de `dataio` (CSV, PGM, NPY y JSON, secuencias de rejillas, tableros, cajas, b-files, triángulos,
+contra las cotas y los valores publicados que cita un pie), `data.table` (tablas y registros: condiciones, intervalos de
+tiempo, afirmaciones) y `data.bytes` (los bytes de cualquier fichero, sus bloques repetidos y su entropía), con el rango exacto
+de `data.rank` por 2-descenso (3.061 valores de n comparados), los lectores de `dataio` (CSV, PGM, NPY y JSON, secuencias de rejillas, tableros, cajas, b-files, triángulos,
 coloraciones, puntos de curvas, certificados de Pratt, catálogos de patrones, imágenes PNG y PPM, máscaras de
-instancias, circuitos, pruebas LRAT, tablas de cotas y bolas certificadas, a los mismos valores y con los mismos mensajes: 2.490 ficheros al azar o dañados) y la triangulación de Delaunay exacta de `scatter`, `draw.annotate` con `compose`, que apila cualquiera de
+instancias, circuitos, pruebas LRAT, tablas de cotas, bolas certificadas, tablas y JSON Lines, rejillas de Esri, Matrix Market y FITS, a los mismos valores y con los mismos mensajes: 3.360 ficheros al azar o dañados) y la triangulación de Delaunay exacta de `scatter`, `draw.annotate` con `compose`, que apila cualquiera de
 ellos en capas, y siete animaciones, `anim.life`, `anim.wave`, `anim.lorenz`, `anim.diffuse`, `anim.epicycles`,
 `anim.frames` (rejillas calculadas fuera, por Lean por ejemplo) y `anim.dependent3d`, escritas en GIF (los mismos bytes que Python) o APNG,
 y `music.piece` (sus 57 fuentes, la armonía de Viterbi, la conducción de voces y el fichero MIDI estándar, los mismos
-bytes que Python). Sus 68 piezas de la galería dan los píxeles o los bytes del manifiesto, y 6.625 recetas al azar,
+bytes que Python). Sus 73 piezas de la galería dan los píxeles o los bytes del manifiesto, y 7.231 recetas al azar,
 más de un tercio de ellas inválidas a propósito, dan los mismos píxeles o bytes o el mismo mensaje de error que Python.
 Cada figura sale además con su texto alternativo exacto (`forge::describe`, con las comprobaciones que pasaron sus
-datos), y las 2.236 recetas de esos fixtures que dibujan dan el texto de Python carácter a carácter. Una imagen
-cuyo `output` acaba en `.svg` se escribe como la escribe Python, con ese texto y la procedencia dentro: las 1.859
+datos), y las 2.435 recetas de esos fixtures que dibujan dan el texto de Python carácter a carácter. Una imagen
+cuyo `output` acaba en `.svg` se escribe como la escribe Python, con ese texto y la procedencia dentro: las 2.058
 recetas de imagen de esos fixtures dan el fichero de Python byte a byte, y el lector da la respuesta o el rechazo de
 Python en 1.309 ficheros buenos y alterados. Los manifiestos se graban y se verifican como los graba y los verifica
 Python (las mismas entradas, los mismos informes), y `cargo build --release` da un programa `exactfig` con todas las
-órdenes del de Python y la misma salida: 57 líneas de órdenes comparadas (salida, errores, código de salida y los
+órdenes del de Python y la misma salida: 87 líneas de órdenes comparadas (salida, errores, código de salida y los
 ficheros que escriben), y la galería grabada por cualquiera de los dos pasa el `verify --strict` del otro. En las 68 figuras de la galería, el programa de Rust va de 5,9 a 41 veces más
 rápido que Python, unas 12 veces en la figura mediana. Es la orden `exactfig render` entera para cada figura, arranque
 incluido, el mejor de tres intentos en el mismo ordenador, medido en diciembre de 2026: las animaciones largas son las

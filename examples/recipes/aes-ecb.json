@@ -1,0 +1,1 @@
+{"generator": "data.bytes", "seed": "aes-ecb", "palette": "sci", "size": [256, 256], "input": {"path": "data/aes-ecb.bin", "format": "raw"}, "params": {"color_by": "repeat", "order": "rows", "ramp": "cat", "claims": "size=16384; repeats>900"}, "output": "aes-ecb.png"}

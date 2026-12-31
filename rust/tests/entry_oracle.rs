@@ -57,9 +57,9 @@ fn entries_match_python() {
         }
         n += 1;
     }
-    assert_eq!(n, 2236);
+    assert_eq!(n, 2435);
     assert!(
-        pngs < 2000,
+        pngs < 2200,
         "{pngs} PNG files: the GIF and MIDI ones must be compared whole"
     );
     assert!(with_inputs > 500, "only {with_inputs} entries read a file");

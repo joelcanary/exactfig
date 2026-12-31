@@ -27,7 +27,7 @@ from exactfig.forge import rank as R  # noqa: E402
 
 
 def params(**kw):
-    p = {"curves": 0, "rank": 0, "squarefree": True, "max_prime": 1000}
+    p = {"curves": 0, "rank": 0, "squarefree": True, "exact": False, "max_prime": 1000}
     p.update(kw)
     return p
 

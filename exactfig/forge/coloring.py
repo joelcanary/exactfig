@@ -24,8 +24,8 @@ from __future__ import annotations
 
 import re
 
+from ..data.exact import ascii_int
 from ..pixel.canvas import Canvas
-from .sequence import ascii_int
 
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 MAX_CHECK_WORK = 10 ** 8           # steps of the progression and sum checks, for the whole file (about a minute of Python)

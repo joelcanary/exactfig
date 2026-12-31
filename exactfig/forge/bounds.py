@@ -21,51 +21,12 @@ table reads without the colours, and a legend names the kinds that occur.
 """
 from __future__ import annotations
 
-import re
-
+from ..data.exact import parse_cell, shown
 from ..pixel.canvas import Canvas
 from .annotate import FONT, _text, text_width
 
 KINDS = ("lower", "exact", "range", "upper")          # their order along the ramp
 NAMES = {"exact": "EXACT", "lower": "LOWER BOUND", "upper": "UPPER BOUND", "range": "RANGE", "unknown": "UNKNOWN"}
-MAX_DIGITS = 4000
-_CELL = re.compile(r"(?P<exact>-?[0-9]+)|(?P<op>>=|<=|>|<) ?(?P<b>-?[0-9]+)|(?P<lo>-?[0-9]+) ?\.\. ?(?P<hi>-?[0-9]+)"
-                   r"|(?P<q>\?)")                # ASCII digits: \d and int() take those of every script
-
-
-def _shown(s: str) -> str:
-    """`s` as ascii() writes it, without the quotes: plain text stays as it is, a control character is escaped."""
-    return ascii(s)[1:-1]
-
-
-def parse_cell(tok: str):
-    """One cell: None (empty or `-`), or (text, lo, hi), the integers lo ≤ x ≤ hi it allows, None for an open end.
-    `9` is exact; `>170` allows 171 and up, `>=171` too; `<46` and `<=45` allow up to 45; `43..46` is a range; `?` is
-    unknown. `≥`, `≤` are read as `>=`, `<=`; one space may follow the sign or surround `..`, no other. Digits
-    are ASCII."""
-    t = tok.strip().replace("≥", ">=").replace("≤", "<=")
-    if t in ("", "-"):
-        return None
-    if len(t) > MAX_DIGITS + 4:
-        raise ValueError(f"a cell of more than {MAX_DIGITS} digits")
-    m = _CELL.fullmatch(t)
-    if not m:
-        raise ValueError(f"cell {ascii(tok)} is not an integer, a bound (>n, >=n, <n, <=n), a range a..b, ? or -")
-    t = t.replace(" ", "")                     # the text drawn: `> 170` is shown as `>170`
-    if m["exact"]:
-        v = int(m["exact"])
-        return (t, v, v)
-    if m["op"]:
-        b = int(m["b"])
-        return (t,) + {">": (b + 1, None), ">=": (b, None), "<": (None, b - 1), "<=": (None, b)}[m["op"]]
-    if m["lo"]:
-        lo, hi = int(m["lo"]), int(m["hi"])
-        if lo > hi:
-            raise ValueError(f"the range {t} is empty")
-        return (t, lo, hi)
-    return (t, None, None)
-
-
 def kind(cell) -> str:
     _, lo, hi = cell
     if lo is None and hi is None:
@@ -111,7 +72,7 @@ def check(tab, p) -> dict:
         # SS), which the font would draw wider than the label was measured
         bad = sorted({ch for ch in lab if not (ch.isascii() and ch.upper() in FONT)})
         if bad:
-            raise ValueError(f"label {ascii(lab)}: the 3×5 font has no {' '.join(map(_shown, bad))} (letters, digits "
+            raise ValueError(f"label {ascii(lab)}: the 3×5 font has no {' '.join(map(shown, bad))} (letters, digits "
                              f"and . , : - + / ( ) = % ' ! ? < > _ * # only)")
     counts = {k: 0 for k in NAMES}
     for _, cells in rows:
@@ -149,7 +110,7 @@ def check(tab, p) -> dict:
         ri = next((i for i, (lab, _) in enumerate(rows) if lab == r), None)
         cj = next((j for j, lab in enumerate(cols) if lab == c), None)
         if ri is None or cj is None:
-            raise ValueError(f"claim {_shown(r)},{_shown(c)}: the table has no {'row' if ri is None else 'column'} "
+            raise ValueError(f"claim {shown(r)},{shown(c)}: the table has no {'row' if ri is None else 'column'} "
                              f"{ascii(r if ri is None else c)}")
         got = rows[ri][1][cj]
         if got is None or got[1:] != want[1:]:

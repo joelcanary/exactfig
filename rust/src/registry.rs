@@ -4,6 +4,7 @@
 //! range, with the same messages as Python. A generator that exists in Python but is not ported yet is refused by name.
 
 use crate::canvas::Canvas;
+use crate::dataio::values::unshown;
 use crate::dataio::Data;
 use crate::forge;
 use crate::forge::motion::Frames;
@@ -41,6 +42,8 @@ pub enum Kind {
     Float,
     Str,
     Text,
+    /// one line of any language (`text` is ASCII)
+    Words,
     Bool,
     StrList,
     Pair,
@@ -56,6 +59,7 @@ impl Kind {
             Kind::Float => "float",
             Kind::Str => "str",
             Kind::Text => "text",
+            Kind::Words => "words",
             Kind::Bool => "bool",
             Kind::StrList => "strlist",
             Kind::Pair => "pair",
@@ -119,6 +123,12 @@ impl P {
             hi: None,
             choices: vec![],
             maxlen,
+        }
+    }
+    pub fn words(default: &str, maxlen: usize) -> P {
+        P {
+            kind: Kind::Words,
+            ..P::text(default, maxlen)
         }
     }
     pub fn boolean(default: bool) -> P {
@@ -225,6 +235,7 @@ impl P {
             Kind::Float => self.number_in_range(v),
             Kind::Str => matches!(v, Json::Str(s) if self.choices.is_empty() || self.choices.contains(&s.as_str())),
             Kind::Text => matches!(v, Json::Str(s) if s.chars().count() <= self.maxlen && s.is_ascii()),
+            Kind::Words => matches!(v, Json::Str(s) if s.chars().count() <= self.maxlen && !s.contains(unshown)),
             Kind::Bool => matches!(v, Json::Bool(_)),
             Kind::StrList => match v {
                 Json::Arr(xs) => {
@@ -560,7 +571,7 @@ fn data_params() -> Vec<(&'static str, P)> {
 /// Every generator ported so far.
 /// The generators in the order Python registers them (`registry.all_generators()`): what `list` and the message for an
 /// unknown generator show.
-pub const ORDER: [&str; 42] = [
+pub const ORDER: [&str; 44] = [
     "forge.tile.stone",
     "forge.tile.terrain",
     "forge.tile.cave",
@@ -595,6 +606,8 @@ pub const ORDER: [&str; 42] = [
     "data.circuit_refutation",
     "data.refutation",
     "data.sequence",
+    "data.table",
+    "data.bytes",
     "data.bits",
     "data.bounds",
     "data.enclosures",
@@ -785,7 +798,7 @@ fn all_unordered() -> Vec<Generator> {
             version: "1",
             kind: "image",
             summary: "enhanced phase portrait of a complex function (Wegert)",
-            modules: &["pixel", "forge/mathviz.py", "data"],
+            modules: &["pixel", "data", "forge/mathviz.py"],
             params: vec![
                 (
                     "function",
@@ -806,7 +819,7 @@ fn all_unordered() -> Vec<Generator> {
             version: "1",
             kind: "image",
             summary: "bifurcation diagram of the logistic map",
-            modules: &["pixel", "forge/mathviz.py", "data"],
+            modules: &["pixel", "data", "forge/mathviz.py"],
             params: vec![
                 ("r", P::pair(Some((2.8, 4.0)), 0.0, 4.0)),
                 ("x", P::pair(Some((0.0, 1.0)), 0.0, 1.0)),
@@ -825,7 +838,7 @@ fn all_unordered() -> Vec<Generator> {
             version: "1",
             kind: "image",
             summary: "the Ulam spiral: primes, or residues mod m",
-            modules: &["pixel", "forge/mathviz.py"],
+            modules: &["pixel", "data", "forge/mathviz.py"],
             params: vec![
                 ("mode", P::str("primes", &["primes", "residue"])),
                 ("modulus", P::int(6, 2, 64)),
@@ -841,7 +854,7 @@ fn all_unordered() -> Vec<Generator> {
             version: "1",
             kind: "image",
             summary: "chords j → k·j mod n on a circle (cardioid, nephroid, …)",
-            modules: &["pixel", "forge/mathviz.py"],
+            modules: &["pixel", "data", "forge/mathviz.py"],
             params: vec![
                 ("n", P::int(200, 2, 5000)),
                 ("k", P::float(2.0, 0.0, 1000.0)),
@@ -858,7 +871,7 @@ fn all_unordered() -> Vec<Generator> {
             version: "1",
             kind: "image",
             summary: "Fourier partial sums of a square, sawtooth or triangle wave (Gibbs phenomenon)",
-            modules: &["pixel", "forge/mathviz.py"],
+            modules: &["pixel", "data", "forge/mathviz.py"],
             params: vec![
                 ("wave", P::str("square", &["square", "sawtooth", "triangle"])),
                 ("orders", P::text("1,3,9,27", 64)),
@@ -890,7 +903,7 @@ fn all_unordered() -> Vec<Generator> {
             name: "data.field",
             version: "1",
             kind: "image",
-            summary: "a gridded data field (CSV, PGM, NPY, JSON): colour scale, hill-shading, iso-lines",
+            summary: "a grid of values: colour scale, hill-shading, iso-lines",
             modules: &["pixel", "data", "forge/datavis.py"],
             params: data_params()
                 .into_iter()
@@ -942,7 +955,7 @@ fn all_unordered() -> Vec<Generator> {
             version: "1",
             kind: "image",
             summary: "a catalogue of cell patterns as a mosaic, checked first (still life / oscillator, population, count)",
-            modules: &["pixel", "data", "forge/catalog.py", "forge/motion.py"],
+            modules: &["pixel", "data", "forge/catalog.py", "forge/annotate.py", "forge/motion.py"],
             params: vec![
                 ("rule", P::text("B3/S23", 24)),
                 ("check", P::str("still", &["still", "oscillator", "ship", "none"])),
@@ -1058,12 +1071,13 @@ fn all_unordered() -> Vec<Generator> {
             name: "data.rank",
             version: "1",
             kind: "image",
-            summary: "rank lower bounds for y² = x³ − n²x, checked first: points on the curve, every combination with the torsion outside 2E (a sign or a prime as witness)",
-            modules: &["pixel", "data", "forge/rank.py", "forge/annotate.py"],
+            summary: "rank lower bounds (or exact ranks) for y² = x³ − n²x, checked first: points on the curve, every combination with the torsion outside 2E (a sign or a prime as witness), and the upper bound by 2-descent",
+            modules: &["pixel", "data", "forge/rank.py", "forge/annotate.py", "forge/descent.py", "forge/triangle.py"],
             params: vec![
                 ("rank", P::int(0, 0, 8)),
                 ("curves", P::int(0, 0, 64)),
                 ("squarefree", P::boolean(true)),
+                ("exact", P::boolean(false)),
                 ("max_prime", P::int(1000, 3, 100_000)),
                 ("text_size", P::int(2, 1, 4)),
                 ("legend", P::boolean(true)),
@@ -1075,6 +1089,60 @@ fn all_unordered() -> Vec<Generator> {
             size: (320, 320),
             max_size: 2048,
             draw: Draw::Data("curves", forge::rank::rank),
+        },
+        Generator {
+            name: "data.table",
+            version: "1",
+            kind: "image",
+            summary: "a chart of a table (measurements, logs): filtered, grouped in time, compared, its claims checked first",
+            modules: &["pixel", "data", "forge/table.py", "forge/annotate.py"],
+            params: vec![
+                ("where", P::words("", 2000)),
+                ("x", P::words("", 64)),
+                ("y", P::words("", 1000)),
+                ("by", P::words("", 64)),
+                ("bin", P::float(0.0, 0.0, 1e15)),
+                ("agg", P::str("mean", &["count", "sum", "mean", "min", "max"])),
+                ("mark", P::str("line", &["line", "steps", "bars", "points"])),
+                ("scale", P::str("linear", &["linear", "log"])),
+                ("limits", P::text("", 400)),
+                ("claims", P::words("", 4000)),
+                ("marker", P::int(1, 0, 8)),
+                ("legend", P::boolean(true)),
+                ("grid", P::boolean(true)),
+                ("text_size", P::int(1, 1, 8)),
+                ("ramp", P::str("cat", &DATA_RAMPS)),
+                ("limit_ramp", P::str("mark", &DATA_RAMPS)),
+                ("axis_ramp", P::str("grey", &DATA_RAMPS)),
+                ("text_ramp", P::str("ink", &DATA_RAMPS)),
+                ("background", P::str("", &BG_RAMPS)),
+            ],
+            size: (480, 240),
+            max_size: 2048,
+            draw: Draw::Data("table", forge::table::table),
+        },
+        Generator {
+            name: "data.bytes",
+            version: "1",
+            kind: "image",
+            summary: "the bytes of any file (a cipher text, firmware, a capture): value, class or repeated blocks, with its entropy",
+            modules: &["pixel", "data", "forge/rawbytes.py"],
+            params: vec![
+                ("color_by", P::str("value", &["value", "class", "repeat"])),
+                ("order", P::str("hilbert", &["hilbert", "rows"])),
+                ("offset", P::int(0, 0, 1_000_000_000)),
+                ("length", P::int(0, 0, 1_000_000_000)),
+                ("block", P::int(16, 1, 4096)),
+                ("columns", P::int(0, 0, 2048)),
+                ("cell", P::int(0, 0, 64)),
+                ("claims", P::text("", 1000)),
+                ("ramp", P::str("seq", &DATA_RAMPS)),
+                ("plain_ramp", P::str("grey", &DATA_RAMPS)),
+                ("background", P::str("", &BG_RAMPS)),
+            ],
+            size: (256, 256),
+            max_size: 2048,
+            draw: Draw::Data("bytes", forge::rawbytes::rawbytes),
         },
         Generator {
             name: "data.circuit",
@@ -1233,7 +1301,7 @@ fn all_unordered() -> Vec<Generator> {
             version: "1",
             kind: "image",
             summary: "certified enclosures (interval arithmetic) on a log10 axis, each ball checked exactly to exclude 0, with the bounds and published values it is quoted with",
-            modules: &["pixel", "data", "forge/enclosures.py", "forge/annotate.py", "forge/sequence.py"],
+            modules: &["pixel", "data", "forge/enclosures.py", "forge/annotate.py"],
             params: vec![
                 ("rows", P::int(0, 0, 256)),
                 ("min_digits", P::int(0, 0, 10000)),
@@ -1255,26 +1323,10 @@ fn all_unordered() -> Vec<Generator> {
             version: "1",
             kind: "image",
             summary: "boxes of cubes in which every cube has at most k of its 26 neighbours (on the 3D torus or in the box), checked first, drawn in isometric view",
-            modules: &["pixel", "data", "forge/dependent3d.py", "forge/motion.py"],
-            params: vec![
-                ("k", P::int(4, 0, 26)),
-                ("topology", P::str("torus", &["torus", "plane"])),
-                ("population", P::int(0, 0, 1_000_000)),
-                ("count", P::int(0, 0, 100_000)),
-                ("distinct", P::boolean(true)),
-                ("repeat", P::int(1, 1, 4)),
-                ("explode", P::int(0, 0, 4)),
-                ("padding", P::int(2, 0, 64)),
-                ("max_unit", P::int(0, 0, 64)),
-                ("color_by", P::str("height", &["height", "one"])),
-                ("ramp", P::str("seq", &DATA_RAMPS)),
-                ("tone", P::float(0.6, 0.0, 1.0)),
-                ("edge_ramp", P::str("ink", &DATA_RAMPS)),
-                ("floor", P::boolean(true)),
-                ("frame_ramp", P::str("grey", &DATA_RAMPS)),
-                ("background", P::str("ink", &nodata_ramps())),
+            modules: &["pixel", "data", "forge/dependent.py", "forge/dependent3d.py", "forge/annotate.py", "forge/motion.py"],
+            params: box_params(vec![
                 ("columns", P::int(0, 0, 1000)),
-            ],
+            ]),
             size: (256, 256),
             max_size: 2048,
             draw: Draw::Data("boxes", forge::dependent3d::dependent3d),
@@ -1284,30 +1336,14 @@ fn all_unordered() -> Vec<Generator> {
             version: "1",
             kind: "animation",
             summary: "one box of a 3D k-dependent set (checked first) turning by quarter turns, built layer by layer",
-            modules: &["pixel", "data", "forge/dependent3d.py", "forge/motion.py"],
-            params: vec![
-                ("k", P::int(4, 0, 26)),
-                ("topology", P::str("torus", &["torus", "plane"])),
-                ("population", P::int(0, 0, 1_000_000)),
-                ("count", P::int(0, 0, 100_000)),
-                ("distinct", P::boolean(true)),
-                ("repeat", P::int(1, 1, 4)),
-                ("explode", P::int(0, 0, 4)),
-                ("padding", P::int(2, 0, 64)),
-                ("max_unit", P::int(0, 0, 64)),
-                ("color_by", P::str("height", &["height", "one"])),
-                ("ramp", P::str("seq", &DATA_RAMPS)),
-                ("tone", P::float(0.6, 0.0, 1.0)),
-                ("edge_ramp", P::str("ink", &DATA_RAMPS)),
-                ("floor", P::boolean(true)),
-                ("frame_ramp", P::str("grey", &DATA_RAMPS)),
-                ("background", P::str("ink", &nodata_ramps())),
+            modules: &["pixel", "data", "forge/dependent.py", "forge/dependent3d.py", "forge/annotate.py", "forge/motion.py"],
+            params: box_params(vec![
                 ("box", P::int(1, 1, 100_000)),
                 ("turns", P::int(4, 1, 4)),
                 ("build", P::boolean(true)),
                 ("hold", P::int(8, 1, 100)),
                 ("delay", P::int(120, 20, 5000)),
-            ],
+            ]),
             size: (256, 256),
             max_size: 1024,
             draw: Draw::AnimData("boxes", forge::dependent3d::spin3d),
@@ -1317,7 +1353,7 @@ fn all_unordered() -> Vec<Generator> {
             version: "1",
             kind: "animation",
             summary: "Life-like cellular automata, any B/S rule, coloured by age",
-            modules: &["pixel", "forge/motion.py", "data"],
+            modules: &["pixel", "data", "forge/annotate.py", "forge/motion.py"],
             params: vec![
                 ("rule", P::text("B3/S23", 24)),
                 (
@@ -1346,7 +1382,7 @@ fn all_unordered() -> Vec<Generator> {
             version: "1",
             kind: "animation",
             summary: "the 2-D wave equation (leapfrog): slits, diffraction, interference",
-            modules: &["pixel", "forge/motion.py", "data"],
+            modules: &["pixel", "data", "forge/annotate.py", "forge/motion.py"],
             params: vec![
                 (
                     "scene",
@@ -1373,7 +1409,7 @@ fn all_unordered() -> Vec<Generator> {
             version: "1",
             kind: "animation",
             summary: "the Lorenz attractor by Runge-Kutta 4, drawn as a fading trail",
-            modules: &["pixel", "forge/motion.py", "data"],
+            modules: &["pixel", "data", "forge/annotate.py", "forge/motion.py"],
             params: vec![
                 ("sigma", P::float(10.0, 0.0, 100.0)),
                 ("rho", P::float(28.0, 0.0, 200.0)),
@@ -1400,7 +1436,7 @@ fn all_unordered() -> Vec<Generator> {
             version: "1",
             kind: "animation",
             summary: "the heat equation run on a data grid: its own diffusion, frame by frame",
-            modules: &["pixel", "forge/motion.py", "data"],
+            modules: &["pixel", "data", "forge/annotate.py", "forge/motion.py"],
             params: vec![
                 ("alpha", P::float(0.2, 0.0, 0.25)),
                 ("frames", P::int(40, 1, 1000)),
@@ -1418,7 +1454,7 @@ fn all_unordered() -> Vec<Generator> {
             version: "1",
             kind: "animation",
             summary: "a closed curve drawn by epicycles: its discrete Fourier transform, term by term",
-            modules: &["pixel", "forge/motion.py"],
+            modules: &["pixel", "data", "forge/annotate.py", "forge/motion.py"],
             params: vec![
                 ("curve", P::str("heart", &forge::motion::CURVES)),
                 ("samples", P::int(256, 8, 1024)),
@@ -1439,7 +1475,7 @@ fn all_unordered() -> Vec<Generator> {
             version: "1",
             kind: "animation",
             summary: "a sequence of grids computed elsewhere (e.g. by Lean), frame by frame",
-            modules: &["pixel", "forge/motion.py", "data"],
+            modules: &["pixel", "data", "forge/annotate.py", "forge/motion.py"],
             params: vec![
                 ("ramp", P::str("seq", &DATA_RAMPS)),
                 ("range", P::pair(None, -1e12, 1e12)),
@@ -1480,6 +1516,30 @@ fn all_unordered() -> Vec<Generator> {
 }
 
 /// `("",) + DATA_RAMPS`: a ramp, or empty for transparent.
+/// The parameters shared by the figures of k-dependent sets in boxes, still and turning, and then those of one of them.
+fn box_params(own: Vec<(&'static str, P)>) -> Vec<(&'static str, P)> {
+    let mut all = vec![
+        ("k", P::int(4, 0, 26)),
+        ("topology", P::str("torus", &["torus", "plane"])),
+        ("population", P::int(0, 0, 1_000_000)),
+        ("count", P::int(0, 0, 100_000)),
+        ("distinct", P::boolean(true)),
+        ("repeat", P::int(1, 1, 4)),
+        ("explode", P::int(0, 0, 4)),
+        ("padding", P::int(2, 0, 64)),
+        ("max_unit", P::int(0, 0, 64)),
+        ("color_by", P::str("height", &["height", "one"])),
+        ("ramp", P::str("seq", &DATA_RAMPS)),
+        ("tone", P::float(0.6, 0.0, 1.0)),
+        ("edge_ramp", P::str("ink", &DATA_RAMPS)),
+        ("floor", P::boolean(true)),
+        ("frame_ramp", P::str("grey", &DATA_RAMPS)),
+        ("background", P::str("ink", &nodata_ramps())),
+    ];
+    all.extend(own);
+    all
+}
+
 fn nodata_ramps() -> Vec<&'static str> {
     let mut out = vec![""];
     out.extend(DATA_RAMPS);

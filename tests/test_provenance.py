@@ -15,7 +15,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, ROOT)
 from exactfig import provenance, registry  # noqa: E402
 from exactfig.pixel import png  # noqa: E402
-from exactfig.render import normalize, render  # noqa: E402
+from exactfig.render import canonical, normalize, render, sha256  # noqa: E402
 
 GEM = {"generator": "forge.icon.gem", "seed": "t", "size": [16, 16], "params": {"shape": "hex"}, "output": "gem.png"}
 SONG = {"generator": "music.piece", "seed": "t", "params": {"title": "Test", "source": "fifths", "bars": 8}, "output": "song.mid"}
@@ -62,6 +62,10 @@ SMALL = {
                   "params": {"curves": 3, "text_size": 1}},
     "data.sequence": {"palette": "sci", "size": [36, 16], "input": {"path": "data/b175001.txt", "format": "bfile"},
                       "params": {"new_from": 11}},
+    "data.table": {"palette": "sci", "size": [120, 64], "input": {"path": "data/requests.jsonl", "format": "jsonl"},
+                   "params": {"x": "time", "by": "status", "bin": 1800, "agg": "count", "claims": "rows>1000"}},
+    "data.bytes": {"palette": "sci", "size": [64, 64], "input": {"path": "data/aes-ecb.bin", "format": "raw"},
+                   "params": {"length": 4096, "color_by": "repeat"}},
     "data.bits": {"palette": "sci", "size": [90, 64], "input": {"path": "data/b402278.txt", "format": "bfile"},
                   "params": {"first": 2, "last": 6, "text_size": 1}},
     "data.bounds": {"palette": "sci", "size": [170, 64], "input": {"path": "data/vdw-numbers.bounds", "format": "bounds"},
@@ -86,7 +90,7 @@ DATA = os.path.join(os.path.abspath(ROOT), "gallery")   # input paths of the dat
 SEEDLESS = ("forge.icon.gem", "forge.fractal.julia", "data.field", "data.scatter", "anim.wave", "anim.lorenz", "anim.diffuse",
             "anim.frames", "compose", "draw.annotate", "math.domain", "math.logistic", "math.ulam", "math.modmult",
             "data.image", "math.fourier", "anim.epicycles", "data.catalog", "data.dependent", "data.dependent3d", "anim.dependent3d", "data.coloring", "data.instances",
-            "data.triangle", "data.rank", "data.sequence", "data.bits", "data.bounds", "data.enclosures", "math.sandpile", "data.pratt", "data.refutation",
+            "data.triangle", "data.rank", "data.sequence", "data.table", "data.bytes", "data.bits", "data.bounds", "data.enclosures", "math.sandpile", "data.pratt", "data.refutation",
             "data.circuit", "data.circuit_refutation")   # the output does not depend on the seed
 
 
@@ -278,6 +282,39 @@ class RecordVerify(unittest.TestCase):
            + png._chunk(b"IDAT", zlib.compress(raw, 1)) + png._chunk(b"IEND", b""))
         self.assertTrue(self.verify()[0]["gem.png"].ok)
         self.assertFalse(self.verify(strict=True)[0]["gem.png"].ok)
+
+
+class OlderManifests(unittest.TestCase):
+    def entry(self):
+        recipe = dict(SMALL["data.rank"], generator="data.rank", seed="s")
+        base = os.path.join(ROOT, "gallery")
+        out = render(recipe, base)
+        e = provenance.entry_for(recipe, out, base)
+        return e, base
+
+    def strip(self, e, **changed):
+        e = json.loads(json.dumps(e))
+        del e["recipe"]["params"]["exact"]
+        e["recipe"].update(changed)
+        e["recipe_sha256"] = sha256(canonical(e["recipe"]))
+        return e
+
+    def test_a_parameter_the_generator_has_gained_does_not_break_old_figures(self):
+        e, base = self.entry()
+        c = provenance.verify_entry("missing.png", self.strip(e), base)
+        self.assertEqual(c.problems, ["file missing"])
+        self.assertIn("recorded before these parameters existed: data.rank.exact", c.warnings[0])
+        c = provenance.verify_entry("missing.png", self.strip(e), base, strict=True)
+        self.assertIn("recorded before these parameters existed", c.problems[0])
+
+    def test_any_other_difference_is_still_refused(self):
+        e, base = self.entry()
+        c = provenance.verify_entry("missing.png", self.strip(e, note="x"), base)
+        self.assertFalse(c.ok)
+        e["recipe"]["scale"] = 1.0
+        e["recipe"]["size"] = [float(v) for v in e["recipe"]["size"]]
+        e["recipe_sha256"] = sha256(canonical(e["recipe"]))
+        self.assertFalse(provenance.verify_entry("missing.png", e, base).ok)
 
 
 class Gallery(unittest.TestCase):

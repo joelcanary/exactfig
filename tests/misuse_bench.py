@@ -189,6 +189,34 @@ def cases():
     yield "palette k out of range", {}, ["palette", "nope.png", "--k", "1"]
     yield "video missing ffmpeg or recipe", {"r.json": j({"generator": "anim.life", "seed": "x", "palette": "sci", "size": [16, 16], "params": {"frames": 2}, "output": "l.gif"})}, ["video", "r.json", "--out", "v.mp4"]
     yield "video of a still image", {"r.json": j(GOOD)}, ["video", "r.json", "--out", "v.mp4"]
+    def chart(name, text, fmt="csv", **params):
+        return {"r.json": j({"generator": "data.table", "seed": "x", "palette": "sci", "size": [200, 120], "output": "t.png",
+                             "input": {"path": name, "format": fmt}, "params": params}), name: text}
+    draw = ["render", "r.json"]
+    yield "table with a column that is not there", chart("t.csv", "a,b\n1,2\n", x="a", y="c"), draw
+    yield "table with words where numbers go", chart("t.csv", "a,b\n1,x\n", x="a", y="b"), draw
+    yield "table with a header and no record", chart("t.csv", "a,b\n", x="a", y="b"), draw
+    yield "table with a quote never closed", chart("t.csv", 'a,b\n1,"2\n', x="a", y="b"), draw
+    yield "table with a claim that is false", chart("t.csv", "a,b\n1,2\n", x="a", y="b", claims="max(b)<=1"), draw
+    yield "table with a filter that nothing passes", chart("t.csv", "a,b\n1,2\n", x="a", y="b", where="a>5"), draw
+    yield "table with a filter that is not one", chart("t.csv", "a,b\n1,2\n", x="a", y="b", where="a is 5"), draw
+    yield "table with intervals too narrow", chart("t.csv", "a,b\n1e15,2\n", x="a", y="b", bin=1e-9), draw
+    yield "table with a nested record", chart("t.jsonl", '{"a": {"b": 1}}\n', "jsonl", y="a"), draw
+    yield "log chart of a zero", chart("t.csv", "a,b\n1,0\n", x="a", y="b", scale="log"), draw
+    raw = {"generator": "data.bytes", "seed": "x", "palette": "sci", "size": [16, 16], "input": {"path": "d", "format": "raw"}, "output": "d.png"}
+    yield "bytes of an empty file", {"r.json": j(raw), "d": b""}, draw
+    yield "bytes that do not fit", {"r.json": j(raw), "d": bytes(300)}, draw
+    yield "bytes with an offset past the end", {"r.json": j(dict(raw, params={"offset": 9})), "d": b"abc"}, draw
+    yield "bytes with a false claim", {"r.json": j(dict(raw, params={"claims": "entropy>7"})), "d": b"abc"}, draw
+    yield "esri grid cut short", {"r.json": j(field("d.asc")), "d.asc": "ncols 2\nnrows 2\ncellsize 1\n1 2 3\n"}, draw
+    yield "matrix market of complex numbers", {"r.json": j(field("d.mtx")), "d.mtx": "%%MatrixMarket matrix array complex general\n1 1\n1 0\n"}, draw
+    yield "fits cut short", {"r.json": j(field("d.fits")), "d.fits": b"SIMPLE  =                    T"}, draw
+    yield "fits that is something else", {"r.json": j(field("d.fits")), "d.fits": os.urandom(3000)}, draw
+    yield "export to an unknown format", {"r.json": j(GOOD)}, ["export", "r.json", "--out", "u.xlsx"]
+    yield "export of an animation", {"r.json": j({"generator": "anim.life", "seed": "x", "palette": "sci", "size": [16, 16], "params": {"frames": 2}})}, ["export", "r.json", "--out", "u.csv"]
+    yield "export of a missing recipe", {}, ["export", "nope.json", "--out", "u.csv"]
+    yield "bundle of a recipe without its data", {"r.json": j(field("nope.csv"))}, ["bundle", "r.json", "--out", "f.pyz"]
+    yield "stream into a file", {"afile": "x"}, ["stream", "--out-dir", "afile"]
     yield "no command", {}, []
     yield "unknown command", {}, ["paint"]
     yield "folder with non-ASCII name", {"carpeta ñ é/r.json": j(GOOD)}, ["render", "carpeta ñ é/r.json", "--out-dir", "carpeta ñ é"]

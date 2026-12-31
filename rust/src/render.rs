@@ -9,6 +9,7 @@
 use crate::anim;
 use crate::canvas::Canvas;
 use crate::dataio;
+use crate::dataio::values::unshown;
 use crate::forge::describe;
 use crate::forge::motion::Frames;
 use crate::json::{self, Json};
@@ -76,20 +77,6 @@ pub struct Input {
     pub path: String,
     pub format: String,
     pub sha256: String,
-}
-
-/// Characters a path may not hold (render.py `_UNSHOWN`): control characters, line and paragraph separators and
-/// bidirectional formatting. A fixed list, not a Unicode property, so every version agrees.
-pub(crate) fn unshown(c: char) -> bool {
-    matches!(
-        c,
-        '\u{0}'..='\u{1f}'
-            | '\u{7f}'..='\u{9f}'
-            | '\u{200e}'
-            | '\u{200f}'
-            | '\u{2028}'..='\u{202e}'
-            | '\u{2066}'..='\u{2069}'
-    )
 }
 
 /// `render._under`: posixpath.join(base, path) for a relative path, '/' on every system as in Python.

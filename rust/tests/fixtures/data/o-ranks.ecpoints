@@ -1,0 +1,6 @@
+# Points on y^2 = x^3 - n^2 x: as many independent ones as the 2-descent allows, so the rank is exact.
+# Made by examples/data/make_data.py; one curve per line, 'n x1 y1 x2 y2 ...'.
+5 -4 6
+6 -3 9
+41 -9 120 -64/25 8184/125
+1254 -1058 21896 -912 25992 -528 26136

@@ -3,30 +3,13 @@
 //! same bytes in the files the case writes. Cases whose message comes from the operating system are checked on Unix
 //! only; on Windows the paths the program prints use backslashes, so both sides are compared with forward slashes.
 
-use exactfig::json::{self, Json};
-use std::path::{Path, PathBuf};
-use std::process::Command;
+mod common;
 
-fn b64(t: &str) -> Vec<u8> {
-    let val = |c: u8| match c {
-        b'A'..=b'Z' => c - b'A',
-        b'a'..=b'z' => c - b'a' + 26,
-        b'0'..=b'9' => c - b'0' + 52,
-        b'+' => 62,
-        b'/' => 63,
-        _ => panic!("not base64"),
-    };
-    let s: Vec<u8> = t.bytes().filter(|&c| c != b'=').collect();
-    let mut out = Vec::with_capacity(s.len() * 3 / 4);
-    for chunk in s.chunks(4) {
-        let v: Vec<u32> = chunk.iter().map(|&c| val(c) as u32).collect();
-        let n = v.iter().enumerate().fold(0u32, |acc, (i, &x)| acc | x << (18 - 6 * i));
-        for k in 0..chunk.len() - 1 {
-            out.push((n >> (16 - 8 * k)) as u8);
-        }
-    }
-    out
-}
+use common::b64;
+use exactfig::json::{self, Json};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 fn write_files(folder: &Path, files: &[(String, Json)]) {
     for (rel, data) in files {
@@ -83,11 +66,19 @@ fn the_command_line_matches_python() {
             Some(Json::Arr(a)) => a.iter().map(|x| x.as_str().unwrap().to_string()).collect(),
             _ => Vec::new(),
         };
-        let got = Command::new(env!("CARGO_BIN_EXE_exactfig"))
+        let given = b64(case.get("in").and_then(Json::as_str).unwrap_or(""));
+        let mut child = Command::new(env!("CARGO_BIN_EXE_exactfig"))
             .args(&argv)
             .current_dir(&folder)
-            .output()
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
             .unwrap();
+        // the answers are far smaller than a pipe holds, so writing everything first cannot block; a program that does not
+        // read its input closes the pipe, which is no error here
+        let _ = child.stdin.take().unwrap().write_all(&given);
+        let got = child.wait_with_output().unwrap();
         // the folder as the program may print it: canonical, or as given (on Windows the temporary folder can be an
         // 8.3 short name), each also with its backslashes doubled (inside JSON or Python's ascii())
         let canonical = folder.canonicalize().unwrap().to_string_lossy().into_owned();
@@ -143,7 +134,7 @@ fn the_command_line_matches_python() {
         }
     }
     let _ = std::fs::remove_dir_all(&root);
-    assert!(n >= 40, "only {n} cases");
+    assert!(n >= 80, "only {n} cases");
     assert!(
         bad.is_empty(),
         "{} of {n} cases differ from Python:\n{}",

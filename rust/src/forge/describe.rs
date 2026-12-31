@@ -7,8 +7,10 @@
 //! the picture shows). The same recipe and data give the same text as Python, character for character.
 
 use crate::bigint::BigInt;
+use crate::dataio::values::{check_claims, unshown, Fact};
 use crate::dataio::{Data, Step};
-use crate::forge::{bits, bounds, circuit, coloring, enclosures, instances};
+use crate::fmath::py_repr;
+use crate::forge::{bits, bounds, circuit, coloring, enclosures, instances, rawbytes, table};
 use crate::pystr::{split_ws, strip};
 use crate::registry::{Generator, Params};
 use std::collections::BTreeSet;
@@ -471,24 +473,142 @@ fn triangles(p: &Params, data: &Data) -> String {
     )
 }
 
-fn rank(data: &Data) -> String {
+fn rank(p: &Params, data: &Data) -> String {
     let Data::Curves(curves) = data else {
         unreachable!("data.rank reads curves")
     };
+    let exact = p.bool("exact");
     let parts: Vec<String> = curves
         .iter()
-        .map(|(n, pts)| format!("n = {n} (rank at least {})", pts.len()))
+        .map(|(n, pts)| {
+            format!(
+                "n = {n} (rank {} {})",
+                if exact { "exactly" } else { "at least" },
+                pts.len()
+            )
+        })
         .collect();
     let one = BigInt::from_i64(1);
     let combos = curves.iter().fold(BigInt::zero(), |acc, (_, pts)| {
         acc.add(&one.shl(pts.len()).sub(&one).mul(&BigInt::from_i64(4)))
     });
     format!(
-        "Lower bounds for the rank of the curves y² = x³ − n²x: {}. For each curve, a table of the sums of its points \
+        "{} of the curves y² = x³ − n²x: {}. For each curve, a table of the sums of its points \
          plus each of the four torsion points ({combos} in all), each cell naming which of x, x − n or x + n is not a \
-         square and the witness, its sign or a prime; all checked in exact fractions before drawing.",
-        parts.join("; ")
+         square and the witness, its sign or a prime; all checked in exact fractions before drawing.{}",
+        if exact {
+            "Exact ranks"
+        } else {
+            "Lower bounds for the rank"
+        },
+        parts.join("; "),
+        if exact {
+            " A complete 2-descent gives the same number as an upper bound."
+        } else {
+            ""
+        }
     )
+}
+
+/// `describe._claimed`: the claims that were checked, as written.
+fn claimed(held: &[String]) -> String {
+    if held.is_empty() {
+        String::new()
+    } else {
+        format!(" Checked before drawing: {}.", held.join("; "))
+    }
+}
+
+fn table_text(p: &Params, data: &Data) -> Result<String, String> {
+    let Data::Table(tab) = data else {
+        unreachable!("data.table reads tables")
+    };
+    let got = table::series(tab, p)?;
+    let kind = match p.str("mark") {
+        "line" => "Line chart",
+        "steps" => "Step chart",
+        "bars" => "Bar chart",
+        _ => "Dot plot",
+    };
+    let each: Vec<String> = got
+        .series
+        .iter()
+        .map(|(label, pts)| {
+            let label: String = label.chars().map(|c| if unshown(c) { '?' } else { c }).collect();
+            let vals = || pts[1..].iter().map(|q| q.1);
+            let lo = vals().fold(pts[0].1, |m, v| if v < m { v } else { m });
+            let hi = vals().fold(pts[0].1, |m, v| if v > m { v } else { m });
+            let n = pts.len();
+            format!(
+                "{label}: {n} value{}, from {} to {}",
+                plural(n),
+                py_repr(lo),
+                py_repr(hi)
+            )
+        })
+        .collect();
+    let cond = strip(p.str("where"));
+    let only = if cond.is_empty() {
+        String::new()
+    } else {
+        format!(" (those with {cond})")
+    };
+    let group = if p.float("bin") > 0.0 {
+        format!(
+            ", the {} in each interval of {}{}",
+            p.str("agg"),
+            py_repr(p.float("bin")),
+            if got.time { " seconds" } else { "" }
+        )
+    } else {
+        String::new()
+    };
+    Ok(format!(
+        "{kind} of {} series against {}, from {} of {} records{only}{group}{}. {}.{}",
+        got.series.len(),
+        if p.str("x").is_empty() {
+            "the number of the record"
+        } else {
+            p.str("x")
+        },
+        got.rows,
+        tab.rows.len(),
+        if p.str("scale") == "log" {
+            ", on a logarithmic scale"
+        } else {
+            ""
+        },
+        each.join("; "),
+        claimed(&got.claims)
+    ))
+}
+
+fn bytes_text(p: &Params, data: &Data) -> Result<String, String> {
+    let Data::Raw(raw) = data else {
+        unreachable!("data.bytes reads bytes")
+    };
+    let block = p.int("block");
+    let st = rawbytes::statistics(rawbytes::selected(raw, p)?, block as usize);
+    let fact = |k: &str| st.iter().find(|(n, _)| n == k).expect("a statistic").1;
+    let Fact::Float(entropy) = fact("entropy") else {
+        unreachable!("entropy is a float")
+    };
+    let colour = match p.str("color_by") {
+        "value" => "its value".to_string(),
+        "class" => "its class (zero, control, printable, high, 0xff)".to_string(),
+        _ => format!("the repeated blocks of {block} bytes"),
+    };
+    Ok(format!(
+        "{} bytes of a file, one cell each {}, coloured by {colour}: {} different values, entropy {} bits per byte, {} of {} \
+         blocks of {block} bytes equal to an earlier one.{}",
+        fact("size"),
+        if p.str("order") == "hilbert" { "along a Hilbert curve" } else { "in rows" },
+        fact("distinct"),
+        fixed4(entropy),
+        fact("repeats"),
+        fact("blocks"),
+        claimed(&check_claims(p.str("claims"), &st)?)
+    ))
 }
 
 fn sandpile(p: &Params) -> String {
@@ -689,7 +809,9 @@ pub fn text(gen: &Generator, p: &Params, data: Option<&Data>, w: usize, h: usize
         "data.instances" => instances_text(p, d()),
         "data.sequence" => sequence(p, d()),
         "data.triangle" => triangles(p, d()),
-        "data.rank" => rank(d()),
+        "data.rank" => rank(p, d()),
+        "data.table" => table_text(p, d())?,
+        "data.bytes" => bytes_text(p, d())?,
         "math.sandpile" => sandpile(p),
         "data.pratt" => pratt(d()),
         "data.circuit" => circuit_text(p, d())?,

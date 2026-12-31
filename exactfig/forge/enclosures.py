@@ -26,44 +26,9 @@ from __future__ import annotations
 import re
 from fractions import Fraction
 
+from ..data.exact import MAX_EXPONENT, log10_int, p10, parse_decimal, shown
 from ..pixel.canvas import Canvas
 from .annotate import FONT, _text, text_width
-from .sequence import log10_int
-
-MAX_DIGITS = 4000
-MAX_EXPONENT = 1000
-# ASCII digits only: `\d` also takes the digits of other scripts, and which characters those are depends on the Unicode
-# version of the Python running it
-_DEC = re.compile(r"(?P<s>[-+]?)(?P<i>[0-9]+)(?:\.(?P<f>[0-9]+))?(?:[eE](?P<e>[-+]?[0-9]+))?")
-
-
-def p10(e: int) -> Fraction:
-    """10^e as an exact fraction, for any integer e (integer powers only: no float is ever raised)."""
-    return Fraction(pow(10, e)) if e >= 0 else Fraction(1, pow(10, -e))
-
-
-def _shown(s: str) -> str:
-    """`s` as ascii() writes it, without the quotes: plain text stays as it is, a control character is escaped."""
-    return ascii(s)[1:-1]
-
-
-def parse_decimal(tok: str) -> Fraction:
-    """An exact decimal: `12`, `-0.5`, `3.88e-46`; read as a fraction, never rounded."""
-    t = tok.strip()
-    m = _DEC.fullmatch(t)
-    if not m:
-        raise ValueError(f"{ascii(t[:40])} is not a decimal number (write e.g. -6.7688, 3.88e-46)")
-    digits = m["i"] + (m["f"] or "")
-    if len(digits) > MAX_DIGITS:
-        raise ValueError(f"a number of more than {MAX_DIGITS} digits")
-    es = m["e"] or "0"
-    # the length first: int() of a long exponent fails with a message of its own, which depends on the Python version
-    if len(es) > 6 or abs(int(es)) > MAX_EXPONENT:
-        raise ValueError(f"the exponent of {ascii(t[:40])} is beyond ±{MAX_EXPONENT}")
-    e = int(es) - len(m["f"] or "")
-    v = Fraction(int(digits)) * p10(e)
-    return -v if m["s"] == "-" else v
-
 
 def sci(q: Fraction, n: int) -> str:
     """q to n significant digits, written as format(x, f".{n}g") writes a float, but computed exactly from the fraction
@@ -171,7 +136,7 @@ def check(rows, p) -> list:
         # SS), which the font would draw wider than the label was measured
         bad = sorted({ch for ch in lab if not (ch.isascii() and ch.upper() in FONT)})
         if bad:
-            raise ValueError(f"label {ascii(lab)}: the 3×5 font has no {' '.join(map(_shown, bad))} (letters, digits "
+            raise ValueError(f"label {ascii(lab)}: the 3×5 font has no {' '.join(map(shown, bad))} (letters, digits "
                              f"and . , : - + / ( ) = % ' ! ? < > _ * # only)")
     out, by = [], {}
     for lab, re_, im, r in rows:

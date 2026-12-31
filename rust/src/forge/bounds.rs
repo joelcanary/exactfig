@@ -7,9 +7,9 @@
 //! are coloured by kind and carry their value in the font; a legend names the kinds present.
 
 use super::annotate::{in_font, text, text_width};
-use super::{new_canvas, ramp};
-use crate::bigint::BigInt;
+use super::{new_canvas, ramp, rect};
 use crate::canvas::Canvas;
+use crate::dataio::exact::{parse_cell, shown, Cell};
 use crate::dataio::{Bounds, Data};
 use crate::palette::Palette;
 use crate::pystr::{py_ascii, strip};
@@ -17,120 +17,8 @@ use crate::registry::Params;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-/// The longest cell, in digits (a few characters more for the sign and the range).
-pub const MAX_DIGITS: usize = 4000;
-/// The kinds of cell in their order along the ramp, then the unknown ones (`bounds.KINDS` + "unknown").
-const KINDS: [&str; 5] = ["lower", "exact", "range", "upper", "unknown"];
 /// `bounds.NAMES`, in the order of KINDS.
 pub(crate) const NAMES: [&str; 5] = ["LOWER BOUND", "EXACT", "RANGE", "UPPER BOUND", "UNKNOWN"];
-
-/// One cell: the text drawn, and the integers lo ≤ x ≤ hi it allows (None for an open end).
-#[derive(Debug, Clone, PartialEq)]
-pub struct Cell {
-    pub text: String,
-    pub lo: Option<BigInt>,
-    pub hi: Option<BigInt>,
-}
-
-impl Cell {
-    /// `bounds.kind`, as an index into KINDS.
-    pub fn kind(&self) -> usize {
-        match (&self.lo, &self.hi) {
-            (None, None) => 4,
-            (None, _) => 3,
-            (_, None) => 0,
-            (Some(a), Some(b)) if a == b => 1,
-            _ => 2,
-        }
-    }
-
-    /// The name of the kind ("exact", "lower", …).
-    pub fn kind_name(&self) -> &'static str {
-        KINDS[self.kind()]
-    }
-
-    /// The same integers allowed.
-    fn same(&self, o: &Cell) -> bool {
-        self.lo == o.lo && self.hi == o.hi
-    }
-}
-
-/// The end of `-?[0-9]+` at the start of b[i..], if it is there.
-fn int_end(b: &[u8], i: usize) -> Option<usize> {
-    let j = i + (b.get(i) == Some(&b'-')) as usize;
-    let k = j + b[j..].iter().take_while(|c| c.is_ascii_digit()).count();
-    (k > j).then_some(k)
-}
-
-fn int_of(t: &str) -> BigInt {
-    match t.strip_prefix('-') {
-        Some(d) => BigInt::from_decimal(true, d),
-        None => BigInt::from_decimal(false, t),
-    }
-}
-
-/// `bounds.parse_cell`: None (empty or `-`), or the cell. `9` is exact; `>170` allows 171 and up, `>=171` too; `<46`
-/// and `<=45` allow up to 45; `43..46` is a range; `?` is unknown. `≥`, `≤` are read as `>=`, `<=`; one space may
-/// follow the sign or surround `..`, no other. Digits are ASCII.
-pub fn parse_cell(tok: &str) -> Result<Option<Cell>, String> {
-    let t = strip(tok).replace('\u{2265}', ">=").replace('\u{2264}', "<=");
-    if t.is_empty() || t == "-" {
-        return Ok(None);
-    }
-    if t.chars().count() > MAX_DIGITS + 4 {
-        return Err(format!("a cell of more than {MAX_DIGITS} digits"));
-    }
-    let b = t.as_bytes();
-    let shown = t.replace(' ', ""); // the text drawn: `> 170` is shown as `>170`
-    let cell = |lo, hi| {
-        Ok(Some(Cell {
-            text: shown.clone(),
-            lo,
-            hi,
-        }))
-    };
-    if t == "?" {
-        return cell(None, None);
-    }
-    if int_end(b, 0) == Some(b.len()) {
-        let v = int_of(&t);
-        return cell(Some(v.clone()), Some(v));
-    }
-    if let Some(op) = [">=", "<=", ">", "<"].into_iter().find(|o| t.starts_with(o)) {
-        let i = op.len() + (b.get(op.len()) == Some(&b' ')) as usize;
-        if int_end(b, i) == Some(b.len()) {
-            let (v, one) = (int_of(&t[i..]), BigInt::from_i64(1));
-            return match op {
-                ">" => cell(Some(v.add(&one)), None),
-                ">=" => cell(Some(v), None),
-                "<" => cell(None, Some(v.sub(&one))),
-                _ => cell(None, Some(v)),
-            };
-        }
-    } else if let Some(i) = int_end(b, 0) {
-        let j = i + (b.get(i) == Some(&b' ')) as usize;
-        if b[j..].starts_with(b"..") {
-            let k = j + 2 + (b.get(j + 2) == Some(&b' ')) as usize;
-            if int_end(b, k) == Some(b.len()) {
-                let (lo, hi) = (int_of(&t[..i]), int_of(&t[k..]));
-                if lo > hi {
-                    return Err(format!("the range {shown} is empty"));
-                }
-                return cell(Some(lo), Some(hi));
-            }
-        }
-    }
-    Err(format!(
-        "cell {} is not an integer, a bound (>n, >=n, <n, <=n), a range a..b, ? or -",
-        py_ascii(tok)
-    ))
-}
-
-/// `bounds._shown`: `s` as ascii() writes it, without the quotes.
-fn shown(s: &str) -> String {
-    let q = py_ascii(s);
-    q[1..q.len() - 1].to_string()
-}
 
 /// `bounds._can_precede`: some value allowed by a is ≤ some value allowed by b.
 fn can_precede(a: &Cell, b: &Cell) -> bool {
@@ -296,12 +184,6 @@ fn check(tab: &Bounds, p: &Params) -> Result<[usize; 5], String> {
     Ok(counts)
 }
 
-fn rect(cv: &mut Canvas, x0: i64, y0: i64, x1: i64, y1: i64, c: i64) -> Result<(), String> {
-    cv.rect(x0 as f64, y0 as f64, x1 as f64, y1 as f64, Some(c))
-        .map(|_| ())
-        .map_err(|e| e.0)
-}
-
 /// Generator data.bounds: check, then the table: column labels on top, row labels on the left, one coloured cell per
 /// entry with its value written in it, and the legend of the kinds present underneath.
 pub fn bounds(_seed: &str, pal: &Arc<Palette>, w: usize, h: usize, p: &Params, data: &Data) -> Result<Canvas, String> {
@@ -398,6 +280,7 @@ pub fn bounds(_seed: &str, pal: &Arc<Palette>, w: usize, h: usize, p: &Params, d
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bigint::BigInt;
 
     fn allows(c: &Cell, x: i64) -> bool {
         let x = BigInt::from_i64(x);

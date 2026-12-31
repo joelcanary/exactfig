@@ -20,7 +20,11 @@
 //!   division, `isqrt`, modular powers), as Python's `int`.
 //! - [`rational`]: exact fractions with the values and the text of Python's `Fraction`.
 //! - [`pystr`]: Python's text rules the data readers rely on (`strip`, `split`, `splitlines`, `float()`, `ascii()`).
-//! - [`dataio`]: the grid and points readers (CSV, PGM, NPY, JSON), with Python's doubles and messages.
+//! - [`dataio`]: the readers of data files (CSV, PGM, NPY, JSON, Esri ASCII, Matrix Market, FITS, tables, JSON Lines, raw
+//!   bytes and the formats of the checked figures), with Python's doubles and messages.
+//! - [`export`]: the exact pixels of an image as CSV, NumPy, PPM, text or TikZ.
+//! - [`bundle`]: one file that redraws a figure and checks it with Python alone.
+//! - [`stream`]: recipes in, figures out, one JSON line at a time.
 //! - [`field`]: scalar fields on the pixel grid: resampling, colour range, Horn's hill-shading, contour levels and
 //!   marching-squares iso-lines.
 //! - [`scatter`]: exact Delaunay triangulation, piecewise-linear and nearest-sample reconstruction.
@@ -40,12 +44,14 @@
 
 pub mod anim;
 pub mod bigint;
+pub mod bundle;
 pub mod canvas;
 pub mod cli;
 pub mod convert;
 pub mod cvd;
 pub mod dataio;
 pub mod dither;
+pub mod export;
 pub mod field;
 pub mod fmath;
 pub mod forge;
@@ -66,4 +72,5 @@ pub mod rocrate;
 pub mod scatter;
 pub mod selftest;
 pub mod sha256;
+pub mod stream;
 pub mod svg;

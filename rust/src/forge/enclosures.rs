@@ -7,11 +7,11 @@
 //! figure puts one row per ball on a log10 axis: a bar from the radius to the distance of the centre from 0.
 
 use super::annotate::{in_font, text, text_width};
-use super::sequence::log10_int;
-use super::{new_canvas, ramp};
+use super::{line, new_canvas, ramp, rect};
 use crate::bigint::BigInt;
 use crate::canvas::Canvas;
-use crate::dataio::Data;
+use crate::dataio::exact::{log10_int, p10, parse_decimal, pow10, shown, MAX_EXPONENT};
+use crate::dataio::{Ball, Data};
 use crate::palette::Palette;
 use crate::pxmath::py_round;
 use crate::pystr::{py_ascii, strip};
@@ -19,100 +19,6 @@ use crate::rational::Rational;
 use crate::registry::Params;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
-
-/// The most digits of a number, and the largest exponent (`enclosures.MAX_DIGITS`, `MAX_EXPONENT`).
-pub const MAX_DIGITS: usize = 4000;
-pub const MAX_EXPONENT: i64 = 1000;
-
-/// One ball: its label, the centre re + im·i and the radius.
-pub type Ball = (String, Rational, Rational, Rational);
-
-/// 10^k for k ≥ 0.
-fn pow10(k: u64) -> BigInt {
-    let (mut out, mut base, mut k) = (BigInt::from_i64(1), BigInt::from_i64(10), k);
-    while k > 0 {
-        if k & 1 == 1 {
-            out = out.mul(&base);
-        }
-        k >>= 1;
-        if k > 0 {
-            base = base.mul(&base);
-        }
-    }
-    out
-}
-
-/// `enclosures.p10`: 10^e as an exact fraction, for any integer e.
-pub fn p10(e: i64) -> Rational {
-    if e >= 0 {
-        Rational::int(pow10(e as u64))
-    } else {
-        Rational::new(BigInt::from_i64(1), pow10(e.unsigned_abs()))
-    }
-}
-
-/// `enclosures._shown`: `s` as ascii() writes it, without the quotes.
-fn shown(s: &str) -> String {
-    let q = py_ascii(s);
-    q[1..q.len() - 1].to_string()
-}
-
-/// ascii() of the first 40 characters of `s`.
-fn ascii40(s: &str) -> String {
-    py_ascii(&s.chars().take(40).collect::<String>())
-}
-
-/// The end of a run of ASCII digits starting at b[i] (i itself when there is none).
-fn digits_end(b: &[u8], i: usize) -> usize {
-    i + b[i..].iter().take_while(|c| c.is_ascii_digit()).count()
-}
-
-/// `enclosures.parse_decimal`: an exact decimal (`12`, `-0.5`, `3.88e-46`), read as a fraction, never rounded.
-pub fn parse_decimal(tok: &str) -> Result<Rational, String> {
-    let t = strip(tok);
-    let bad = || format!("{} is not a decimal number (write e.g. -6.7688, 3.88e-46)", ascii40(t));
-    // the regular expression [-+]?[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?, matched in full
-    let b = t.as_bytes();
-    let s0 = matches!(b.first(), Some(b'-' | b'+')) as usize;
-    let i1 = digits_end(b, s0);
-    if i1 == s0 {
-        return Err(bad());
-    }
-    let (mut j, mut f) = (i1, "");
-    if b.get(j) == Some(&b'.') {
-        let k = digits_end(b, j + 1);
-        if k == j + 1 {
-            return Err(bad());
-        }
-        f = &t[j + 1..k];
-        j = k;
-    }
-    let mut es = "0";
-    if matches!(b.get(j), Some(b'e' | b'E')) {
-        let sj = j + 1 + matches!(b.get(j + 1), Some(b'-' | b'+')) as usize;
-        let k = digits_end(b, sj);
-        if k == sj {
-            return Err(bad());
-        }
-        es = &t[j + 1..k];
-        j = k;
-    }
-    if j != b.len() {
-        return Err(bad());
-    }
-    let digits = format!("{}{f}", &t[s0..i1]);
-    if digits.len() > MAX_DIGITS {
-        return Err(format!("a number of more than {MAX_DIGITS} digits"));
-    }
-    // the length first, as Python does (at most 6 characters, the sign counted)
-    let e: Option<i64> = (es.len() <= 6).then(|| es.parse().expect("ASCII digits"));
-    let e = match e {
-        Some(e) if e.abs() <= MAX_EXPONENT => e - f.len() as i64,
-        _ => return Err(format!("the exponent of {} is beyond \u{b1}{MAX_EXPONENT}", ascii40(t))),
-    };
-    let v = p10(e).mul(&Rational::int(BigInt::from_decimal(false, &digits)));
-    Ok(if b[0] == b'-' { Rational::from_i64(0).sub(&v) } else { v })
-}
 
 /// |q| in lowest terms, for a fraction whose denominator has no prime factor but 2 and 5 (every number of this module:
 /// decimals, and sums and products of decimals), so only factors 2 and 5 can be common: dividing them out is linear
@@ -403,18 +309,6 @@ fn step(lo: i64, hi: i64, room: i64, labw: i64) -> i64 {
 /// `enclosures.x_legend_width`.
 fn x_legend_width(s: i64) -> i64 {
     3 * s + text_width("RADIUS", s) + 4 * s + 5 * s + text_width("DISTANCE OF THE CENTRE FROM 0", s)
-}
-
-fn rect(cv: &mut Canvas, x0: i64, y0: i64, x1: i64, y1: i64, c: i64) -> Result<(), String> {
-    cv.rect(x0 as f64, y0 as f64, x1 as f64, y1 as f64, Some(c))
-        .map(|_| ())
-        .map_err(|e| e.0)
-}
-
-fn line(cv: &mut Canvas, x0: i64, y0: i64, x1: i64, y1: i64, c: i64) -> Result<(), String> {
-    cv.line(x0 as f64, y0 as f64, x1 as f64, y1 as f64, Some(c))
-        .map(|_| ())
-        .map_err(|e| e.0)
 }
 
 /// Generator data.enclosures: check, then one row per ball: its label, a bar on a log10 axis from the radius to the

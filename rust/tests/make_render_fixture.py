@@ -19,12 +19,14 @@ import json
 import os
 import struct
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from fractions import Fraction
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
 from exactfig import registry, render  # noqa: E402
 from exactfig.data import io as dataio  # noqa: E402
+from splitmix import SplitMix  # noqa: E402
 
 PORTED = ["forge.tile.stone", "forge.tile.terrain", "forge.tile.cave", "forge.sprite.critters", "forge.icon.gem",
           "forge.flora.tree", "forge.sky.gradient", "forge.fractal.julia",
@@ -45,27 +47,6 @@ SANDPILE_ORDERS = {1: "4", 2: "192", 3: "100352", 4: "557568000"}
 # strings for int(): what Python accepts (spaces, a sign, underscores between digits, leading zeros) and what it refuses
 ODD_INTS = ["", " 7 ", "+3", "0_1_2", "007", "1__0", "_1", "1_", "-3", "0", "2001", "a", "\x1c3", "\t5\n", "\x0b4\x0c",
             "\r6", "3.0", "1e2", "99999999999999999999"]
-
-
-class SplitMix:
-    def __init__(self, s):
-        self.s = s
-
-    def next(self):
-        self.s = (self.s + 0x9E3779B97F4A7C15) & 0xFFFFFFFFFFFFFFFF
-        z = self.s
-        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & 0xFFFFFFFFFFFFFFFF
-        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & 0xFFFFFFFFFFFFFFFF
-        return z ^ (z >> 31)
-
-    def below(self, n):
-        return self.next() % n
-
-    def unit(self):
-        return (self.next() >> 11) / 9007199254740992.0
-
-    def pick(self, seq):
-        return seq[self.below(len(seq))]
 
 
 def value(r, name, p):
@@ -386,7 +367,7 @@ def write_boards():
 RANK_FILES = ["e-gal.ecpoints", "e-small.ecpoints", "e-two.ecpoints", "e-off.ecpoints", "e-tors.ecpoints",
               "e-dup.ecpoints", "e-2e.ecpoints", "e-nosq.ecpoints", "e-frac.ecpoints", "e-big.ecpoints",
               "e-many.ecpoints", "e-65.ecpoints"]
-PER_RANK = 400
+PER_RANK = 600
 
 
 def curve_points(n, count):
@@ -423,7 +404,7 @@ def rank_files(r):
 
     def proves(n, pts):
         try:
-            rank.check([(Fraction(n), pts)], {"curves": 0, "rank": 0, "squarefree": True, "max_prime": 1000})
+            rank.check([(Fraction(n), pts)], {"curves": 0, "rank": 0, "exact": False, "squarefree": True, "max_prime": 1000})
             return True
         except ValueError:
             return False
@@ -475,6 +456,7 @@ def rank_recipe(r, shas, truth):
     k = r.below(10)
     p["rank"] = 0 if k < 8 else len(curves[0][1]) if k < 9 else r.pick([1, 2, 8])
     p["squarefree"] = r.below(6) != 0
+    p["exact"] = r.below(8) == 0
     p["max_prime"] = 1000 if r.below(10) < 6 else r.pick([3, 5, 7, 13, 100, 100000])
     p["text_size"] = r.pick([1, 1, 1, 2, 2, 3, 4])
     p["legend"] = r.below(4) != 0
@@ -2988,7 +2970,7 @@ def write_music():
     print(f"{path}: {len(lines)} recipes, {bad} refused")
 
 
-def main():
+def write_drawn():
     r = SplitMix(0x5EED_0005)
     lines = []
     for gname in PORTED:
@@ -3003,25 +2985,18 @@ def main():
         fh.write("\n".join(lines) + "\n")
     bad = sum(1 for x in lines if "\terr:" in x)
     print(f"{path}: {len(lines)} recipes, {bad} refused")
-    write_data()
-    write_layers()
-    write_anims()
-    write_boards()
-    write_boxes()
-    write_sequences()
-    write_tricol()
-    write_ranks()
-    write_pratts()
-    write_catalogs()
-    write_images()
-    write_instances()
-    write_circuits()
-    write_refutations()
-    write_circuit_refutations()
-    write_bounds()
-    write_enclosures()
-    write_music()
-    write_names()
+
+
+WRITERS = (write_drawn, write_data, write_layers, write_anims, write_boards, write_boxes, write_sequences, write_tricol,
+           write_ranks, write_pratts, write_catalogs, write_images, write_instances, write_circuits, write_refutations,
+           write_circuit_refutations, write_bounds, write_enclosures, write_music, write_names)
+
+
+def main():
+    """Each writer has its own random stream and its own files, so they run side by side."""
+    with ProcessPoolExecutor(min(6, os.cpu_count() or 1)) as pool:
+        for job in [pool.submit(w) for w in WRITERS]:
+            job.result()
 
 
 if __name__ == "__main__":

@@ -15,9 +15,9 @@ Positions count from 0, the units bit. Everything is computed on Python integers
 """
 from __future__ import annotations
 
+from ..data.exact import ascii_int
 from ..pixel.canvas import Canvas
 from .annotate import _text, text_width
-from .sequence import ascii_int
 
 
 def ones(v: int) -> list[int]:

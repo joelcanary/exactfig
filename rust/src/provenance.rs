@@ -256,7 +256,7 @@ pub fn output_name(name: &Json, kind: &str) -> Result<String, String> {
             crate::pystr::py_ascii(name)
         ));
     }
-    if name.chars().any(render::unshown) {
+    if name.chars().any(dataio::values::unshown) {
         return Err(format!(
             "output {}: no control, line-separator or bidirectional characters",
             crate::pystr::py_ascii(name)
@@ -526,6 +526,44 @@ fn dim(out: &Json, key: &str) -> i64 {
     out.get(key).and_then(Json::as_i64).unwrap_or(0).max(0)
 }
 
+/// `provenance._gained`: the parameters (`generator.parameter`) that the normal form `now` of a recorded recipe has and
+/// the recipe has not: those its generators have gained since. None when the two differ in anything else.
+fn gained(old: &Json, now: &Json) -> Option<Vec<String>> {
+    fn without(a: &Json, b: &Json, gained: &mut Vec<String>) -> Json {
+        let (Some(Json::Obj(have)), Json::Obj(kv)) = (a.get("params"), b) else {
+            return b.clone();
+        };
+        let name = b.get("generator").and_then(Json::as_str).unwrap_or("");
+        let mut kv = kv.clone();
+        for (_, v) in kv.iter_mut().filter(|(k, _)| k == "params") {
+            if let Json::Obj(params) = v {
+                params.retain(|(k, _)| {
+                    let kept = have.iter().any(|(h, _)| h == k);
+                    if !kept {
+                        gained.push(format!("{name}.{k}"));
+                    }
+                    kept
+                });
+            }
+        }
+        Json::Obj(kv)
+    }
+    let mut out = Vec::new();
+    let mut now = without(old, now, &mut out);
+    if let (Some(Json::Arr(before)), Json::Obj(kv)) = (old.get("layers"), &mut now) {
+        for (_, v) in kv.iter_mut().filter(|(k, _)| k == "layers") {
+            if let Json::Arr(layers) = v {
+                if layers.len() == before.len() {
+                    for (a, b) in before.iter().zip(layers) {
+                        *b = without(a, b, &mut out);
+                    }
+                }
+            }
+        }
+    }
+    json::py_eq(&now, old).then_some(out)
+}
+
 /// `provenance.verify_entry`: one manifest entry checked against this code and the file on disk.
 pub fn verify_entry(rel: &str, e: &Json, base: &str, strict: bool) -> Check {
     let mut c = Check::new(rel);
@@ -536,9 +574,18 @@ pub fn verify_entry(rel: &str, e: &Json, base: &str, strict: bool) -> Check {
     }
     let n = match render::normalize(&r, None).and_then(|n| Ok((render::normal_json(&n)?, n))) {
         Ok((again, n)) => {
-            if !json::py_eq(&again, &r) {
+            let Some(gained) = gained(&r, &again) else {
                 c.fail("the recorded recipe is not in normal form for this version of its generator".into());
                 return c;
+            };
+            if !gained.is_empty() {
+                c.strict(
+                    strict,
+                    format!(
+                        "recorded before these parameters existed: {}; record again",
+                        gained.join(", ")
+                    ),
+                );
             }
             n
         }

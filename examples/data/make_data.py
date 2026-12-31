@@ -169,7 +169,7 @@ def curve_points(n: int, dmax: int, span: int):
 def rank_points(n: int, k: int, dmax: int = 5, span: int = 200):
     """k points of curve_points(n, …) chosen greedily: a point is kept when the points kept so far and it still pass
     the check of data.rank (every combination with the torsion has a witness that it is not twice a point)."""
-    params = {"curves": 0, "rank": 0, "squarefree": True, "max_prime": 1000}
+    params = {"curves": 0, "rank": 0, "squarefree": True, "exact": False, "max_prime": 1000}
     kept = []
     for P in curve_points(n, dmax, span):
         try:
@@ -189,6 +189,88 @@ def congruent_ranks() -> str:
     for n, k in ((34, 2), (41, 2), (1254, 3)):
         lines.append(" ".join([str(n)] + [f"{c}" for P in rank_points(n, k) for c in P]))
     return "\n".join(lines) + "\n"
+
+
+def exact_ranks() -> str:
+    lines = ["# Points on y^2 = x^3 - n^2 x: as many independent ones as the 2-descent allows, so the rank is exact.",
+             "# Made by examples/data/make_data.py; one curve per line, 'n x1 y1 x2 y2 ...'."]
+    for n, k in ((5, 1), (6, 1), (41, 2), (1254, 3)):
+        lines.append(" ".join([str(n)] + [f"{c}" for P in rank_points(n, k) for c in P]))
+    return "\n".join(lines) + "\n"
+
+
+def aes128(key: bytes):
+    """AES-128 (FIPS 197): the function that encrypts one 16-byte block. For the example only: slow, and not constant-time."""
+    def mul(a, b):
+        out = 0
+        while b:
+            if b & 1:
+                out ^= a
+            a = a << 1 ^ (0x11b if a & 0x80 else 0)
+            b >>= 1
+        return out
+
+    box = []
+    for a in range(256):
+        inv = next((b for b in range(256) if mul(a, b) == 1), 0)
+        r = 0x63
+        for k in range(5):
+            r ^= (inv << k | inv >> (8 - k)) & 0xff
+        box.append(r)
+    keys = [list(key[i:i + 4]) for i in range(0, 16, 4)]
+    rcon = 1
+    for i in range(4, 44):
+        t = keys[-1]
+        if i % 4 == 0:
+            t = [box[t[1]] ^ rcon, box[t[2]], box[t[3]], box[t[0]]]
+            rcon = mul(rcon, 2)
+        keys.append([a ^ b for a, b in zip(keys[i - 4], t)])
+    rounds = [sum(keys[i:i + 4], []) for i in range(0, 44, 4)]
+    two, three = [mul(a, 2) for a in range(256)], [mul(a, 3) for a in range(256)]
+
+    def encrypt(block: bytes) -> bytes:
+        s = [a ^ b for a, b in zip(block, rounds[0])]
+        for r in range(1, 11):
+            s = [box[s[(i + 4 * (i % 4)) % 16]] for i in range(16)]          # SubBytes and ShiftRows
+            if r < 10:
+                s = [two[s[c + i]] ^ three[s[c + (i + 1) % 4]] ^ s[c + (i + 2) % 4] ^ s[c + (i + 3) % 4]
+                     for c in range(0, 16, 4) for i in range(4)]
+            s = [a ^ b for a, b in zip(s, rounds[r])]
+        return bytes(s)
+    return encrypt
+
+
+def ciphertexts() -> tuple[bytes, bytes]:
+    """A 128 x 128 raster of a disc and a frame, one byte per pixel, encrypted with AES-128 and the key of FIPS 197
+    appendix B: block by block (ECB), and with a counter (CTR, counter from 0)."""
+    plain = bytes(255 if (x - 64) ** 2 + (y - 64) ** 2 < 1600 or min(x, y, 127 - x, 127 - y) < 8 else 0
+                  for y in range(128) for x in range(128))
+    enc = aes128(bytes.fromhex("2b7e151628aed2a6abf7158809cf4f3c"))
+    blocks = [plain[i:i + 16] for i in range(0, len(plain), 16)]
+    ecb = b"".join(enc(b) for b in blocks)
+    ctr = b"".join(bytes(a ^ b for a, b in zip(block, enc(i.to_bytes(16, "big")))) for i, block in enumerate(blocks))
+    return ecb, ctr
+
+
+def request_log() -> str:
+    """A synthetic log of a web service, six hours of it: one JSON object per request. From 03:00 to 03:40 one request in
+    three fails. Integer arithmetic only, so the file is the same everywhere."""
+    from datetime import datetime, timedelta, timezone
+    start, state, t, out = datetime(2026, 1, 15, tzinfo=timezone.utc), 20260115, 0, []
+
+    def rnd(n):
+        nonlocal state
+        state = (state * 6364136223846793005 + 1442695040888963407) % 2 ** 64
+        return (state >> 33) % n
+    while True:
+        t += 5 + rnd(20)
+        if t >= 6 * 3600:
+            return "".join(out)
+        down = 3 * 3600 <= t < 3 * 3600 + 2400
+        status = (503 if rnd(3) == 0 else 200) if down else (404 if rnd(25) == 0 else 200)
+        ms = 40 + rnd(60) + (300 + rnd(500) if status == 503 else 0)
+        when = (start + timedelta(seconds=t)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        out.append(f'{{"time": "{when}", "path": "{("/", "/api", "/login")[rnd(3)]}", "status": {status}, "ms": {ms}}}\n')
 
 
 def make(out_dir: str) -> list[str]:
@@ -228,6 +310,12 @@ def make(out_dir: str) -> list[str]:
     with open(p, "wb") as fh:
         fh.write(png.encode_rgba(480, 320, testcard()))
     paths.append(p)
+    ecb, ctr = ciphertexts()
+    for name, data in (("exact-ranks.ecpoints", exact_ranks().encode()), ("aes-ecb.bin", ecb), ("aes-ctr.bin", ctr),
+                       ("requests.jsonl", request_log().encode())):
+        paths.append(os.path.join(out_dir, name))
+        with open(paths[-1], "wb") as fh:
+            fh.write(data)
     return paths
 
 

@@ -1,9 +1,11 @@
 //! data.rank: lower bounds for the rank of the congruent-number curves y² = x³ − n²x, checked in exact fractions before
 //! they are drawn (`forge/rank.py`). k rational points prove rank ≥ k when every non-empty sum of them plus every
 //! torsion point has a coordinate x, x − n or x + n that is not a square, with a witness: its sign, or an odd prime p
-//! modulo which it is not a square. Each curve is drawn as a table of those witnesses, one row per combination.
+//! modulo which it is not a square. With `exact`, the 2-descent of `descent` must give the same number as an upper bound.
+//! Each curve is drawn as a table of those witnesses, one row per combination.
 
 use super::annotate::{text, text_width};
+use super::descent::selmer_bound;
 use super::triangle::check_squarefree;
 use super::{new_canvas, ramp};
 use crate::bigint::BigInt;
@@ -239,6 +241,15 @@ fn check(curves: &[Curve], p: &Params) -> Result<Vec<(BigInt, usize, Vec<Row>)>,
             }
             rows.push((label(&eps), cells));
         }
+        if p.bool("exact") {
+            let bound = selmer_bound(&ni).map_err(|e| format!("{at}: {e}"))?;
+            if bound != pts.len() {
+                return Err(format!(
+                    "{at}: the points prove rank ≥ {} and the 2-descent rank ≤ {bound}: they do not settle the exact rank",
+                    pts.len()
+                ));
+            }
+        }
         tables.push((ni, pts.len(), rows));
     }
     Ok(tables)
@@ -273,7 +284,7 @@ pub fn rank(_seed: &str, pal: &Arc<Palette>, w: usize, h: usize, p: &Params, dat
     let blocks: Vec<Block> = tables
         .iter()
         .map(|(n, k, rows)| {
-            let title = format!("N = {n}   RANK >= {k}");
+            let title = format!("N = {n}   RANK {} {k}", if p.bool("exact") { "=" } else { ">=" });
             let colw: [i64; 4] = std::array::from_fn(|j| {
                 rows.iter()
                     .map(|(_, cells)| tw(&cell_text(&cells[j])))

@@ -6,31 +6,11 @@
 //! byte count of its log line, and so the manifest's digest, are left out of the comparison. This test changes the
 //! current folder, so it runs in its own binary.
 
+mod common;
+
+use common::b64;
 use exactfig::json::{self, Json};
 use exactfig::provenance;
-
-fn b64(t: &str) -> Vec<u8> {
-    let val = |c: u8| match c {
-        b'A'..=b'Z' => c - b'A',
-        b'a'..=b'z' => c - b'a' + 26,
-        b'0'..=b'9' => c - b'0' + 52,
-        b'+' => 62,
-        b'/' => 63,
-        _ => panic!("not base64"),
-    };
-    let t: Vec<u8> = t.bytes().filter(|&c| c != b'=').collect();
-    let mut out = Vec::new();
-    for ch in t.chunks(4) {
-        let n = ch
-            .iter()
-            .enumerate()
-            .fold(0u32, |a, (i, &x)| a | (val(x) as u32) << (18 - 6 * i));
-        for k in 0..ch.len() - 1 {
-            out.push((n >> (16 - 8 * k)) as u8);
-        }
-    }
-    out
-}
 
 fn is_png(name: &str) -> bool {
     name.ends_with(".png")

@@ -152,6 +152,23 @@ def _pixel_diff(w, h, a: bytes, b: bytes):
     return len(diff), (diff[0] % w, diff[0] // w)
 
 
+def _gained(old: dict, now: dict) -> list[str] | None:
+    """The parameters (`generator.parameter`) that the normal form `now` of a recorded recipe has and the recipe has not:
+    those its generators have gained since. None when the two differ in anything else."""
+    gained = []
+
+    def without(a, b):
+        if not isinstance(a, dict) or not isinstance(a.get("params"), dict):
+            return b
+        gained.extend(f"{b['generator']}.{k}" for k in b["params"] if k not in a["params"])
+        return dict(b, params={k: v for k, v in b["params"].items() if k in a["params"]})
+
+    now = without(old, now)
+    if isinstance(old.get("layers"), list) and len(old["layers"]) == len(now.get("layers", [])):
+        now["layers"] = [without(a, b) for a, b in zip(old["layers"], now["layers"])]
+    return gained if now == old else None
+
+
 def verify_entry(rel: str, e: dict, base: str, strict: bool = False) -> Check:
     """Check one manifest entry against the installed code and the file on disk (see docs/MANIFEST.md)."""
     c = Check(rel)
@@ -160,9 +177,13 @@ def verify_entry(rel: str, e: dict, base: str, strict: bool = False) -> Check:
         c.fail("the recipe was edited after recording (recipe_sha256 mismatch)")
         return c
     try:
-        if normalize(r) != r:
+        gained = _gained(r, normalize(r))
+        if gained is None:
             c.fail("the recorded recipe is not in normal form for this version of its generator")
             return c
+        if gained:
+            (c.fail if strict else c.warnings.append)(f"recorded before these parameters existed: {', '.join(gained)}; "
+                                                      f"record again")
     except ValueError as ex:
         c.fail(str(ex)); return c
     g, now = e.get("generator", {}), identity(r)

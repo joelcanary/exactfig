@@ -17,27 +17,8 @@ leading bits), never from a float that would overflow.
 from __future__ import annotations
 
 from .. import fmath as fm
+from ..data.exact import ascii_int, log10_int
 from ..pixel.canvas import Canvas
-
-_LOG10_2 = 0.30102999566398120
-
-
-def log10_int(v: int) -> float:
-    """log10(v) for an integer v ≥ 1 of any size, from its bit length and leading 53 bits."""
-    bl = v.bit_length()
-    if bl <= 1000:
-        return fm.log(float(v)) / fm.log(10.0)
-    lead = v >> (bl - 53)
-    return fm.log(float(lead)) / fm.log(10.0) + (bl - 53) * _LOG10_2
-
-
-def ascii_int(t: str) -> int:
-    """int(t) for ASCII text, else ValueError: int() also reads the digits of every script, and which characters are
-    digits depends on the Unicode version of the Python running it."""
-    if not t.isascii():
-        raise ValueError(t)
-    return int(t)
-
 
 def parse_terms(text: str) -> list[int]:
     try:

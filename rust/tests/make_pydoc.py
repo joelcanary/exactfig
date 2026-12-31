@@ -16,8 +16,8 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
 from exactfig import cli, registry  # noqa: E402
 
-COMMANDS = ["render", "record", "verify", "cvd", "alt", "crate", "palette", "edit", "video", "selftest", "list",
-            "palettes"]
+COMMANDS = ["render", "record", "verify", "cvd", "alt", "crate", "palette", "edit", "video", "export", "bundle",
+            "stream", "selftest", "list", "palettes"]
 
 
 def help_text(argv):

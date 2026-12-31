@@ -21,10 +21,9 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from drawn import DATA_BASE, drawn, in_parallel, same_picture, write_lines  # noqa: E402
 from exactfig import render  # noqa: E402
-
-FIXTURES = os.path.join("rust", "tests", "fixtures")
-DATA_BASE = "rust/tests/fixtures/data"
 
 
 def extra():
@@ -45,35 +44,20 @@ def extra():
     return out
 
 
+def text_of(case):
+    """The line of one recipe, with its alternative text."""
+    name, rec, want = case
+    got = render.render(json.loads(rec), DATA_BASE)
+    if want:
+        same_picture(name, rec, want, got)
+    if not got.alt or "\n" in got.alt or "\t" in got.alt:
+        raise SystemExit(f"{name}: unexpected alternative text {got.alt!r}")
+    return f"{name}\t{rec}\t{json.dumps(got.alt, ensure_ascii=False)}"
+
+
 def main():
     os.chdir(ROOT)                                       # DATA_BASE is relative to the repository root
-    names = sorted(n for n in os.listdir(FIXTURES) if n.startswith("render") and n.endswith(".txt")
-                   and n != "render_alt.txt")
-    lines, per = [], {}
-    for name in names:
-        with open(os.path.join(FIXTURES, name), encoding="utf-8") as fh:
-            for line in fh.read().splitlines():
-                rec, want = line.split("\t", 1)
-                if not want.startswith("ok:"):
-                    continue
-                got = render.render(json.loads(rec), DATA_BASE)
-                if want.split(":")[1] != got.content_sha256:          # render_anim.txt adds kind, size, frames, file
-                    raise SystemExit(f"{name}: the fixture is stale ({rec[:80]})")
-                if not got.alt or "\n" in got.alt or "\t" in got.alt:
-                    raise SystemExit(f"{name}: unexpected alternative text {got.alt!r}")
-                lines.append(f"{name}\t{rec}\t{json.dumps(got.alt, ensure_ascii=False)}")
-                per[name] = per.get(name, 0) + 1
-    for name, rec in extra():
-        got = render.render(json.loads(rec), DATA_BASE)
-        lines.append(f"{name}\t{rec}\t{json.dumps(got.alt, ensure_ascii=False)}")
-        per[name] = per.get(name, 0) + 1
-        print(f"extra: {len(got.alt)} characters, cut: {got.alt.endswith('…')}")
-    path = os.path.join(FIXTURES, "render_alt.txt")
-    with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write("\n".join(lines) + "\n")
-    for name, k in per.items():
-        print(f"{name:34} {k:5}")
-    print(f"{path}: {len(lines)} recipes")
+    write_lines("render_alt.txt", in_parallel(text_of, list(drawn()) + [(name, rec, None) for name, rec in extra()]))
 
 
 if __name__ == "__main__":

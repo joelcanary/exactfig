@@ -1,0 +1,1 @@
+{"generator": "data.bytes", "seed": "aes-ctr", "palette": "sci", "size": [256, 256], "input": {"path": "data/aes-ctr.bin", "format": "raw"}, "params": {"color_by": "value", "order": "rows", "ramp": "seq", "claims": "size=16384; repeats=0; entropy>7.98"}, "output": "aes-ctr.png"}

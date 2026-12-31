@@ -1,17 +1,13 @@
 //! The data readers against Python's: every file in fixtures/dataio.txt (written by make_dataio_fixture.py from
 //! exactfig.data.io.load) must read to the same values, or be refused with the same message.
 
+mod common;
+
+use common::{none_differ, unhex};
 use exactfig::dataio::{self, Data};
 use exactfig::json::Json;
 use exactfig::pystr::py_ascii;
 use exactfig::sha256::{hex, sha256};
-
-fn unhex(s: &str) -> Vec<u8> {
-    (0..s.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
-        .collect()
-}
 
 /// The text make_dataio_fixture.canonical hashes.
 fn canonical(d: &Data) -> String {
@@ -123,7 +119,7 @@ fn canonical(d: &Data) -> String {
             );
         }
         Data::Bounds(b) => {
-            let cell = |c: &Option<exactfig::forge::bounds::Cell>| match c {
+            let cell = |c: &Option<exactfig::dataio::exact::Cell>| match c {
                 None => ".".to_string(),
                 Some(c) => {
                     let end =
@@ -179,6 +175,14 @@ fn canonical(d: &Data) -> String {
             parts.extend(masks(d.prediction.as_ref()));
             parts.extend(d.meta.iter().map(|(k, v)| meta(k, v)));
         }
+        Data::Table(t) => {
+            parts = vec!["table".into(), t.rows.len().to_string()];
+            parts.extend(t.columns.iter().chain(t.rows.iter().flatten()).map(|c| py_ascii(c)));
+        }
+        Data::Raw(raw) => {
+            let digits: String = raw.iter().map(|b| format!("{b:02x}")).collect();
+            parts = vec!["raw".into(), digits];
+        }
         Data::Frames(grids) => {
             parts = vec!["frames".into(), grids.len().to_string()];
             for g in grids {
@@ -205,9 +209,8 @@ fn outcome(shape: &str, fmt: &str, name: &str, raw: &[u8]) -> String {
     }
 }
 
-#[test]
-fn data_files_read_as_python_reads_them() {
-    let text = include_str!("fixtures/dataio.txt");
+/// Every line of a fixture, `count` of them: shape, format, name, bytes, outcome.
+fn files_match(text: &str, count: usize) {
     let (mut n, mut bad) = (0, Vec::new());
     for line in text.lines() {
         let f: Vec<&str> = line.split('\t').collect();
@@ -221,11 +224,16 @@ fn data_files_read_as_python_reads_them() {
         }
         n += 1;
     }
-    assert!(n >= 2490, "only {n} files");
-    assert!(
-        bad.is_empty(),
-        "{} of {n} differ:\n{}",
-        bad.len(),
-        bad[..bad.len().min(12)].join("\n")
-    );
+    assert_eq!(n, count);
+    none_differ(&bad, n);
+}
+
+#[test]
+fn data_files_read_as_python_reads_them() {
+    files_match(include_str!("fixtures/dataio.txt"), 2490);
+}
+
+#[test]
+fn files_of_other_programs_read_as_python_reads_them() {
+    files_match(include_str!("fixtures/dataio_open.txt"), 870);
 }

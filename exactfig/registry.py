@@ -16,7 +16,10 @@ import os
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from .data.values import UNSHOWN
+
 PKG = os.path.dirname(os.path.abspath(__file__))
+ALWAYS = ("rng.py", "fmath.py", "registry.py", "data/values.py")      # what every generator depends on
 
 
 # ------------------------------------------------------------------------------------------------ parameter schema
@@ -24,7 +27,7 @@ PKG = os.path.dirname(os.path.abspath(__file__))
 @dataclass(frozen=True)
 class P:
     """One parameter of a generator's closed schema: its kind, default, bounds or choices, and a line of documentation."""
-    kind: str                     # int · float · str · bool · strlist · pair · numdict · text · shapes
+    kind: str                     # int · float · str · bool · strlist · pair · numdict · text (ASCII) · words · shapes
     default: Any = None
     lo: float | None = None
     hi: float | None = None
@@ -48,6 +51,8 @@ class P:
             if not isinstance(v, str) or (self.choices and v not in self.choices): raise bad
         elif self.kind == "text":
             if not isinstance(v, str) or len(v) > self.maxlen or not v.isascii(): raise bad
+        elif self.kind == "words":                                    # any language: names of columns, values of cells
+            if not isinstance(v, str) or len(v) > self.maxlen or UNSHOWN.search(v): raise bad
         elif self.kind == "bool":
             if not isinstance(v, bool): raise bad
         elif self.kind == "strlist":
@@ -135,10 +140,11 @@ class Generator:
         """SHA-256 del código fuente del que depende la salida (finales de línea normalizados a \\n)."""
         if self._code is None:
             files = set()
-            for m in self.modules + ("rng.py", "fmath.py", "registry.py"):
+            for m in self.modules + ALWAYS:
                 path = os.path.join(PKG, m)
                 if os.path.isdir(path):
-                    files |= {os.path.join(m, f) for f in os.listdir(path) if f.endswith(".py")}
+                    files |= {os.path.relpath(os.path.join(d, f), PKG) for d, _, names in os.walk(path)
+                              for f in names if f.endswith(".py")}
                 else:
                     files.add(m)
             h = hashlib.sha256()
@@ -174,13 +180,40 @@ def _data_params() -> dict:
     }
 
 
+def _box_params() -> dict:
+    """The parameters shared by the figures of k-dependent sets in boxes, still and turning."""
+    return {
+        "k": P("int", 4, 0, 26, doc="every point has at most k of its 26 neighbours (3D kings graph) in the set"),
+        "topology": P("str", "torus", choices=("torus", "plane"),
+                      doc="torus: the three coordinates wrap around; plane: cells outside the box are empty"),
+        "population": P("int", 0, 0, 10 ** 6, doc="every box has exactly this many points; 0 = any"),
+        "count": P("int", 0, 0, 100000, doc="the file has exactly this many boxes; 0 = any"),
+        "distinct": P("bool", True, doc="refuse two boxes equal up to the symmetries of the box (on the torus "
+                                        "with its translations)"),
+        "repeat": P("int", 1, 1, 4, doc="periods drawn along each axis"),
+        "explode": P("int", 0, 0, 4, doc="empty cube heights between layers (0 = solid; isometric view puts "
+                                         "(x, y, z) and (x+1, y+1, z+1) in the same place)"),
+        "padding": P("int", 2, 0, 64, doc="pixels around each picture"),
+        "max_unit": P("int", 0, 0, 64, doc="largest cube unit in pixels (a cube is 4 units wide); 0 = as large as fits"),
+        "color_by": P("str", "height", choices=("height", "one"), doc="colour the cubes by their height, or all alike"),
+        "ramp": P("str", "seq", choices=DATA_RAMPS),
+        "tone": P("float", 0.6, 0.0, 1.0, doc="position on the ramp when color_by is one"),
+        "edge_ramp": P("str", "ink", choices=DATA_RAMPS, doc="outlines: the darkest tone of this ramp"),
+        "floor": P("bool", True, doc="draw the outline of the floor of the box"),
+        "frame_ramp": P("str", "grey", choices=DATA_RAMPS, doc="the floor outline"),
+        "background": P("str", "ink", choices=("",) + DATA_RAMPS),
+    }
+
+
 def _gens() -> dict[str, Generator]:
-    from .forge import (annotate, bits, bounds, catalog, dependent, dependent3d, enclosures, circuit, circuit_refutation, coloring, datavis, flora, icons, instances, mathviz, motion, pratt,
-                        refutation, sandpile, sequence, skies, sprites, tiles, triangle, rank)
+    from .forge import (annotate, bits, bounds, catalog, circuit, circuit_refutation, coloring, datavis, dependent,
+                        dependent3d, enclosures, flora, icons, instances, mathviz, motion, pratt, rank, rawbytes, refutation,
+                        sandpile, sequence, skies, sprites, table, tiles, triangle)
     from .music import composer, generator as music_gen
     from .music.sources import SOURCES
     from .music.theory import MODES
     pix = ("pixel",)
+    motion_ = ("forge/annotate.py", "forge/motion.py")
     gens = [
         Generator("forge.tile.stone", "1", "image", tiles.stone, {
             "cells": P("int", 4, 1, 32, doc="slabs across the tile"),
@@ -233,7 +266,7 @@ def _gens() -> dict[str, Generator]:
         Generator("data.field", "1", "image", datavis.field, {
             **_data_params(),
             "resample": P("str", "bilinear", choices=("bilinear", "nearest"), doc="grid → output pixels"),
-        }, pix + ("data", "forge/datavis.py"), "a gridded data field (CSV, PGM, NPY, JSON): colour scale, hill-shading, iso-lines",
+        }, pix + ("data", "forge/datavis.py"), "a grid of values: colour scale, hill-shading, iso-lines",
             (256, 256), 2048, data="grid"),
         Generator("data.scatter", "1", "image", datavis.scatter, {
             **_data_params(),
@@ -254,7 +287,7 @@ def _gens() -> dict[str, Generator]:
             "ramp": P("str", "seq", choices=DATA_RAMPS, doc="live cells by age: newborn at the bright end"),
             "age_step": P("int", 2, 1, 1000, doc="generations per ramp step"),
             "background": P("str", "ink", choices=("",) + DATA_RAMPS, doc="dead cells; empty = transparent"),
-        }, pix + ("forge/motion.py", "data"), "Life-like cellular automata, any B/S rule, coloured by age", (96, 64), 1024),
+        }, pix + ("data",) + motion_, "Life-like cellular automata, any B/S rule, coloured by age", (96, 64), 1024),
         Generator("anim.wave", "1", "animation", motion.wave, {
             "scene": P("str", "double-slit", choices=("double-slit", "single-slit", "point", "two-sources")),
             "speed": P("float", 0.5, 0.05, 0.7, doc="Courant number c·dt/dx (stable up to 1/√2)"),
@@ -266,7 +299,7 @@ def _gens() -> dict[str, Generator]:
             "frames": P("int", 60, 1, 1000), "every": P("int", 4, 1, 64, doc="time steps per frame"),
             "delay": P("int", 60, 20, 5000), "ramp": P("str", "div", choices=DATA_RAMPS),
             "wall_ramp": P("str", "ink", choices=DATA_RAMPS),
-        }, pix + ("forge/motion.py", "data"), "the 2-D wave equation (leapfrog): slits, diffraction, interference", (128, 80), 1024),
+        }, pix + ("data",) + motion_, "the 2-D wave equation (leapfrog): slits, diffraction, interference", (128, 80), 1024),
         Generator("anim.lorenz", "1", "animation", motion.lorenz, {
             "sigma": P("float", 10.0, 0.0, 100.0), "rho": P("float", 28.0, 0.0, 200.0), "beta": P("float", 8.0 / 3.0, 0.0, 20.0),
             "start": P("pair", [1.0, 1.0], -100.0, 100.0, doc="initial x, y"), "start_z": P("float", 1.0, -100.0, 200.0),
@@ -278,13 +311,13 @@ def _gens() -> dict[str, Generator]:
             "frames": P("int", 120, 1, 1000), "delay": P("int", 40, 20, 5000),
             "ramp": P("str", "seq", choices=DATA_RAMPS), "head_ramp": P("str", "mark", choices=DATA_RAMPS),
             "background": P("str", "ink", choices=("",) + DATA_RAMPS),
-        }, pix + ("forge/motion.py", "data"), "the Lorenz attractor by Runge-Kutta 4, drawn as a fading trail", (128, 128), 1024),
+        }, pix + ("data",) + motion_, "the Lorenz attractor by Runge-Kutta 4, drawn as a fading trail", (128, 128), 1024),
         Generator("anim.diffuse", "1", "animation", motion.diffuse, {
             "alpha": P("float", 0.2, 0.0, 0.25, doc="diffusion number α·dt/dx² (stable up to 1/4)"),
             "frames": P("int", 40, 1, 1000), "every": P("int", 10, 1, 1000, doc="time steps per frame"),
             "delay": P("int", 80, 20, 5000), "ramp": P("str", "seq", choices=DATA_RAMPS),
             "range": P("pair", None, -1e12, 1e12, doc="[low, high] of the colour scale; default: the first frame's min, max"),
-        }, pix + ("forge/motion.py", "data"), "the heat equation run on a data grid: its own diffusion, frame by frame",
+        }, pix + ("data",) + motion_, "the heat equation run on a data grid: its own diffusion, frame by frame",
             (128, 128), 1024, data="grid"),
         Generator("compose", "1", "image", None, {},
                   ("render.py",), "stack image layers (any image generator, data included) with over / under / mask",
@@ -300,23 +333,23 @@ def _gens() -> dict[str, Generator]:
             "modulus_lines": P("bool", True, doc="iso-lines of |f| at powers of two"),
             "ramp": P("str", "cyc", choices=DATA_RAMPS, doc="cyclic ramp for the phase"),
             "line_ramp": P("str", "ink", choices=DATA_RAMPS),
-        }, pix + ("forge/mathviz.py", "data"), "enhanced phase portrait of a complex function (Wegert)", (256, 256), 2048),
+        }, pix + ("data", "forge/mathviz.py"), "enhanced phase portrait of a complex function (Wegert)", (256, 256), 2048),
         Generator("math.logistic", "1", "image", mathviz.logistic, {
             "r": P("pair", [2.8, 4.0], 0.0, 4.0, doc="range of the parameter r, one column each"),
             "x": P("pair", [0.0, 1.0], 0.0, 1.0, doc="range of x shown, bottom to top"),
             "x0": P("float", 0.5, 0.0, 1.0), "warmup": P("int", 600, 0, 100000), "samples": P("int", 400, 1, 100000),
             "ramp": P("str", "seq", choices=DATA_RAMPS), "background": P("str", "ink", choices=("",) + DATA_RAMPS),
-        }, pix + ("forge/mathviz.py", "data"), "bifurcation diagram of the logistic map", (320, 200), 2048),
+        }, pix + ("data", "forge/mathviz.py"), "bifurcation diagram of the logistic map", (320, 200), 2048),
         Generator("math.ulam", "1", "image", mathviz.ulam, {
             "mode": P("str", "primes", choices=("primes", "residue")),
             "modulus": P("int", 6, 2, 64, doc="residue mode: colour n by n mod m"),
             "ramp": P("str", "seq", choices=DATA_RAMPS), "background": P("str", "ink", choices=("",) + DATA_RAMPS),
-        }, pix + ("forge/mathviz.py",), "the Ulam spiral: primes, or residues mod m", (201, 201), 2048),
+        }, pix + ("data", "forge/mathviz.py"), "the Ulam spiral: primes, or residues mod m", (201, 201), 2048),
         Generator("math.modmult", "1", "image", mathviz.modmult, {
             "n": P("int", 200, 2, 5000, doc="points on the circle"), "k": P("float", 2.0, 0.0, 1000.0, doc="multiplier"),
             "ramp": P("str", "seq", choices=DATA_RAMPS), "background": P("str", "ink", choices=("",) + DATA_RAMPS),
             "circle_ramp": P("str", "", choices=("",) + DATA_RAMPS),
-        }, pix + ("forge/mathviz.py",), "chords j → k·j mod n on a circle (cardioid, nephroid, …)", (256, 256), 2048),
+        }, pix + ("data", "forge/mathviz.py"), "chords j → k·j mod n on a circle (cardioid, nephroid, …)", (256, 256), 2048),
         Generator("data.image", "1", "image", datavis.image, {
             "resample": P("str", "area", choices=("area", "nearest"),
                           doc="area: exact area-weighted mean in linear light; nearest: the source pixel under each centre"),
@@ -345,7 +378,7 @@ def _gens() -> dict[str, Generator]:
             "cell_gap": P("int", 1, 0, 16, doc="pixels between neighbouring cells (at most a third of a cell)"),
             "ramp": P("str", "seq", choices=DATA_RAMPS), "tone": P("float", 0.75, 0.0, 1.0, doc="position on the ramp"),
             "background": P("str", "ink", choices=("",) + DATA_RAMPS),
-        }, pix + ("data", "forge/catalog.py", "forge/motion.py"),
+        }, pix + ("data", "forge/catalog.py") + motion_,
             "a catalogue of cell patterns as a mosaic, checked first (still life / oscillator, population, count)",
             (256, 256), 2048, data="patterns"),
         Generator("data.dependent", "1", "image", dependent.dependent, {
@@ -369,55 +402,19 @@ def _gens() -> dict[str, Generator]:
             "boards of cells in which every point has at most k neighbours (kings graph, on the torus or the plane), "
             "checked first: k, the populations, distinct up to symmetry", (256, 256), 2048, data="boards"),
         Generator("data.dependent3d", "1", "image", dependent3d.dependent3d, {
-            "k": P("int", 4, 0, 26, doc="every point has at most k of its 26 neighbours (3D kings graph) in the set"),
-            "topology": P("str", "torus", choices=("torus", "plane"),
-                          doc="torus: the three coordinates wrap around; plane: cells outside the box are empty"),
-            "population": P("int", 0, 0, 10 ** 6, doc="every box has exactly this many points; 0 = any"),
-            "count": P("int", 0, 0, 100000, doc="the file has exactly this many boxes; 0 = any"),
-            "distinct": P("bool", True, doc="refuse two boxes equal up to the symmetries of the box (on the torus "
-                                            "with its translations)"),
-            "repeat": P("int", 1, 1, 4, doc="periods drawn along each axis"),
-            "explode": P("int", 0, 0, 4, doc="empty cube heights between layers (0 = solid; isometric view puts "
-                                             "(x, y, z) and (x+1, y+1, z+1) in the same place)"),
-            "padding": P("int", 2, 0, 64, doc="pixels around each picture"),
-            "max_unit": P("int", 0, 0, 64, doc="largest cube unit in pixels (a cube is 4 units wide); 0 = as large as fits"),
-            "color_by": P("str", "height", choices=("height", "one"), doc="colour the cubes by their height, or all alike"),
-            "ramp": P("str", "seq", choices=DATA_RAMPS),
-            "tone": P("float", 0.6, 0.0, 1.0, doc="position on the ramp when color_by is one"),
-            "edge_ramp": P("str", "ink", choices=DATA_RAMPS, doc="outlines: the darkest tone of this ramp"),
-            "floor": P("bool", True, doc="draw the outline of the floor of the box"),
-            "frame_ramp": P("str", "grey", choices=DATA_RAMPS, doc="the floor outline"),
-            "background": P("str", "ink", choices=("",) + DATA_RAMPS),
+            **_box_params(),
             "columns": P("int", 0, 0, 1000, doc="0 = chosen from the number of boxes and the aspect ratio"),
-        }, pix + ("data", "forge/dependent3d.py", "forge/motion.py"),
+        }, pix + ("data", "forge/dependent.py", "forge/dependent3d.py") + motion_,
             "boxes of cubes in which every cube has at most k of its 26 neighbours (on the 3D torus or in the box), "
             "checked first, drawn in isometric view", (256, 256), 2048, data="boxes"),
         Generator("anim.dependent3d", "1", "animation", dependent3d.spin3d, {
-            "k": P("int", 4, 0, 26, doc="every point has at most k of its 26 neighbours (3D kings graph) in the set"),
-            "topology": P("str", "torus", choices=("torus", "plane"),
-                          doc="torus: the three coordinates wrap around; plane: cells outside the box are empty"),
-            "population": P("int", 0, 0, 10 ** 6, doc="every box has exactly this many points; 0 = any"),
-            "count": P("int", 0, 0, 100000, doc="the file has exactly this many boxes; 0 = any"),
-            "distinct": P("bool", True, doc="refuse two boxes equal up to the symmetries of the box (on the torus "
-                                            "with its translations)"),
-            "repeat": P("int", 1, 1, 4, doc="periods drawn along each axis"),
-            "explode": P("int", 0, 0, 4, doc="empty cube heights between layers (0 = solid; isometric view puts "
-                                             "(x, y, z) and (x+1, y+1, z+1) in the same place)"),
-            "padding": P("int", 2, 0, 64, doc="pixels around each picture"),
-            "max_unit": P("int", 0, 0, 64, doc="largest cube unit in pixels (a cube is 4 units wide); 0 = as large as fits"),
-            "color_by": P("str", "height", choices=("height", "one"), doc="colour the cubes by their height, or all alike"),
-            "ramp": P("str", "seq", choices=DATA_RAMPS),
-            "tone": P("float", 0.6, 0.0, 1.0, doc="position on the ramp when color_by is one"),
-            "edge_ramp": P("str", "ink", choices=DATA_RAMPS, doc="outlines: the darkest tone of this ramp"),
-            "floor": P("bool", True, doc="draw the outline of the floor of the box"),
-            "frame_ramp": P("str", "grey", choices=DATA_RAMPS, doc="the floor outline"),
-            "background": P("str", "ink", choices=("",) + DATA_RAMPS),
+            **_box_params(),
             "box": P("int", 1, 1, 100000, doc="which box of the file turns (all are checked)"),
             "turns": P("int", 4, 1, 4, doc="quarter turns about the vertical axis"),
             "build": P("bool", True, doc="in each quarter, add the layers one by one from the bottom"),
             "hold": P("int", 8, 1, 100, doc="the finished box stays this many frames"),
             "delay": P("int", 120, 20, 5000),
-        }, pix + ("data", "forge/dependent3d.py", "forge/motion.py"),
+        }, pix + ("data", "forge/dependent.py", "forge/dependent3d.py") + motion_,
             "one box of a 3D k-dependent set (checked first) turning by quarter turns, built layer by layer",
             (256, 256), 1024, data="boxes", frames_of=dependent3d.spin_frames),
         Generator("data.coloring", "1", "image", coloring.coloring, {
@@ -469,6 +466,7 @@ def _gens() -> dict[str, Generator]:
             "rank": P("int", 0, 0, 8, doc="the lower bound each curve states: its number of points; 0 = any"),
             "curves": P("int", 0, 0, 64, doc="number of curves in the file; 0 = any"),
             "squarefree": P("bool", True, doc="every n is squarefree (the convention for congruent numbers)"),
+            "exact": P("bool", False, doc="the points also reach the upper bound of the 2-descent: the rank is exact"),
             "max_prime": P("int", 1000, 3, 100000, doc="the largest odd prime tried as a witness that a number is not "
                                                        "a square"),
             "text_size": P("int", 2, 1, 4, doc="pixel scale of the 3×5 font"),
@@ -478,9 +476,9 @@ def _gens() -> dict[str, Generator]:
             "text_ramp": P("str", "ink", choices=DATA_RAMPS),
             "label_ramp": P("str", "paper", choices=DATA_RAMPS),
             "background": P("str", "ink", choices=("",) + DATA_RAMPS),
-        }, pix + ("data", "forge/rank.py", "forge/annotate.py"),
-            "rank lower bounds for y² = x³ − n²x, checked first: points on the curve, every combination with the "
-            "torsion outside 2E (a sign or a prime as witness)",
+        }, pix + ("data", "forge/rank.py", "forge/annotate.py", "forge/descent.py", "forge/triangle.py"),
+            "rank lower bounds (or exact ranks) for y² = x³ − n²x, checked first: points on the curve, every combination "
+            "with the torsion outside 2E (a sign or a prime as witness), and the upper bound by 2-descent",
             (320, 320), 2048, data="curves"),
         Generator("data.pratt", "1", "image", pratt.pratt, {
             "prime": P("text", "", maxlen=4000, doc="the prime the certificate proves (its first line); empty = any"),
@@ -549,6 +547,42 @@ def _gens() -> dict[str, Generator]:
         }, pix + ("data", "forge/sequence.py"),
             "the terms of an integer sequence (OEIS b-file) as bars, the new terms highlighted and checked",
             (480, 200), 2048, data="sequence"),
+        Generator("data.table", "1", "image", table.table, {
+            "where": P("words", "", maxlen=2000, doc="conditions on the records, `column op value` separated by ';' "
+                                                     "(>= <= != = > < and ~ for contains); empty = all"),
+            "x": P("words", "", maxlen=64, doc="column of numbers or ISO 8601 times; empty = the record's number"),
+            "y": P("words", "", maxlen=1000, doc="columns to draw, comma-separated; may be empty to count records"),
+            "by": P("words", "", maxlen=64, doc="column whose values split a single y into series; empty = none"),
+            "bin": P("float", 0.0, 0.0, 1e15, doc="width in x of the intervals that are aggregated (seconds for times); "
+                                                  "0 = every record"),
+            "agg": P("str", "mean", choices=("count", "sum", "mean", "min", "max"), doc="what each interval shows"),
+            "mark": P("str", "line", choices=("line", "steps", "bars", "points")),
+            "scale": P("str", "linear", choices=("linear", "log"), doc="the vertical scale"),
+            "limits": P("text", "", maxlen=400, doc="values marked by a dashed line, comma-separated"),
+            "claims": P("words", "", maxlen=4000, doc="what must hold of the values drawn, e.g. max(latency)<=250; rows=1440"),
+            "marker": P("int", 1, 0, 8, doc="half-side of a point in pixels"),
+            "legend": P("bool", True), "grid": P("bool", True), "text_size": P("int", 1, 1, 8),
+            "ramp": P("str", "cat", choices=DATA_RAMPS), "limit_ramp": P("str", "mark", choices=DATA_RAMPS),
+            "axis_ramp": P("str", "grey", choices=DATA_RAMPS), "text_ramp": P("str", "ink", choices=DATA_RAMPS),
+            "background": P("str", "", choices=("",) + DATA_RAMPS),
+        }, pix + ("data", "forge/table.py", "forge/annotate.py"),
+            "a chart of a table (measurements, logs): filtered, grouped in time, compared, its claims checked first",
+            (480, 240), 2048, data="table"),
+        Generator("data.bytes", "1", "image", rawbytes.rawbytes, {
+            "color_by": P("str", "value", choices=("value", "class", "repeat"),
+                          doc="the byte, its class (zero, control, printable, high, 0xff), or the repeated blocks"),
+            "order": P("str", "hilbert", choices=("hilbert", "rows")),
+            "offset": P("int", 0, 0, 10 ** 9, doc="first byte drawn"),
+            "length": P("int", 0, 0, 10 ** 9, doc="bytes drawn; 0 = to the end"),
+            "block": P("int", 16, 1, 4096, doc="block size in bytes, for repeats (16 = an AES block)"),
+            "columns": P("int", 0, 0, 2048, doc="bytes per row with order rows; 0 = as square as possible"),
+            "cell": P("int", 0, 0, 64, doc="pixels per byte; 0 = the largest that fits"),
+            "claims": P("text", "", maxlen=1000, doc="what must hold of the bytes, e.g. repeats=0; entropy>7.9; size=4096"),
+            "ramp": P("str", "seq", choices=DATA_RAMPS), "plain_ramp": P("str", "grey", choices=DATA_RAMPS),
+            "background": P("str", "", choices=("",) + DATA_RAMPS),
+        }, pix + ("data", "forge/rawbytes.py"),
+            "the bytes of any file (a cipher text, firmware, a capture): value, class or repeated blocks, with its entropy",
+            (256, 256), 2048, data="bytes"),
         Generator("data.bits", "1", "image", bits.bits, {
             "combs": P("text", "", maxlen=4000, doc="where the ones are, n:start,step,count separated by ';', each "
                                                     "checked bit for bit"),
@@ -602,7 +636,7 @@ def _gens() -> dict[str, Generator]:
             "grid_ramp": P("str", "grey", choices=DATA_RAMPS, doc="the powers of ten (the middle step)"),
             "label_ramp": P("str", "paper", choices=DATA_RAMPS, doc="labels, the radius mark and the legend"),
             "background": P("str", "ink", choices=("",) + DATA_RAMPS),
-        }, pix + ("data", "forge/enclosures.py", "forge/annotate.py", "forge/sequence.py"),
+        }, pix + ("data", "forge/enclosures.py", "forge/annotate.py"),
             "certified enclosures (interval arithmetic) on a log10 axis, each ball checked exactly to exclude 0, "
             "with the bounds and published values it is quoted with", (360, 120), 2048, data="enclosures"),
         Generator("math.sandpile", "1", "image", sandpile.sandpile, {
@@ -617,7 +651,7 @@ def _gens() -> dict[str, Generator]:
             "orders": P("text", "1,3,9,27", maxlen=64, doc="comma-separated numbers of terms, one curve each (1..2000)"),
             "ramp": P("str", "seq", choices=DATA_RAMPS), "axis_ramp": P("str", "grey", choices=DATA_RAMPS),
             "background": P("str", "ink", choices=("",) + DATA_RAMPS),
-        }, pix + ("forge/mathviz.py",), "Fourier partial sums of a square, sawtooth or triangle wave (Gibbs phenomenon)",
+        }, pix + ("data", "forge/mathviz.py"), "Fourier partial sums of a square, sawtooth or triangle wave (Gibbs phenomenon)",
             (320, 200), 2048),
         Generator("anim.epicycles", "1", "animation", motion.epicycles, {
             "curve": P("str", "heart", choices=motion.CURVES),
@@ -626,13 +660,13 @@ def _gens() -> dict[str, Generator]:
             "frames": P("int", 120, 1, 1000), "delay": P("int", 40, 20, 5000),
             "ramp": P("str", "seq", choices=DATA_RAMPS), "circle_ramp": P("str", "grey", choices=DATA_RAMPS),
             "curve_ramp": P("str", "grey", choices=DATA_RAMPS), "background": P("str", "ink", choices=("",) + DATA_RAMPS),
-        }, pix + ("forge/motion.py",), "a closed curve drawn by epicycles: its discrete Fourier transform, term by term",
+        }, pix + ("data",) + motion_, "a closed curve drawn by epicycles: its discrete Fourier transform, term by term",
             (192, 192), 1024),
         Generator("anim.frames", "1", "animation", motion.frames, {
             "ramp": P("str", "seq", choices=DATA_RAMPS),
             "range": P("pair", None, -1e12, 1e12, doc="[low, high] of the colour scale; default: min, max over all frames"),
             "delay": P("int", 100, 20, 5000),
-        }, pix + ("forge/motion.py", "data"), "a sequence of grids computed elsewhere (e.g. by Lean), frame by frame",
+        }, pix + ("data",) + motion_, "a sequence of grids computed elsewhere (e.g. by Lean), frame by frame",
             (64, 64), 1024, data="frames", frames_of=lambda p, data: len(data.grids)),
         Generator("music.piece", "1", "midi", music_gen.piece, {
             "title": P("text", "Untitled", maxlen=64), "text": P("text", "", maxlen=200),

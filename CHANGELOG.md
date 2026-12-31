@@ -1,6 +1,36 @@
 # Changelog
 
-## Unreleased
+## 0.19.0 (2026-12-31)
+
+- **New generator `data.table`: charts of tables, logs and measurements, their claims checked first.** Reads a CSV with a
+  header or JSON Lines, keeps the records that meet `where` (`status>=500; time>=2026-03-01; path~login`), groups them in
+  intervals of numbers or of ISO 8601 times (`bin`, `agg`) and draws up to 8 series as lines, steps, bars or points. The
+  recipe's `claims` (`max(ms)<=250; rows=1440`) must hold of the values drawn, or nothing is drawn.
+- **New generator `data.bytes`: the bytes of any file**, by value, by class or by repeated blocks, in rows or along a
+  Hilbert curve, with `size`, `distinct`, `blocks`, `repeats`, `entropy` and `chi2` as claims. The gallery shows the same
+  picture encrypted with AES in ECB mode (992 of 1,024 blocks repeat) and in CTR mode (none does).
+- **`data.rank` can state the rank exactly** (`exact: true`): exactfig computes the 2-Selmer bound of y² = x³ − n²x by a
+  complete 2-descent and draws the curve only if its points reach it. Compared with PARI/GP 2.19 on the 915 squarefree n
+  below 1,500: the same bound on every one.
+- **Three formats of scientific programs**: Esri ASCII grid (`.asc`), Matrix Market (`.mtx`) and FITS images (`.fits`), for
+  every generator that reads a grid. `.dat` and `.xyz` are read as CSV.
+- **`exactfig stream`**: recipes in, figures out, one JSON line at a time, from any program, with the data in the line if
+  wanted. **`exactfig export`**: the exact pixels as CSV, NumPy, PPM, text or TikZ. **`exactfig bundle`**: one `.pyz` file with a
+  recipe, its data and only the code it needs, which redraws the figure and checks it with Python alone.
+- **All of it in Rust too**, with the same pixels, messages and files as Python: 44 generators, 4,367 table, format, descent and
+  command-line cases added to the fixtures, and the `exactfig` program with the three new commands.
+- **The readers are split by family** (`data/readers/`, `rust/src/dataio/`), with one place for exact fractions
+  (`data/exact.py`) and one for conditions and claims (`data/values.py`); repeated code in the Netpbm readers, the
+  registry, the fixture writers and the Rust tests is now shared.
+- **Fixed: `code_sha256` missed a module that some generators run**: `forge/annotate.py` (its text and lines) for the
+  animations, `data.catalog` and `data.dependent3d`, `forge/dependent.py` for the 3D sets, `forge/triangle.py` for
+  `data.rank`, `data/` for `math.ulam`, `math.modmult`, `math.fourier` and `anim.epicycles`. A change there would have passed
+  without a warning. A test now follows the imports of every generator. The recorded hashes change; no pixel does.
+- **Fixed: `verify` said "not in normal form" of an entry recorded before a parameter existed.** It now names the new
+  parameters and asks to record it again.
+- Control and right-to-left characters in a file's names are shown escaped in messages, or left out of alternative texts.
+
+The rest of this list came before, on the main branch: the Rust port up to the whole command line, and what it uncovered.
 
 - **A logo, drawn with exactfig.** `docs/logo/` holds two `draw.annotate` recipes (the logo, 100 × 24, and its square
   mark, 24 × 24), the SVGs they make and their manifest: a bell curve on a pixel grid with its peak read off both axes.

@@ -16,6 +16,11 @@ exactfig command line / línea de órdenes.
   exactfig edit RECIPE.json --set KEY=VALUE …  [--out NEW.json] [--data-dir DIR]
                                                            change a recipe field (dotted path, JSON value), check the
                                                            result against the schema, and write it back
+  exactfig export RECIPE.json --out FILE.{csv,npy,ppm,txt,tex}  [--data-dir DIR]
+                                                           an image's exact pixels for another program (pixel/export.py)
+  exactfig bundle RECIPE.json --out FIGURE.pyz  [--data-dir DIR]
+                                                           one file that redraws and checks the figure with Python alone
+  exactfig stream [--out-dir DIR] [--data-dir DIR]        JSON Lines of recipes on stdin, one answer per line on stdout
   exactfig palette IMAGE --k K [--method median-cut|kmeans] [--size N] [--name NAME] [--out PAL.json]
                                                            a K-colour palette from a picture, written as a recipe palette
   exactfig selftest [--gallery M.json]                    does this machine reproduce exactfig bit for bit?
@@ -46,9 +51,7 @@ def _render(files, out_dir, data_dir):
         else:
             name = os.path.splitext(os.path.basename(rf))[0] + ext
         path = os.path.join(out_dir, name)
-        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        with open(path, "wb") as fh:
-            fh.write(out.data)
+        _write(path, out.data)
         print(f"{path}  {out.content_sha256[:16]}")
     return 0
 
@@ -149,6 +152,34 @@ def _palette_from(path, k, method, size, name, out_path):
     return 0
 
 
+def _export(rf, out_path, data_dir):
+    from .pixel import export, png
+    fmt = os.path.splitext(out_path)[1][1:].lower()
+    if fmt not in export.FORMATS:
+        raise ValueError(f"--out {ascii(out_path)}: the extension chooses the format, one of {', '.join(export.FORMATS)}")
+    out = render(load_recipe(rf), data_dir, "png")
+    if out.kind != "image":
+        raise ValueError(f"{rf} is not an image: export takes the pixels of one image")
+    data = export.encode(fmt, *png.decode(out.data), out.palette)
+    _write(out_path, data)
+    print(f"{out_path}  {out.width}x{out.height}  {out.content_sha256[:16]}")
+    return 0
+
+
+def _bundle(rf, out_path, data_dir):
+    from .provenance import bundle
+    data = bundle.build(load_recipe(rf), data_dir, os.path.splitext(os.path.basename(rf))[0])
+    _write(out_path, data)
+    print(f"{out_path}  {len(data)} bytes  (python {os.path.basename(out_path)} draws the figure and checks it)")
+    return 0
+
+
+def _write(path, data):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "wb") as fh:
+        fh.write(data)
+
+
 def _palettes():
     for name in palettes.builtin_names():
         pal = palettes.builtin(name)
@@ -213,6 +244,17 @@ def main(argv=None) -> int:
     a.add_argument("--out", required=True)
     a.add_argument("--scale", type=int, default=4, help="integer zoom, nearest neighbour")
     a.add_argument("--data-dir", default=".")
+    a = sub.add_parser("export", help="write an image's exact pixels as CSV, NumPy, PPM, text or TikZ")
+    a.add_argument("recipe")
+    a.add_argument("--out", required=True, help="the file; its extension chooses the format: csv, npy, ppm, txt or tex")
+    a.add_argument("--data-dir", default=".")
+    a = sub.add_parser("bundle", help="write one file that redraws a figure and checks it, with Python alone")
+    a.add_argument("recipe")
+    a.add_argument("--out", required=True, help="the bundle, e.g. figure.pyz")
+    a.add_argument("--data-dir", default=".")
+    a = sub.add_parser("stream", help="render recipes as they arrive on standard input, one JSON object per line")
+    a.add_argument("--out-dir", default=".")
+    a.add_argument("--data-dir", default=".", help="folder that input paths in the recipes are relative to")
     a = sub.add_parser("selftest", help="check that this machine reproduces exactfig bit for bit")
     a.add_argument("--gallery", help="also verify this manifest (--strict)")
     sub.add_parser("list", help="list generators and parameters")
@@ -253,6 +295,13 @@ def main(argv=None) -> int:
             return _edit(args.recipe, args.set, args.out, args.data_dir)
         if args.cmd == "video":
             return _video(args.recipe, args.out, max(1, min(16, args.scale)), args.data_dir)
+        if args.cmd == "export":
+            return _export(args.recipe, args.out, args.data_dir)
+        if args.cmd == "bundle":
+            return _bundle(args.recipe, args.out, args.data_dir)
+        if args.cmd == "stream":
+            from . import stream
+            return stream.run(sys.stdin.buffer, sys.stdout, args.out_dir, args.data_dir)
         if args.cmd == "selftest":
             from . import selftest
             return 0 if selftest.run(gallery=args.gallery) else 1

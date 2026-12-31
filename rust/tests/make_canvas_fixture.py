@@ -17,6 +17,7 @@ from exactfig.pixel import pxmath as M  # noqa: E402
 from exactfig.pixel import palette as P  # noqa: E402
 from exactfig.pixel.canvas import Canvas, distance, signature  # noqa: E402
 from exactfig.rng import Rng  # noqa: E402
+from splitmix import SplitMix  # noqa: E402
 
 
 def fb(x):
@@ -29,27 +30,6 @@ def sha(text):
 
 def pts_text(pts):
     return ",".join(f"{x}.{y}" for x, y in pts)
-
-
-class SplitMix:
-    def __init__(self, s):
-        self.s = s
-
-    def next(self):
-        self.s = (self.s + 0x9E3779B97F4A7C15) & 0xFFFFFFFFFFFFFFFF
-        z = self.s
-        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & 0xFFFFFFFFFFFFFFFF
-        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & 0xFFFFFFFFFFFFFFFF
-        return z ^ (z >> 31)
-
-    def unit(self):
-        return (self.next() >> 11) / 9007199254740992.0
-
-    def below(self, n):
-        return self.next() % n
-
-    def span(self, a, b):
-        return a + (b - a) * self.unit()
 
 
 R = SplitMix(20261204)

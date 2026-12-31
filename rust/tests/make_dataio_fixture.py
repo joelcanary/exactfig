@@ -27,7 +27,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from exactfig.data import io  # noqa: E402
 dataio = io
-from make_render_fixture import SplitMix  # noqa: E402
+from splitmix import SplitMix  # noqa: E402
 
 # tokens a number reader meets: what float() takes, what it takes only on some Pythons, and what it refuses
 ODD_NUMS = ["0", "1", "-1", "2.5", "-0", "-0.0", "1e3", "1E-3", ".5", "5.", "+7", "1_000", "1__0", "_1", "1_", "0x10",
@@ -1139,6 +1139,10 @@ def canonical(d):
         parts = ["boxes", str(len(d.boxes))]
         for dims, cells in d.boxes:
             parts += ["x".join(map(str, dims)), str(len(cells))] + [f"{x},{y},{z}" for x, y, z in cells]
+    elif isinstance(d, io.Table):
+        parts = ["table", str(len(d.rows))] + [ascii(c) for row in [d.columns] + d.rows for c in row]
+    elif isinstance(d, io.Raw):
+        parts = ["raw", d.data.hex()]
     elif isinstance(d, io.Frames):
         parts = ["frames", str(len(d.grids))]
         for g in d.grids:

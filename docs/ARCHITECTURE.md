@@ -16,12 +16,13 @@ Each property below is enforced by a test, not only described.
 
 ```
                 ┌──────────────────────────────────────────────────────────────┐
-  shell         │ cli.py · provenance/ (record, verify, manifest, crate)       │  reads and writes files
-                │ render.py · registry.py · selftest.py · data/io.py (readers)  │
+  shell         │ cli.py · stream.py · selftest.py · render.py · registry.py    │  reads and writes files
+                │ provenance/ (record, verify, crate, bundle)                  │
+                │ data/io.py · data/readers/                                   │
                 └───────────────▲──────────────────────────────────────────────┘
                                 │ calls, never the other way round
                 ┌───────────────┴──────────────────────────────────────────────┐
-  core          │ forge/ (generators) · data/field.py · data/scatter.py        │  pure functions:
+  core          │ forge/ (generators) · data/ (field, scatter, exact, values)  │  pure functions:
                 │ pixel/ (canvas, palettes, dithering, PNG/GIF/APNG encoders)  │  same arguments,
                 │ music/ · fmath.py · rng.py                                   │  same bytes
                 └──────────────────────────────────────────────────────────────┘
@@ -70,8 +71,13 @@ generator, so editing any of them is seen by `verify`.
 5. Add a test against a fact of its mathematics: a known period, an exact symmetry, a convergence order, a count.
 6. If it is worth showing, add a recipe to `examples/recipes/` and `record` it.
 
-**A new data format.** Add a reader to `data/io.py` returning a `Grid`, `Points` or `Frames`, list its extension in `_EXT`
-and its shape in `FORMATS`, cap its size, and test it against an independent reader of the same format where one exists.
+**A new data format.** Add a reader to the module of its family in `data/readers/`, returning one of the shapes of
+`data/readers/common.py` (`Grid`, `Points`, `Table`…), list it in `READERS` and its extension in `_EXT` (both in `data/io.py`),
+cap its size, refuse what the file leaves open instead of guessing it, and test it against an independent reader of the same
+format where one exists. Port it to `rust/src/dataio/` and add its good and damaged files to `rust/tests/make_open_fixture.py`.
+
+**A new check.** Conditions and claims (`max(ms)<=250`) are read and decided in `data/values.py` only: a generator gives its facts
+as a dictionary and gets the same syntax, comparisons and messages as the others.
 
 **Changing a generator's output.** Bump its `version`, re-record the gallery, and say why in the commit message.
 

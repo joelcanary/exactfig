@@ -18,6 +18,8 @@ those checks as facts. `text` is called after the generator has drawn; it never 
   data.instances           the masks; in compare mode TP, FP, FN and the exact panoptic quality
   data.sequence            the indices, the scale, the largest term, the new terms checked
   data.bits                the indices, the lengths in bits, the combs and numbers of ones checked
+  data.table               the records kept, each series with its range, what an interval shows, the claims that held
+  data.bytes               the bytes, their different values, entropy and repeated blocks, the claims that held
   data.bounds              the shape, the cells by kind, what was checked (order, symmetry, the stated cells)
   data.enclosures          the number of balls, the digits by which they miss 0, what was checked
   data.triangle            the areas, squarefree or not, a² + b² = c² and a·b/2 = n checked
@@ -29,6 +31,7 @@ and of most journals), with numbers written in full.
 """
 from __future__ import annotations
 
+from ..data.values import UNSHOWN, check_claims
 from .circuit import target
 from .coloring import parse_lengths
 
@@ -209,12 +212,14 @@ def _triangles(p, data, w, h):
 
 
 def _rank(p, data, w, h):
-    parts = [f"n = {c[0]} (rank at least {len(c[1])})" for c in data.curves]
+    parts = [f"n = {c[0]} (rank {'exactly' if p['exact'] else 'at least'} {len(c[1])})" for c in data.curves]
     combos = sum(((1 << len(c[1])) - 1) * 4 for c in data.curves)
-    return (f"Lower bounds for the rank of the curves y² = x³ − n²x: {'; '.join(parts)}. For each curve, a table of the "
+    what = "Exact ranks" if p["exact"] else "Lower bounds for the rank"
+    upper = " A complete 2-descent gives the same number as an upper bound." if p["exact"] else ""
+    return (f"{what} of the curves y² = x³ − n²x: {'; '.join(parts)}. For each curve, a table of the "
             f"sums of its points plus each of the four torsion points ({combos} in all), each cell naming which of x, "
             f"x − n or x + n is not a square and the witness, its sign or a prime; all checked in exact fractions "
-            f"before drawing.")
+            f"before drawing.{upper}")
 
 
 def _sandpile(p, data, w, h):
@@ -268,6 +273,35 @@ def _enclosures(p, data, w, h):
             f"{lo[3]} for {lo[0]} to {max(r[3] for r in rows)}). Checked exactly before drawing: {', '.join(checks)}.")
 
 
+def _claimed(held):
+    return f" Checked before drawing: {'; '.join(held)}." if held else ""
+
+
+def _table(p, data, w, h):
+    from .table import series
+    got = series(data, p)
+    kind = {"line": "Line chart", "steps": "Step chart", "bars": "Bar chart", "points": "Dot plot"}[p["mark"]]
+    n = len(got["series"])
+    each = "; ".join(f"{UNSHOWN.sub('?', label)}: {len(pts)} value{'s' if len(pts) != 1 else ''}, from {min(v for _, v in pts)!r} to "
+                     f"{max(v for _, v in pts)!r}" for label, pts in got["series"])
+    kept = f"{got['rows']} of {len(data.rows)} records" + (f" (those with {p['where'].strip()})" if p["where"].strip() else "")
+    unit = " seconds" if got["time"] else ""
+    group = f", the {p['agg']} in each interval of {p['bin']!r}{unit}" if p["bin"] > 0 else ""
+    return (f"{kind} of {n} series against {p['x'] or 'the number of the record'}, from {kept}{group}"
+            f"{', on a logarithmic scale' if p['scale'] == 'log' else ''}. {each}.{_claimed(got['claims'])}")
+
+
+def _bytes(p, data, w, h):
+    from .rawbytes import selected, statistics
+    st = statistics(selected(data, p), p["block"])
+    colour = {"value": "its value", "class": "its class (zero, control, printable, high, 0xff)",
+              "repeat": f"the repeated blocks of {p['block']} bytes"}[p["color_by"]]
+    order = "along a Hilbert curve" if p["order"] == "hilbert" else "in rows"
+    return (f"{st['size']} bytes of a file, one cell each {order}, coloured by {colour}: {st['distinct']} different values, "
+            f"entropy {st['entropy']:.4f} bits per byte, {st['repeats']} of {st['blocks']} blocks of {p['block']} bytes equal to "
+            f"an earlier one.{_claimed(check_claims(p['claims'], st))}")
+
+
 def _bits(p, data, w, h):
     from .bits import check, parse_combs, parse_ones
     rows = check(data, p)
@@ -289,9 +323,12 @@ def _bits(p, data, w, h):
             + (f" Checked exactly before drawing: {'; '.join(done)}." if done else ""))
 
 
-DESCRIBE = {"data.bits": _bits, "data.bounds": _bounds, "data.enclosures": _enclosures, "data.catalog": _catalog, "data.dependent": _dependent, "data.dependent3d": _dependent3d, "anim.dependent3d": _spin3d, "data.instances": _instances, "data.sequence": _sequence,
-            "data.triangle": _triangles, "data.rank": _rank, "math.sandpile": _sandpile, "data.pratt": _pratt, "data.circuit": _circuit, "data.circuit_refutation": _circuit_refutation,
-            "data.refutation": _refutation, "data.coloring": _coloring}
+DESCRIBE = {"data.bits": _bits, "data.bounds": _bounds, "data.bytes": _bytes, "data.catalog": _catalog,
+            "data.circuit": _circuit, "data.circuit_refutation": _circuit_refutation, "data.coloring": _coloring,
+            "data.dependent": _dependent, "data.dependent3d": _dependent3d, "anim.dependent3d": _spin3d,
+            "data.enclosures": _enclosures, "data.instances": _instances, "data.pratt": _pratt, "data.rank": _rank,
+            "data.refutation": _refutation, "data.sequence": _sequence, "data.table": _table,
+            "data.triangle": _triangles, "math.sandpile": _sandpile}
 
 
 def text(gen, params: dict, data, w: int, h: int) -> str:

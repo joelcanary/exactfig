@@ -16,8 +16,9 @@ anyone can check in exact fractions:
 When the (2^k − 1) · 4 points R all have a witness, the classes of P_1 … P_k in E(Q) / (2E(Q) + torsion) are independent
 over F_2, and since E(Q) / torsion ≅ Z^r, that group is (Z/2)^r: so r ≥ k. Both facts used here, the torsion of E_n and
 the doubling criterion, are proved in Lean 4 in the repository joelcanary/congruent-number-curves-lean (registered in
-Palomar as PALOMAR-2026-12-04-000045), together with this independence argument. Only a lower bound is proved: that it is
-the exact rank is another matter, which this does not touch.
+Palomar as PALOMAR-2026-12-04-000045), together with this independence argument. That is a lower bound. With `exact` the
+upper bound is computed too, by complete 2-descent (forge/descent.py), and the curve is refused unless the two meet: only then
+is the rank written with `=`.
 
 exactfig searches the witnesses itself (they are cheap: a sign, or the first prime up to `max_prime` that works) and
 refuses, naming the point and the combination, when a point is off the curve, when a combination lands on a torsion
@@ -32,6 +33,7 @@ from fractions import Fraction
 
 from ..pixel.canvas import Canvas
 from .annotate import _text, text_width
+from .descent import selmer_bound
 from .triangle import check_squarefree
 
 COORDS = ("x", "x-n", "x+n")
@@ -162,6 +164,14 @@ def check(curves, p) -> dict:
                     used = max(used, found[1][1])
                 cells.append(found)
             rows.append((label(eps), cells))
+        if p["exact"]:
+            try:
+                bound = selmer_bound(n)
+            except ValueError as e:
+                raise ValueError(f"{where}: {e}") from None
+            if bound != len(pts):
+                raise ValueError(f"{where}: the points prove rank ≥ {len(pts)} and the 2-descent rank ≤ {bound}: they do "
+                                 f"not settle the exact rank")
         tables.append((n, len(pts), rows))
     return {"curves": len(curves), "combinations": sum(len(r) * 4 for _, _, r in tables), "largest_prime": used,
             "tables": tables}
@@ -179,7 +189,7 @@ def layout(tables, p) -> dict:
     ch = 5 * s + 2 * pad
     blocks = []
     for n, k, rows in tables:
-        title = f"N = {n}   RANK >= {k}"
+        title = f"N = {n}   RANK {'=' if p['exact'] else '>='} {k}"
         colw = [max([tw(TORSION_NAMES[j].upper())] + [tw(_cell_text(cells[j])) for _, cells in rows]) + 2 * pad
                 for j in range(4)]
         labw = max([tw(lab) for lab, _ in rows]) + 2 * pad

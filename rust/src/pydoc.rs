@@ -2,7 +2,7 @@
 //! rust/tests/make_pydoc.py; do not edit): what `exactfig list` prints after the default.
 
 /// (generator, parameter, doc), in Python's order.
-pub const DOCS: [(&str, &str, &str); 239] = [
+pub const DOCS: [(&str, &str, &str); 257] = [
     ("forge.tile.stone", "cells", "slabs across the tile"),
     ("forge.tile.stone", "jitter", "0 = exact grid, 1 = free Voronoi"),
     ("forge.tile.stone", "mortar", "joint width (F2 − F1 threshold)"),
@@ -166,6 +166,7 @@ pub const DOCS: [(&str, &str, &str); 239] = [
     ("data.rank", "rank", "the lower bound each curve states: its number of points; 0 = any"),
     ("data.rank", "curves", "number of curves in the file; 0 = any"),
     ("data.rank", "squarefree", "every n is squarefree (the convention for congruent numbers)"),
+    ("data.rank", "exact", "the points also reach the upper bound of the 2-descent: the rank is exact"),
     ("data.rank", "max_prime", "the largest odd prime tried as a witness that a number is not a square"),
     ("data.rank", "text_size", "pixel scale of the 3×5 font"),
     ("data.rank", "legend", "a legend of the three coordinates, under the tables"),
@@ -202,6 +203,23 @@ pub const DOCS: [(&str, &str, &str); 239] = [
     ("data.sequence", "last", "stated last index; -1 = any"),
     ("data.sequence", "count", "number of terms; 0 = any"),
     ("data.sequence", "nonneg", "refuse negative terms"),
+    ("data.table", "where", "conditions on the records, `column op value` separated by ';' (>= <= != = > < and ~ for contains); empty = all"),
+    ("data.table", "x", "column of numbers or ISO 8601 times; empty = the record's number"),
+    ("data.table", "y", "columns to draw, comma-separated; may be empty to count records"),
+    ("data.table", "by", "column whose values split a single y into series; empty = none"),
+    ("data.table", "bin", "width in x of the intervals that are aggregated (seconds for times); 0 = every record"),
+    ("data.table", "agg", "what each interval shows"),
+    ("data.table", "scale", "the vertical scale"),
+    ("data.table", "limits", "values marked by a dashed line, comma-separated"),
+    ("data.table", "claims", "what must hold of the values drawn, e.g. max(latency)<=250; rows=1440"),
+    ("data.table", "marker", "half-side of a point in pixels"),
+    ("data.bytes", "color_by", "the byte, its class (zero, control, printable, high, 0xff), or the repeated blocks"),
+    ("data.bytes", "offset", "first byte drawn"),
+    ("data.bytes", "length", "bytes drawn; 0 = to the end"),
+    ("data.bytes", "block", "block size in bytes, for repeats (16 = an AES block)"),
+    ("data.bytes", "columns", "bytes per row with order rows; 0 = as square as possible"),
+    ("data.bytes", "cell", "pixels per byte; 0 = the largest that fits"),
+    ("data.bytes", "claims", "what must hold of the bytes, e.g. repeats=0; entropy>7.9; size=4096"),
     ("data.bits", "combs", "where the ones are, n:start,step,count separated by ';', each checked bit for bit"),
     ("data.bits", "complete", "with combs: every drawn term has one"),
     ("data.bits", "ones", "number of ones of a term, n:k separated by ';'"),
@@ -245,8 +263,8 @@ pub const DOCS: [(&str, &str, &str); 239] = [
 ];
 
 /// What `-h` prints, for the whole program ("") and for each sub-command, as argparse writes it at 80 columns.
-pub const HELP: [(&str, &str); 13] = [
-    ("", "usage: exactfig [-h] [--version]\n                {render,record,verify,cvd,alt,crate,palette,edit,video,selftest,list,palettes}\n                ...\n\nReproducible figures, animations and sonifications, verifiable bit for bit.\n\npositional arguments:\n  {render,record,verify,cvd,alt,crate,palette,edit,video,selftest,list,palettes}\n    render              render recipes to files\n    record              render recipes and record them in a manifest\n    verify              re-run a manifest and compare\n    cvd                 which colours of each recorded image run together for\n                        colour-blind readers\n    alt                 the alternative text of every recorded file (exact:\n                        stated from the checks)\n    crate               describe a manifest's folder as an RO-Crate (Process\n                        Run Crate, W3C PROV terms)\n    palette             derive a palette from a picture (median cut or k-means\n                        in OKLab)\n    edit                change fields of a recipe and check it\n    video               write an animation as MP4 through ffmpeg (not\n                        verifiable)\n    selftest            check that this machine reproduces exactfig bit for\n                        bit\n    list                list generators and parameters\n    palettes            list built-in palettes\n\noptions:\n  -h, --help            show this help message and exit\n  --version             show program's version number and exit\n"),
+pub const HELP: [(&str, &str); 16] = [
+    ("", "usage: exactfig [-h] [--version]\n                {render,record,verify,cvd,alt,crate,palette,edit,video,export,bundle,stream,selftest,list,palettes}\n                ...\n\nReproducible figures, animations and sonifications, verifiable bit for bit.\n\npositional arguments:\n  {render,record,verify,cvd,alt,crate,palette,edit,video,export,bundle,stream,selftest,list,palettes}\n    render              render recipes to files\n    record              render recipes and record them in a manifest\n    verify              re-run a manifest and compare\n    cvd                 which colours of each recorded image run together for\n                        colour-blind readers\n    alt                 the alternative text of every recorded file (exact:\n                        stated from the checks)\n    crate               describe a manifest's folder as an RO-Crate (Process\n                        Run Crate, W3C PROV terms)\n    palette             derive a palette from a picture (median cut or k-means\n                        in OKLab)\n    edit                change fields of a recipe and check it\n    video               write an animation as MP4 through ffmpeg (not\n                        verifiable)\n    export              write an image's exact pixels as CSV, NumPy, PPM, text\n                        or TikZ\n    bundle              write one file that redraws a figure and checks it,\n                        with Python alone\n    stream              render recipes as they arrive on standard input, one\n                        JSON object per line\n    selftest            check that this machine reproduces exactfig bit for\n                        bit\n    list                list generators and parameters\n    palettes            list built-in palettes\n\noptions:\n  -h, --help            show this help message and exit\n  --version             show program's version number and exit\n"),
     ("render", "usage: exactfig render [-h] [--out-dir OUT_DIR] [--data-dir DATA_DIR]\n                       recipes [recipes ...]\n\npositional arguments:\n  recipes\n\noptions:\n  -h, --help           show this help message and exit\n  --out-dir OUT_DIR\n  --data-dir DATA_DIR  folder that input paths in the recipes are relative to\n"),
     ("record", "usage: exactfig record [-h] --manifest MANIFEST recipes [recipes ...]\n\npositional arguments:\n  recipes\n\noptions:\n  -h, --help           show this help message and exit\n  --manifest MANIFEST\n"),
     ("verify", "usage: exactfig verify [-h] [--manifest MANIFEST] [--strict] [--json]\n                       [paths ...]\n\npositional arguments:\n  paths                only these recorded paths\n\noptions:\n  -h, --help           show this help message and exit\n  --manifest MANIFEST\n  --strict             also fail on changed generator source or re-encoded\n                       files\n  --json\n"),
@@ -256,6 +274,9 @@ pub const HELP: [(&str, &str); 13] = [
     ("palette", "usage: exactfig palette [-h] --k K [--method {median-cut,kmeans}]\n                        [--size SIZE] [--name NAME] [--out OUT]\n                        image\n\npositional arguments:\n  image\n\noptions:\n  -h, --help            show this help message and exit\n  --k K                 number of colours (2..256)\n  --method {median-cut,kmeans}\n  --size SIZE           long side of the resampled picture the palette is\n                        taken from\n  --name NAME\n  --out OUT\n"),
     ("edit", "usage: exactfig edit [-h] --set KEY=VALUE [--out OUT] [--data-dir DATA_DIR]\n                     recipe\n\npositional arguments:\n  recipe\n\noptions:\n  -h, --help           show this help message and exit\n  --set KEY=VALUE\n  --out OUT            write here instead of over the recipe\n  --data-dir DATA_DIR\n"),
     ("video", "usage: exactfig video [-h] --out OUT [--scale SCALE] [--data-dir DATA_DIR]\n                      recipe\n\npositional arguments:\n  recipe\n\noptions:\n  -h, --help           show this help message and exit\n  --out OUT\n  --scale SCALE        integer zoom, nearest neighbour\n  --data-dir DATA_DIR\n"),
+    ("export", "usage: exactfig export [-h] --out OUT [--data-dir DATA_DIR] recipe\n\npositional arguments:\n  recipe\n\noptions:\n  -h, --help           show this help message and exit\n  --out OUT            the file; its extension chooses the format: csv, npy,\n                       ppm, txt or tex\n  --data-dir DATA_DIR\n"),
+    ("bundle", "usage: exactfig bundle [-h] --out OUT [--data-dir DATA_DIR] recipe\n\npositional arguments:\n  recipe\n\noptions:\n  -h, --help           show this help message and exit\n  --out OUT            the bundle, e.g. figure.pyz\n  --data-dir DATA_DIR\n"),
+    ("stream", "usage: exactfig stream [-h] [--out-dir OUT_DIR] [--data-dir DATA_DIR]\n\noptions:\n  -h, --help           show this help message and exit\n  --out-dir OUT_DIR\n  --data-dir DATA_DIR  folder that input paths in the recipes are relative to\n"),
     ("selftest", "usage: exactfig selftest [-h] [--gallery GALLERY]\n\noptions:\n  -h, --help         show this help message and exit\n  --gallery GALLERY  also verify this manifest (--strict)\n"),
     ("list", "usage: exactfig list [-h]\n\noptions:\n  -h, --help  show this help message and exit\n"),
     ("palettes", "usage: exactfig palettes [-h]\n\noptions:\n  -h, --help  show this help message and exit\n"),

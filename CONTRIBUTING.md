@@ -20,7 +20,7 @@ Thanks for helping. The project has one rule that every change must keep: **ever
 5. **Palette lock.** Draw palette indices on a `Canvas`; never write RGB directly.
 6. No dependencies beyond the Python standard library.
 7. **Pure core.** Generators and everything they call do no I/O, read no clock or environment and never call `hash()`;
-   only the shell (`render`, `provenance`, `cli`, `registry`, `selftest`, `data/io`) touches files. `tests/test_architecture.py` checks
+   only the shell (`render`, `provenance`, `cli`, `stream`, `registry`, `selftest`, `data/io`, `data/readers`) touches files. `tests/test_architecture.py` checks
    it; [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the layers and how to add a generator.
 8. **Documentation.** Every public function says what it returns, in which units, and what it guarantees or refuses;
    every generator's module docstring names its method and its source.

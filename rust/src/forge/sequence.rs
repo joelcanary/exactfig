@@ -5,43 +5,17 @@
 //! leading 53 bits) and the linear one by Python's true division of integers, correctly rounded; no term passes through
 //! a float that would overflow.
 
-use super::{new_canvas, ramp};
+use super::{line, new_canvas, ramp, rect};
 use crate::bigint::BigInt;
 use crate::canvas::Canvas;
+use crate::dataio::exact::{ascii_int, log10_int};
 use crate::dataio::Data;
 use crate::fmath as fm;
-use crate::json::py_int_big;
 use crate::palette::Palette;
 use crate::pystr::py_ascii;
 use crate::registry::Params;
 use std::collections::HashMap;
 use std::sync::Arc;
-
-/// Python's literal 0.30102999566398120 is this very double (0x1.34413509f79ffp-2).
-const LOG10_2: f64 = std::f64::consts::LOG10_2;
-
-fn ln(x: f64) -> f64 {
-    fm::log(x).expect("a positive number")
-}
-
-/// `sequence.log10_int`: log10(v) for an integer v ≥ 1 of any size, from its bit length and leading 53 bits.
-pub fn log10_int(v: &BigInt) -> f64 {
-    let bl = v.bit_length();
-    if bl <= 1000 {
-        return ln(v.to_f64().expect("at most 1000 bits")) / ln(10.0);
-    }
-    let lead = v.shr(bl - 53);
-    ln(lead.to_f64().expect("53 bits")) / ln(10.0) + (bl - 53) as f64 * LOG10_2
-}
-
-/// `sequence.ascii_int`: Python's `int(t)` for ASCII text, None otherwise (int() also reads the digits of every
-/// script, and which characters are digits depends on the Unicode version).
-pub fn ascii_int(t: &str) -> Option<BigInt> {
-    if !t.is_ascii() {
-        return None;
-    }
-    py_int_big(t).ok()
-}
 
 /// The first 40 characters of `s`, as Python's `s[:40]`.
 pub fn head40(s: &str) -> String {
@@ -119,18 +93,6 @@ fn check(terms: &[(i64, BigInt)], p: &Params) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-fn rect(cv: &mut Canvas, x0: i64, y0: i64, x1: i64, y1: i64, c: i64) -> Result<(), String> {
-    cv.rect(x0 as f64, y0 as f64, x1 as f64, y1 as f64, Some(c))
-        .map(|_| ())
-        .map_err(|e| e.0)
-}
-
-fn line(cv: &mut Canvas, x0: i64, y0: i64, x1: i64, y1: i64, c: i64) -> Result<(), String> {
-    cv.line(x0 as f64, y0 as f64, x1 as f64, y1 as f64, Some(c))
-        .map(|_| ())
-        .map_err(|e| e.0)
 }
 
 /// Generator data.sequence: check, then one bar per term (several terms per pixel column show their maximum), old

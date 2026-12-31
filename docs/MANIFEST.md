@@ -59,9 +59,9 @@ written as Python writes them (`225.0`).
 - `output`: the file name, relative to the manifest folder (`record`) or to `--out-dir` (`render`). Not part of the identity.
 - Generators that read data (`data.*`): `input` `{"path", "format", "sha256"}`. `path` is relative to the manifest
   folder (`record`, `verify`) or to `--data-dir` (`render`), written with `/`, and may not leave it. `format` is one of
-  the formats in the schema's enum (`csv`, `pgm`, `npy`, `json`, `png`, `ppm`, `catalog`, `coloring`, `instances`,
-  `triangles`, `bfile`, `pratt`, `lrat`, `circuit`; which ones a generator accepts depends on the shape of data it
-  reads), taken from the extension when it has one and omitted. `sha256` is the SHA-256 of the file's bytes: `record`
+  the formats in the schema's enum (`csv`, `pgm`, `npy`, `json`, `asc`, `mtx`, `fits`, `png`, `ppm`, `jsonl`, `raw`,
+  `catalog`, `coloring`, `instances`, `triangles`, `bfile`, `pratt`, `lrat`, `circuit`, `ecpoints`…; which ones a generator
+  accepts depends on the shape of data it reads), taken from the extension when it has one and omitted. `sha256` is the SHA-256 of the file's bytes: `record`
   fills it in, so the normal form always pins the exact data; when it is given, the file must match it.
 
 ### Compositions
@@ -91,12 +91,24 @@ parameters and its blend.
   order; object arrays refused | — |
 | `json` | `{"values": [[…], …]}` or a list of rows; `null` = missing | `{"points": [[x, y, v], …]}` or
   `{"x": […], "y": […], "value": […]}` |
+| `asc` | Esri ASCII raster: `ncols`, `nrows`, `cellsize`, optional corner and `nodata_value` lines, northernmost row first | — |
+| `mtx` | Matrix Market, coordinate (unlisted entries are 0) or array; real, integer or pattern; general, symmetric or
+  skew-symmetric; row 1 on top; complex matrices and repeated entries refused | — |
+| `fits` | the first 2-D image; BITPIX 8, 16, 32, 64, −32, −64; `BZERO + BSCALE · stored`; `BLANK` and NaN = missing; the first
+  row stored at the bottom; cubes and compressed images refused | — |
+
+`data.table` reads a table with named columns: `csv` (the first line is the header; quoted cells may hold separators and line
+breaks) or `jsonl` (one flat JSON object per line; the columns are the keys in order of appearance, a missing key is an empty
+cell). `data.bytes` reads the bytes of any file (`raw`).
 
 `data.image` reads a picture: PNG (8-bit grey, grey + alpha, RGB, RGBA or indexed, non-interlaced) or Netpbm PPM (P3/P6,
 maxval ≤ 255), at most 4096 × 4096 pixels.
 
 `anim.frames` reads a third shape, a sequence of grids, from JSON only: `{"frames": [[[…], …], …]}`, every frame the same
 size, at most 1000 frames; other scalar keys (a `source`, the `theorems` the data illustrates) are kept and reported.
+
+A parameter that did not exist when an entry was recorded makes `verify` say so (a warning, a failure with `--strict`): record
+it again.
 
 Every number is parsed by Python's correctly rounded `float`/`int`, so a file gives the same doubles on every platform.
 Limits: 64 MiB per file, 4096 × 4096 cells, 200 000 points (20 000 for the triangulation).

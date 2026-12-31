@@ -8,6 +8,9 @@
 //!   exactfig alt [--manifest M.json] [--json]
 //!   exactfig crate [--manifest M.json] [--date D] [--license SPDX] [--author A] [--name N]
 //!   exactfig video RECIPE.json --out FILE.mp4 [--scale K] [--data-dir DIR]
+//!   exactfig export RECIPE.json --out FILE.{csv,npy,ppm,txt,tex}  [--data-dir DIR]
+//!   exactfig bundle RECIPE.json --out FIGURE.pyz  [--data-dir DIR]
+//!   exactfig stream [--out-dir DIR] [--data-dir DIR]
 //!   exactfig edit RECIPE.json --set KEY=VALUE …  [--out NEW.json] [--data-dir DIR]
 //!   exactfig palette IMAGE --k K [--method median-cut|kmeans] [--size N] [--name NAME] [--out PAL.json]
 //!   exactfig selftest [--gallery M.json]
@@ -19,7 +22,11 @@
 //! (`pydoc::HELP`, copied from Python).
 
 use crate::json::{self, Json};
-use crate::{convert, cvd, dataio, palette, png, provenance, pydoc, registry, render, rocrate, selftest, svg};
+use crate::{
+    bundle, convert, cvd, dataio, export, palette, png, provenance, pydoc, registry, render, rocrate, selftest, stream,
+    svg,
+};
+use std::io::{BufRead, Write};
 use std::path::Path;
 
 /// A failure, as Python's `main` sorts them: the user's input or environment (exit 2), or a bug (exit 3).
@@ -61,7 +68,7 @@ struct Spec {
     positional: Option<(&'static str, char)>,
 }
 
-const SPECS: [Spec; 12] = [
+const SPECS: [Spec; 15] = [
     Spec {
         name: "render",
         options: &[("--out-dir", Val::Text, false), ("--data-dir", Val::Text, false)],
@@ -135,6 +142,21 @@ const SPECS: [Spec; 12] = [
             ("--data-dir", Val::Text, false),
         ],
         positional: Some(("recipe", '1')),
+    },
+    Spec {
+        name: "export",
+        options: &[("--out", Val::Text, true), ("--data-dir", Val::Text, false)],
+        positional: Some(("recipe", '1')),
+    },
+    Spec {
+        name: "bundle",
+        options: &[("--out", Val::Text, true), ("--data-dir", Val::Text, false)],
+        positional: Some(("recipe", '1')),
+    },
+    Spec {
+        name: "stream",
+        options: &[("--out-dir", Val::Text, false), ("--data-dir", Val::Text, false)],
+        positional: None,
     },
     Spec {
         name: "selftest",
@@ -451,8 +473,22 @@ fn parse_top(argv: &[String]) -> Result<(&'static Spec, Vec<String>, Vec<String>
     Err(Stop::Usage("", "the following arguments are required: cmd".into()))
 }
 
-/// One command line: what goes to stdout and to stderr, and the exit code.
+/// One command line with nothing on its standard input: what goes to stdout and to stderr, and the exit code.
 pub fn run(argv: &[String], out: &mut String, err: &mut String) -> i32 {
+    let mut live = Vec::new();
+    let code = run_io(argv, &mut std::io::empty(), &mut live, out, err);
+    out.push_str(&String::from_utf8_lossy(&live));
+    code
+}
+
+/// As [`run`], for a command that reads `input` and answers on `live` while it works (`stream`).
+pub fn run_io(
+    argv: &[String],
+    input: &mut dyn BufRead,
+    live: &mut dyn Write,
+    out: &mut String,
+    err: &mut String,
+) -> i32 {
     let parsed = parse_top(argv).and_then(|(spec, rest, mut extras)| {
         let (args, more) = parse(spec, &rest)?;
         extras.extend(more);
@@ -551,6 +587,9 @@ pub fn run(argv: &[String], out: &mut String, err: &mut String) -> i32 {
                 out,
             )
         }
+        "export" => cmd_export(&args.pos[0], args.get("--out").unwrap_or(""), &data_dir, out),
+        "bundle" => cmd_bundle(&args.pos[0], args.get("--out").unwrap_or(""), &data_dir, out),
+        "stream" => stream::run(input, live, args.get("--out-dir").unwrap_or("."), &data_dir).map_err(Fail::User),
         "selftest" => {
             let mut log = |l: &str| {
                 out.push_str(l);
@@ -609,12 +648,58 @@ fn cmd_render(files: &[String], out_dir: &str, data_dir: &str, out: &mut String)
         };
         let path = d.join(&name);
         let shown = path.to_string_lossy().into_owned();
-        if let Some(dir) = provenance::abspath(&shown).parent() {
-            std::fs::create_dir_all(dir).map_err(|e| provenance::io_msg(&dir.to_string_lossy(), &e))?;
-        }
-        std::fs::write(&path, &r.data).map_err(|e| provenance::io_msg(&shown, &e))?;
+        write(&shown, &r.data)?;
         out.push_str(&format!("{shown}  {}\n", &r.content_sha256[..16]));
     }
+    Ok(0)
+}
+
+/// `cli._write`: the file, and the folders it is in.
+fn write(path: &str, data: &[u8]) -> Result<(), String> {
+    if let Some(dir) = provenance::abspath(path).parent() {
+        std::fs::create_dir_all(dir).map_err(|e| provenance::io_msg(&dir.to_string_lossy(), &e))?;
+    }
+    std::fs::write(path, data).map_err(|e| provenance::io_msg(path, &e))
+}
+
+fn cmd_export(rf: &str, out_path: &str, data_dir: &str, out: &mut String) -> R {
+    let ext = render::extension(out_path);
+    let fmt = ext.trim_start_matches('.');
+    if !export::FORMATS.contains(&fmt) {
+        return Err(Fail::User(format!(
+            "--out {}: the extension chooses the format, one of {}",
+            crate::pystr::py_ascii(out_path),
+            export::FORMATS.join(", ")
+        )));
+    }
+    let r = render::render_as(&provenance::load_recipe(rf)?, data_dir, Some("png"))?;
+    if r.kind != "image" {
+        return Err(Fail::User(format!(
+            "{rf} is not an image: export takes the pixels of one image"
+        )));
+    }
+    let (w, _, rgba) = png::decode(&r.data, None).map_err(|e| e.0)?;
+    write(out_path, &export::encode(fmt, w as usize, &rgba, &r.palette)?)?;
+    out.push_str(&format!(
+        "{out_path}  {}x{}  {}\n",
+        r.width,
+        r.height,
+        &r.content_sha256[..16]
+    ));
+    Ok(0)
+}
+
+fn cmd_bundle(rf: &str, out_path: &str, data_dir: &str, out: &mut String) -> R {
+    let data = bundle::build(&provenance::load_recipe(rf)?, data_dir, &stem(rf))?;
+    write(out_path, &data)?;
+    let name = out_path
+        .rsplit(['/', std::path::MAIN_SEPARATOR])
+        .next()
+        .unwrap_or(out_path);
+    out.push_str(&format!(
+        "{out_path}  {} bytes  (python {name} draws the figure and checks it)\n",
+        data.len()
+    ));
     Ok(0)
 }
 
