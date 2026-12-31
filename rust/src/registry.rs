@@ -701,7 +701,7 @@ fn all_unordered() -> Vec<Generator> {
         },
         Generator {
             name: "forge.icon.gem",
-            version: "1",
+            version: "2",
             kind: "image",
             summary: "SDF gem icon with angular facets",
             modules: &["pixel", "forge/icons.py"],

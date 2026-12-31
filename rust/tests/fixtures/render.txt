@@ -158,10 +158,10 @@
 {"generator":"forge.sprite.critters","params":{"cell":20,"cols":2,"ramps":["sun","grey"]},"scale":1,"seed":"","size":[40,80]}	ok:c85a3d5f91142057ca0dd6c7a6b506dfe9b10f8c54399c853772abb94fc7ca98
 {"generator":"forge.sprite.critters","params":{"cell":22,"cols":3,"count":1,"ramps":["ink","moss"],"variety":0.077},"scale":1,"seed":37101350,"size":[66,22]}	ok:63cd273ad682e9f0ec0e3af39538d566cc6d44ae568aac26b7165127f48a798e
 {"generator":"forge.sprite.critters","palette":"mf32","params":{"cell":21,"cols":1,"count":4,"ramps":["sun","sun","stone"],"variety":0.326},"scale":2,"seed":"ñandú-🌲","size":[21,84]}	ok:98d0d9e547d4fc8f1626ee3209922771e5c316f6248bcc208c46ad865a2ed976
-{"generator":"forge.icon.gem","params":{"facets":3,"light_deg":164.0683,"ramp":"moss","shape":"diamond"},"scale":3,"seed":"s-350281","size":[5,21]}	ok:fd73ebda728c05fec5dea7be68fc1178edabb5e81daf8d7a21ba2bfd10506cbc
+{"generator":"forge.icon.gem","params":{"facets":3,"light_deg":164.0683,"ramp":"moss","shape":"diamond"},"scale":3,"seed":"s-350281","size":[5,21]}	ok:4af9d8ac2dfe6677cf53e2b228d6ceeb7a01377daefffd03919ce4c7f2fe5573
 {"generator":"forge.icon.gem","params":{"facets":4,"ramp":"grey","table":0.4261},"scale":3,"seed":"s-615504","size":[11,14]}	ok:e7c350a21770bdec52e3a929fb050f5ad01fed740dec0af49938e7c35f67a001
 {"generator":"forge.icon.gem","params":{"facets":14,"light_deg":334.6613,"ramp":"dusk","table":0.1332},"scale":3,"seed":"","size":[20,37]}	ok:4a36764384516ae5962689cf2c7c7ecacbdc4f0b585db788256ad71d13cbd34c
-{"generator":"forge.icon.gem","params":{"light_deg":247.7614,"shape":"drop","table":0.4214},"scale":1,"seed":"ñandú-🌲","size":[16,22]}	ok:b0af2d8abe551ed31a566db2dd7b4400bae23363021a62c79ce544b7abd04b5b
+{"generator":"forge.icon.gem","params":{"light_deg":247.7614,"shape":"drop","table":0.4214},"scale":1,"seed":"ñandú-🌲","size":[16,22]}	ok:248cd3da72cc51efacf8fd199f0ab23e9d7115d51218b67364fc2ae21578a9c6
 {"generator":"forge.icon.gem","params":{"facets":24,"light_deg":153.0232,"ramp":"bone","shape":"square","table":0.8651},"scale":3,"seed":53583582,"size":[1,35]}	ok:5fd0b3f40698b396aa18f26e109e6b3be3c705bfddc023302d29be2b37546bf9
 {"generator":"forge.icon.gem","params":{"facets":24,"light_deg":0.0,"ramp":"sun","shape":"drop","table":0.1},"scale":1,"seed":"ñandú-🌲","size":[11,5]}	ok:c3a6738602e17c997d7e6ec108e12e93348335aad8cc78d12ff7c748dd2b5a8f
 {"generator":"forge.icon.gem","params":{"facets":17,"light_deg":69.698,"ramp":"moss","table":0.8787},"scale":1,"seed":-320522880,"size":[19,35]}	ok:909c6b1832bdb8e5f5f0931599ba1653468619de9387785542d0386141a32258
@@ -172,8 +172,8 @@
 {"generator":"forge.icon.gem","params":{"facets":9,"light_deg":247.7172,"ramp":"stone","shape":"square","table":0.7759},"scale":3,"seed":"ñandú-🌲","size":[30,8]}	ok:8f4a5a99a39e5097d80474ac246b31bff1820cfb387403498e43a2305b18f3f3
 {"generator":"forge.icon.gem","palette":"mf32","params":{"light_deg":42.8506,"ramp":"moss","shape":"diamond"},"scale":3,"seed":475437042,"size":[22,21]}	ok:c2159cce0361a5d4c7faecbe85f5ac144f40710ea13c00907bb02a50e23c6284
 {"generator":"forge.icon.gem","params":{"facets":21,"light_deg":200.2283,"ramp":"moss","shape":"square"},"scale":1,"seed":-195404647,"size":[26,5]}	ok:18ff88b2f137be603e27d0ac9a4d8bd885be6eb8a5e70fdea247a95951c109ae
-{"generator":"forge.icon.gem","params":{"light_deg":276.2191,"shape":"drop","table":0.6459},"scale":3,"seed":"s-901809","size":[20,16]}	ok:bf1f4e0c431aa772c42ab631c8d3cbc5d4d36f9868591f02ff1559e49048848e
-{"generator":"forge.icon.gem","params":{"light_deg":49.0465,"ramp":"moss","shape":"drop","table":0.8347},"scale":1,"seed":"s-171903","size":[33,24]}	ok:99831e663dddaf163decb050d0d410ffc8a4f9949abf6c836f6806bf494aa952
+{"generator":"forge.icon.gem","params":{"light_deg":276.2191,"shape":"drop","table":0.6459},"scale":3,"seed":"s-901809","size":[20,16]}	ok:2bc01bd1b6dda1781f2c1ed47109b8031bafd714abe404ee0d618aad22c91539
+{"generator":"forge.icon.gem","params":{"light_deg":49.0465,"ramp":"moss","shape":"drop","table":0.8347},"scale":1,"seed":"s-171903","size":[33,24]}	ok:0406620622c53d6751e3b322f78cdfc972a7af773c4e1557457b66237646d132
 {"generator":"forge.icon.gem","params":{"light_deg":360.0,"shape":"round","table":0.1},"scale":3,"seed":"ñandú-🌲","size":[39,35]}	ok:207cf2441c073f65ba4393754a8bd6364b442b719d23e00218e8e4d3e268eaad
 {"generator":"forge.icon.gem","palette":"mf32","params":{"light_deg":43.9616,"ramp":"stone","shape":"round","table":0.5987},"scale":3,"seed":"","size":[27,1]}	ok:336041d58f1358b67fbe27f9a1cc4ed1c0ab4b974121d3eccb69d7919406062b
 {"generator":"forge.icon.gem","params":{"facets":11,"ramp":"ink","shape":"square","table":0.1698},"scale":1,"seed":-183411124,"size":[14,17]}	ok:de7f62780ce2e0a3c4fb0c5c46d230cfc20ecf47b6534201e693254aa21b9ce9

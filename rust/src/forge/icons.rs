@@ -13,14 +13,15 @@ fn sdf(shape: &str, x: f64, y: f64, r: f64) -> f64 {
     match shape {
         "round" => m::sd_circle(x, y, r),
         "square" => m::sd_box(x, y, r * 0.82, r * 0.82),
-        "diamond" => (x.abs() + y.abs()) / 2f64.sqrt() - r * 0.74,
+        "diamond" => x.abs() + y.abs() - r, // its tips are at r, inside the canvas
         "hex" => {
             let (q0, q1) = (x.abs(), y.abs());
             py_max(q0 * 0.866025 + q1 * 0.5, q1) - r * 0.86
         }
+        // drop: a disc and the cone from the tip (0, -r) tangent to it (see icons.py)
         _ => py_min(
             m::sd_circle(x, y - r * 0.25, r * 0.72),
-            py_max(x.abs() * 1.2 + (y + r * 0.1) * 0.55 - r * 0.55, -(y + r)),
+            py_max(x.abs() * 0.817449 - (y + r) * 0.576, y + r * 0.16472),
         ),
     }
 }

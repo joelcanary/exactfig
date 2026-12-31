@@ -240,7 +240,7 @@ def _gens() -> dict[str, Generator]:
             "ramps": P("strlist", ["moss", "sea", "ember", "sun", "dusk"], choices=RAMPS, maxlen=10),
             "variety": P("float", 0.12, 0.0, 0.5, doc="minimum signature distance between two critters"),
         }, pix + ("forge/sprites.py",), "a sheet of symmetric critters: probability mask, automaton, volume shading", (64, 32)),
-        Generator("forge.icon.gem", "1", "image", icons.gem, {
+        Generator("forge.icon.gem", "2", "image", icons.gem, {
             "shape": P("str", "round", choices=("round", "square", "diamond", "hex", "drop")),
             "facets": P("int", 8, 3, 24), "table": P("float", 0.45, 0.1, 0.9),
             "light_deg": P("float", 225.0, 0.0, 360.0, doc="direction of the light (225 = top-left)"),

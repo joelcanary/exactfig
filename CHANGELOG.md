@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.19.1 (2026-12-31)
+
+- **Fixed: the drop of `forge.icon.gem` was not a drop.** Its cone was upside down, so from 16 pixels on the icon was a vase
+  with a wide flat top. It is now a disc and the cone tangent to it, ending in a point.
+- **Fixed: the tips of the diamond left the canvas** at 47 pixels and at most sizes above, and lost their outline. It now fits at
+  every size, so it is about 4% smaller.
+- `forge.icon.gem` is version 2: a drop or a diamond recorded before has other pixels, and `verify` asks to record it again.
+  The round, square and hexagonal gems do not change. New tests check the five outlines at every size from 8 to 128.
+
 ## 0.19.0 (2026-12-31)
 
 - **New generator `data.table`: charts of tables, logs and measurements, their claims checked first.** Reads a CSV with a

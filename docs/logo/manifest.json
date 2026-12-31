@@ -6,11 +6,11 @@
    "generator": {
     "name": "draw.annotate",
     "version": "1",
-    "code_sha256": "c280507d92fac4ae104776181525887742f8e6ee1a4f017f7d0c719933f33a63"
+    "code_sha256": "5ff417b3cc12952a3ed7b13e021d43ed72fbbae3991a68797acc9c2cd4c62d36"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.19.0"
+    "version": "0.19.1"
    },
    "recipe": {
     "generator": "draw.annotate",
@@ -410,7 +410,7 @@
    },
    "recipe_sha256": "eef34b63fbab5584413bb790b9781b44a0675b33cc8acc94167fd4c78578b93f",
    "output": {
-    "file_sha256": "051dd563e8f7538c6b910b980d52a5f85982120c0f73dcb1ed307b21bec902d8",
+    "file_sha256": "d65d0a1ff8405317a965dfb3e2522298f03d9b42f218c8530721eddc8105fc26",
     "content_sha256": "dab76f017488f98d0294ed73fa20943b8994df9312c76e4b6ed6a9b9db55700c",
     "bytes": 4905,
     "width": 100,
@@ -435,11 +435,11 @@
    "generator": {
     "name": "draw.annotate",
     "version": "1",
-    "code_sha256": "c280507d92fac4ae104776181525887742f8e6ee1a4f017f7d0c719933f33a63"
+    "code_sha256": "5ff417b3cc12952a3ed7b13e021d43ed72fbbae3991a68797acc9c2cd4c62d36"
    },
    "tool": {
     "name": "exactfig",
-    "version": "0.19.0"
+    "version": "0.19.1"
    },
    "recipe": {
     "generator": "draw.annotate",
@@ -811,7 +811,7 @@
    },
    "recipe_sha256": "63fece53919ae4a773907164b3b1aecd506ebaca3321244a5da61e0b26693db7",
    "output": {
-    "file_sha256": "3f2f9218a008a0b0b39445c7652592fea571be158354d49686194c3c9efa181a",
+    "file_sha256": "a1dec6f03ccd7c978f436070fcf50f9c14bc7a6866bd6ae7b122f31871d7ec6b",
     "content_sha256": "e41254d3ecd347b10b0ce04b0a5689a1b9cf5e30c5a5cf2ccfaafbff6c584dfc",
     "bytes": 3831,
     "width": 24,
@@ -831,5 +831,5 @@
    "alt": "Vector annotations on a transparent canvas (the top layer of a figure) (image, 24 × 24 pixels, exactfig generator draw.annotate)."
   }
  },
- "manifest_sha256": "a366b93229b2fabb4c92e4ee724c1cb7ac6b07324acec778bc29d91afa326b6b"
+ "manifest_sha256": "da909ef018b8cac1b7f1c1c3e245e596825588b7e00a13856238a01790b42de4"
 }

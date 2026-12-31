@@ -21,12 +21,14 @@ def _sdf(shape: str, x: float, y: float, r: float) -> float:
     if shape == "square":
         return M.sd_box(x, y, r * 0.82, r * 0.82)
     if shape == "diamond":
-        return (abs(x) + abs(y)) / math.sqrt(2) - r * 0.74
+        return abs(x) + abs(y) - r                               # its tips are at r, inside the canvas
     if shape == "hex":
         q = (abs(x), abs(y))
         return max(q[0] * 0.866025 + q[1] * 0.5, q[1]) - r * 0.86
     if shape == "drop":
-        return min(M.sd_circle(x, y - r * 0.25, r * 0.72), max(abs(x) * 1.2 + (y + r * 0.1) * 0.55 - r * 0.55, -(y + r)))
+        # a disc of radius 0.72 r centred 0.25 r below the middle, and the cone from the tip (0, -r) tangent to it: the half
+        # angle has sine 0.72/1.25 = 0.576 and cosine 0.817449, and they touch at y = (0.25 - 0.72 * 0.576) r
+        return min(M.sd_circle(x, y - r * 0.25, r * 0.72), max(abs(x) * 0.817449 - (y + r) * 0.576, y + r * 0.16472))
     raise ValueError(shape)
 
 
